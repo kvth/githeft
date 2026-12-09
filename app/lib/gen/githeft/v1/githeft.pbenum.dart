@@ -201,5 +201,42 @@ class SyncState extends $pb.ProtobufEnum {
   const SyncState._(super.value, super.name);
 }
 
+class ImportResult extends $pb.ProtobufEnum {
+  static const ImportResult IMPORT_RESULT_UNSPECIFIED =
+      ImportResult._(0, _omitEnumNames ? '' : 'IMPORT_RESULT_UNSPECIFIED');
+
+  /// Existed here already and got the exported settings.
+  static const ImportResult IMPORT_RESULT_UPDATED =
+      ImportResult._(1, _omitEnumNames ? '' : 'IMPORT_RESULT_UPDATED');
+
+  /// Cloned from its remote.
+  static const ImportResult IMPORT_RESULT_CLONED =
+      ImportResult._(2, _omitEnumNames ? '' : 'IMPORT_RESULT_CLONED');
+
+  /// Its folder exists here and was opened in place.
+  static const ImportResult IMPORT_RESULT_OPENED =
+      ImportResult._(3, _omitEnumNames ? '' : 'IMPORT_RESULT_OPENED');
+  static const ImportResult IMPORT_RESULT_SKIPPED =
+      ImportResult._(4, _omitEnumNames ? '' : 'IMPORT_RESULT_SKIPPED');
+  static const ImportResult IMPORT_RESULT_FAILED =
+      ImportResult._(5, _omitEnumNames ? '' : 'IMPORT_RESULT_FAILED');
+
+  static const $core.List<ImportResult> values = <ImportResult>[
+    IMPORT_RESULT_UNSPECIFIED,
+    IMPORT_RESULT_UPDATED,
+    IMPORT_RESULT_CLONED,
+    IMPORT_RESULT_OPENED,
+    IMPORT_RESULT_SKIPPED,
+    IMPORT_RESULT_FAILED,
+  ];
+
+  static final $core.List<ImportResult?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static ImportResult? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ImportResult._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

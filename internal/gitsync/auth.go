@@ -108,6 +108,79 @@ func (k *KnownHosts) Forget(host string) error {
 	return os.WriteFile(k.Path, []byte(strings.Join(keep, "\n")), 0o600)
 }
 
+// Read returns the remembered host keys in known_hosts format.
+func (k *KnownHosts) Read() (string, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	data, err := os.ReadFile(k.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	return string(data), err
+}
+
+// Merge adds the host keys in data for hosts that have none here yet. A host
+// that already has a key keeps it, so an import never replaces a key this
+// device trusts. It returns how many lines were added.
+func (k *KnownHosts) Merge(data string) (int, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	old, err := os.ReadFile(k.Path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	hosts := func(line string) []string {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") || strings.HasPrefix(fields[0], "@") {
+			return nil
+		}
+		var out []string
+		for _, h := range strings.Split(fields[0], ",") {
+			out = append(out, knownhosts.Normalize(h))
+		}
+		return out
+	}
+	known := map[string]bool{}
+	for _, line := range strings.Split(string(old), "\n") {
+		for _, h := range hosts(line) {
+			known[h] = true
+		}
+	}
+	// All keys of a new host are taken, since a host can have several (one
+	// per key type).
+	var keep []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(data, "\n") {
+		hs := hosts(line)
+		if len(hs) == 0 {
+			continue
+		}
+		if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.Join(strings.Fields(line)[1:], " "))); err != nil {
+			continue
+		}
+		fresh := true
+		for _, h := range hs {
+			if known[h] {
+				fresh = false
+			}
+		}
+		line = strings.Join(strings.Fields(line), " ")
+		if fresh && !seen[line] {
+			seen[line] = true
+			keep = append(keep, line)
+		}
+	}
+	if len(keep) == 0 {
+		return 0, nil
+	}
+	text := strings.TrimRight(string(old), "\n")
+	if text != "" {
+		text += "\n"
+	}
+	text += strings.Join(keep, "\n") + "\n"
+	return len(keep), os.WriteFile(k.Path, []byte(text), 0o600)
+}
+
 // IsSSH reports whether a clone URL uses SSH: ssh://… or user@host:path.
 func IsSSH(url string) bool {
 	ep, err := transport.NewEndpoint(url)

@@ -4,6 +4,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/remote_form.dart';
+import '../widgets/settings_transfer.dart';
 import 'setup_screen.dart' show AuthorFields;
 
 /// Settings of the open notebook (remote, author, note names) and the app.
@@ -253,6 +254,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'The server syncs in the background when started with -sync-every.',
                 style: theme.textTheme.bodySmall,
               ),
+            section('Backup'),
+            Text(
+              'All notebooks with their remotes, the SSH keys and these preferences, '
+              'to set up another device or restore this one.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => exportSettings(context),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text('Export settings'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => importSettings(context),
+                  icon: const Icon(Icons.download_outlined),
+                  label: const Text('Import settings'),
+                ),
+              ],
+            ),
             section('Danger zone'),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),

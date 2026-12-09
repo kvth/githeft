@@ -94,6 +94,10 @@ const (
 	GitheftGetSyncStatusProcedure = "/githeft.v1.Githeft/GetSyncStatus"
 	// GitheftSyncAllProcedure is the fully-qualified name of the Githeft's SyncAll RPC.
 	GitheftSyncAllProcedure = "/githeft.v1.Githeft/SyncAll"
+	// GitheftExportSettingsProcedure is the fully-qualified name of the Githeft's ExportSettings RPC.
+	GitheftExportSettingsProcedure = "/githeft.v1.Githeft/ExportSettings"
+	// GitheftImportSettingsProcedure is the fully-qualified name of the Githeft's ImportSettings RPC.
+	GitheftImportSettingsProcedure = "/githeft.v1.Githeft/ImportSettings"
 )
 
 // GitheftClient is a client for the githeft.v1.Githeft service.
@@ -143,6 +147,13 @@ type GitheftClient interface {
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
+	// Settings as a file, to move them to another device or keep a backup:
+	// notebooks with their remotes, SSH keys, known hosts and the app's own
+	// preferences.
+	ExportSettings(context.Context, *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error)
+	// Applies an export: notebooks that exist here (same remote or folder) get
+	// the exported settings, the others are cloned or opened.
+	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
 }
 
 // NewGitheftClient constructs a client for the githeft.v1.Githeft service. By default, it uses the
@@ -336,6 +347,18 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("SyncAll")),
 			connect.WithClientOptions(opts...),
 		),
+		exportSettings: connect.NewClient[v1.ExportSettingsRequest, v1.ExportSettingsResponse](
+			httpClient,
+			baseURL+GitheftExportSettingsProcedure,
+			connect.WithSchema(githeftMethods.ByName("ExportSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		importSettings: connect.NewClient[v1.ImportSettingsRequest, v1.ImportSettingsResponse](
+			httpClient,
+			baseURL+GitheftImportSettingsProcedure,
+			connect.WithSchema(githeftMethods.ByName("ImportSettings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -371,6 +394,8 @@ type githeftClient struct {
 	sync             *connect.Client[v1.SyncRequest, v1.SyncStatus]
 	getSyncStatus    *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
 	syncAll          *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
+	exportSettings   *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
+	importSettings   *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
 }
 
 // ListNotebooks calls githeft.v1.Githeft.ListNotebooks.
@@ -523,6 +548,16 @@ func (c *githeftClient) SyncAll(ctx context.Context, req *connect.Request[v1.Syn
 	return c.syncAll.CallUnary(ctx, req)
 }
 
+// ExportSettings calls githeft.v1.Githeft.ExportSettings.
+func (c *githeftClient) ExportSettings(ctx context.Context, req *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error) {
+	return c.exportSettings.CallUnary(ctx, req)
+}
+
+// ImportSettings calls githeft.v1.Githeft.ImportSettings.
+func (c *githeftClient) ImportSettings(ctx context.Context, req *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
+	return c.importSettings.CallUnary(ctx, req)
+}
+
 // GitheftHandler is an implementation of the githeft.v1.Githeft service.
 type GitheftHandler interface {
 	// Notebooks: one git repository each.
@@ -570,6 +605,13 @@ type GitheftHandler interface {
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
+	// Settings as a file, to move them to another device or keep a backup:
+	// notebooks with their remotes, SSH keys, known hosts and the app's own
+	// preferences.
+	ExportSettings(context.Context, *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error)
+	// Applies an export: notebooks that exist here (same remote or folder) get
+	// the exported settings, the others are cloned or opened.
+	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
 }
 
 // NewGitheftHandler builds an HTTP handler from the service implementation. It returns the path on
@@ -759,6 +801,18 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("SyncAll")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftExportSettingsHandler := connect.NewUnaryHandler(
+		GitheftExportSettingsProcedure,
+		svc.ExportSettings,
+		connect.WithSchema(githeftMethods.ByName("ExportSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftImportSettingsHandler := connect.NewUnaryHandler(
+		GitheftImportSettingsProcedure,
+		svc.ImportSettings,
+		connect.WithSchema(githeftMethods.ByName("ImportSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/githeft.v1.Githeft/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GitheftListNotebooksProcedure:
@@ -821,6 +875,10 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetSyncStatusHandler.ServeHTTP(w, r)
 		case GitheftSyncAllProcedure:
 			githeftSyncAllHandler.ServeHTTP(w, r)
+		case GitheftExportSettingsProcedure:
+			githeftExportSettingsHandler.ServeHTTP(w, r)
+		case GitheftImportSettingsProcedure:
+			githeftImportSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -948,4 +1006,12 @@ func (UnimplementedGitheftHandler) GetSyncStatus(context.Context, *connect.Reque
 
 func (UnimplementedGitheftHandler) SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SyncAll is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ExportSettings(context.Context, *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ExportSettings is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ImportSettings is not implemented"))
 }

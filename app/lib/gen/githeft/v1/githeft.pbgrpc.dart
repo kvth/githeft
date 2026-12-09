@@ -261,6 +261,25 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$syncAll, request, options: options);
   }
 
+  /// Settings as a file, to move them to another device or keep a backup:
+  /// notebooks with their remotes, SSH keys, known hosts and the app's own
+  /// preferences.
+  $grpc.ResponseFuture<$0.ExportSettingsResponse> exportSettings(
+    $0.ExportSettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$exportSettings, request, options: options);
+  }
+
+  /// Applies an export: notebooks that exist here (same remote or folder) get
+  /// the exported settings, the others are cloned or opened.
+  $grpc.ResponseFuture<$0.ImportSettingsResponse> importSettings(
+    $0.ImportSettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$importSettings, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listNotebooks =
@@ -409,6 +428,16 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/SyncAll',
           ($0.SyncAllRequest value) => value.writeToBuffer(),
           $0.SyncAllResponse.fromBuffer);
+  static final _$exportSettings =
+      $grpc.ClientMethod<$0.ExportSettingsRequest, $0.ExportSettingsResponse>(
+          '/githeft.v1.Githeft/ExportSettings',
+          ($0.ExportSettingsRequest value) => value.writeToBuffer(),
+          $0.ExportSettingsResponse.fromBuffer);
+  static final _$importSettings =
+      $grpc.ClientMethod<$0.ImportSettingsRequest, $0.ImportSettingsResponse>(
+          '/githeft.v1.Githeft/ImportSettings',
+          ($0.ImportSettingsRequest value) => value.writeToBuffer(),
+          $0.ImportSettingsResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('githeft.v1.Githeft')
@@ -655,6 +684,24 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SyncAllRequest.fromBuffer(value),
         ($0.SyncAllResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ExportSettingsRequest,
+            $0.ExportSettingsResponse>(
+        'ExportSettings',
+        exportSettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ExportSettingsRequest.fromBuffer(value),
+        ($0.ExportSettingsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ImportSettingsRequest,
+            $0.ImportSettingsResponse>(
+        'ImportSettings',
+        importSettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ImportSettingsRequest.fromBuffer(value),
+        ($0.ImportSettingsResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListNotebooksResponse> listNotebooks_Pre(
@@ -906,4 +953,22 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.SyncAllResponse> syncAll(
       $grpc.ServiceCall call, $0.SyncAllRequest request);
+
+  $async.Future<$0.ExportSettingsResponse> exportSettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ExportSettingsRequest> $request) async {
+    return exportSettings($call, await $request);
+  }
+
+  $async.Future<$0.ExportSettingsResponse> exportSettings(
+      $grpc.ServiceCall call, $0.ExportSettingsRequest request);
+
+  $async.Future<$0.ImportSettingsResponse> importSettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ImportSettingsRequest> $request) async {
+    return importSettings($call, await $request);
+  }
+
+  $async.Future<$0.ImportSettingsResponse> importSettings(
+      $grpc.ServiceCall call, $0.ImportSettingsRequest request);
 }

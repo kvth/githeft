@@ -68,6 +68,12 @@ func (s Store) Import(privateKey, passphrase string) (Key, error) {
 	return s.save(data, passphrase, "")
 }
 
+// Restore stores a key from a settings export under a new id, keeping the
+// comment of its public key.
+func (s Store) Restore(privateKey, passphrase, comment string) (Key, error) {
+	return s.save([]byte(strings.TrimSpace(privateKey)+"\n"), passphrase, comment)
+}
+
 func parse(data []byte, passphrase string) (ssh.Signer, error) {
 	signer, err := ssh.ParsePrivateKey(data)
 	var missing *ssh.PassphraseMissingError
@@ -132,6 +138,27 @@ func (s Store) Get(id string) (Key, error) {
 		return Key{}, err
 	}
 	return describe(id, pub, comment), nil
+}
+
+// List returns all stored keys.
+func (s Store) List() ([]Key, error) {
+	entries, err := os.ReadDir(s.Dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var out []Key
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".pub")
+		if !ok || !validID.MatchString(id) {
+			continue
+		}
+		if k, err := s.Get(id); err == nil {
+			out = append(out, k)
+		}
+	}
+	return out, nil
 }
 
 // Private returns the private key and its passphrase for go-git.

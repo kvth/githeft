@@ -60,6 +60,14 @@ service Githeft {
   // Syncs every notebook that has automatic sync on, as the background job
   // does.
   rpc SyncAll(SyncAllRequest) returns (SyncAllResponse);
+
+  // Settings as a file, to move them to another device or keep a backup:
+  // notebooks with their remotes, SSH keys, known hosts and the app's own
+  // preferences.
+  rpc ExportSettings(ExportSettingsRequest) returns (ExportSettingsResponse);
+  // Applies an export: notebooks that exist here (same remote or folder) get
+  // the exported settings, the others are cloned or opened.
+  rpc ImportSettings(ImportSettingsRequest) returns (ImportSettingsResponse);
 }
 
 enum AuthType {
@@ -532,4 +540,55 @@ message SyncStatus {
   repeated string changed_paths = 6;
   // Conflict copies the last sync created.
   repeated string conflicts = 7;
+}
+
+message ExportSettingsRequest {
+  // Put the SSH private keys and HTTPS passwords into the file. Without
+  // them, SSH keys are exported as public keys only and are matched with
+  // keys already on the importing device.
+  bool include_secrets = 1;
+  // The app's own preferences (theme, …), stored in the file as they are.
+  map<string, string> app = 2;
+}
+
+message ExportSettingsResponse {
+  // The file, JSON.
+  bytes data = 1;
+  // Suggested name: githeft-settings-20261209.json
+  string file_name = 2;
+}
+
+message ImportSettingsRequest {
+  bytes data = 1;
+}
+
+enum ImportResult {
+  IMPORT_RESULT_UNSPECIFIED = 0;
+  // Existed here already and got the exported settings.
+  IMPORT_RESULT_UPDATED = 1;
+  // Cloned from its remote.
+  IMPORT_RESULT_CLONED = 2;
+  // Its folder exists here and was opened in place.
+  IMPORT_RESULT_OPENED = 3;
+  IMPORT_RESULT_SKIPPED = 4;
+  IMPORT_RESULT_FAILED = 5;
+}
+
+message ImportedNotebook {
+  string name = 1;
+  ImportResult result = 2;
+  // Why it was skipped or failed.
+  string message = 3;
+  // Set unless skipped or failed.
+  string notebook_id = 4;
+}
+
+message ImportSettingsResponse {
+  repeated ImportedNotebook notebooks = 1;
+  // SSH keys added to this device; keys already here are not counted.
+  int32 keys_added = 2;
+  // The file carried private keys and passwords.
+  bool had_secrets = 3;
+  // The app's preferences from the file, for the app to apply.
+  map<string, string> app = 4;
 }

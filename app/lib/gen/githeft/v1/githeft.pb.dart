@@ -4764,6 +4764,400 @@ class SyncStatus extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get conflicts => $_getList(6);
 }
 
+class ExportSettingsRequest extends $pb.GeneratedMessage {
+  factory ExportSettingsRequest({
+    $core.bool? includeSecrets,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? app,
+  }) {
+    final result = ExportSettingsRequest._();
+    if (includeSecrets != null) result.includeSecrets = includeSecrets;
+    if (app != null) result.app.addEntries(app);
+    return result;
+  }
+
+  ExportSettingsRequest._();
+
+  factory ExportSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportSettingsRequest()..mergeFromBuffer(data, registry);
+  factory ExportSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExportSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ExportSettingsRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'includeSecrets')
+    ..m<$core.String, $core.String>(2, _omitFieldNames ? '' : 'app',
+        entryClassName: 'ExportSettingsRequest.AppEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('githeft.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportSettingsRequest copyWith(
+          void Function(ExportSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as ExportSettingsRequest))
+          as ExportSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExportSettingsRequest() / ExportSettingsRequest.new instead')
+  static ExportSettingsRequest create() => ExportSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ExportSettingsRequest._();
+  @$core.override
+  ExportSettingsRequest createEmptyInstance() => ExportSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ExportSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExportSettingsRequest>(
+          ExportSettingsRequest.$_createMessage);
+  static ExportSettingsRequest? _defaultInstance;
+
+  /// Put the SSH private keys and HTTPS passwords into the file. Without
+  /// them, SSH keys are exported as public keys only and are matched with
+  /// keys already on the importing device.
+  @$pb.TagNumber(1)
+  $core.bool get includeSecrets => $_getBF(0);
+  @$pb.TagNumber(1)
+  set includeSecrets($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIncludeSecrets() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIncludeSecrets() => $_clearField(1);
+
+  /// The app's own preferences (theme, …), stored in the file as they are.
+  @$pb.TagNumber(2)
+  $pb.PbMap<$core.String, $core.String> get app => $_getMap(1);
+}
+
+class ExportSettingsResponse extends $pb.GeneratedMessage {
+  factory ExportSettingsResponse({
+    $core.List<$core.int>? data,
+    $core.String? fileName,
+  }) {
+    final result = ExportSettingsResponse._();
+    if (data != null) result.data = data;
+    if (fileName != null) result.fileName = fileName;
+    return result;
+  }
+
+  ExportSettingsResponse._();
+
+  factory ExportSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportSettingsResponse()..mergeFromBuffer(data, registry);
+  factory ExportSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExportSettingsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ExportSettingsResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'fileName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportSettingsResponse copyWith(
+          void Function(ExportSettingsResponse) updates) =>
+      super.copyWith((message) => updates(message as ExportSettingsResponse))
+          as ExportSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ExportSettingsResponse() / ExportSettingsResponse.new instead')
+  static ExportSettingsResponse create() => ExportSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ExportSettingsResponse._();
+  @$core.override
+  ExportSettingsResponse createEmptyInstance() => ExportSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ExportSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExportSettingsResponse>(
+          ExportSettingsResponse.$_createMessage);
+  static ExportSettingsResponse? _defaultInstance;
+
+  /// The file, JSON.
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+
+  /// Suggested name: githeft-settings-20261209.json
+  @$pb.TagNumber(2)
+  $core.String get fileName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fileName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFileName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFileName() => $_clearField(2);
+}
+
+class ImportSettingsRequest extends $pb.GeneratedMessage {
+  factory ImportSettingsRequest({
+    $core.List<$core.int>? data,
+  }) {
+    final result = ImportSettingsRequest._();
+    if (data != null) result.data = data;
+    return result;
+  }
+
+  ImportSettingsRequest._();
+
+  factory ImportSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportSettingsRequest()..mergeFromBuffer(data, registry);
+  factory ImportSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ImportSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ImportSettingsRequest.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportSettingsRequest copyWith(
+          void Function(ImportSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as ImportSettingsRequest))
+          as ImportSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ImportSettingsRequest() / ImportSettingsRequest.new instead')
+  static ImportSettingsRequest create() => ImportSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ImportSettingsRequest._();
+  @$core.override
+  ImportSettingsRequest createEmptyInstance() => ImportSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ImportSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ImportSettingsRequest>(
+          ImportSettingsRequest.$_createMessage);
+  static ImportSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+}
+
+class ImportedNotebook extends $pb.GeneratedMessage {
+  factory ImportedNotebook({
+    $core.String? name,
+    ImportResult? result,
+    $core.String? message,
+    $core.String? notebookId,
+  }) {
+    final result$ = ImportedNotebook._();
+    if (name != null) result$.name = name;
+    if (result != null) result$.result = result;
+    if (message != null) result$.message = message;
+    if (notebookId != null) result$.notebookId = notebookId;
+    return result$;
+  }
+
+  ImportedNotebook._();
+
+  factory ImportedNotebook.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportedNotebook()..mergeFromBuffer(data, registry);
+  factory ImportedNotebook.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportedNotebook()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ImportedNotebook',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ImportedNotebook.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aE<ImportResult>(2, _omitFieldNames ? '' : 'result',
+        enumValues: ImportResult.values)
+    ..aOS(3, _omitFieldNames ? '' : 'message')
+    ..aOS(4, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportedNotebook clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportedNotebook copyWith(void Function(ImportedNotebook) updates) =>
+      super.copyWith((message) => updates(message as ImportedNotebook))
+          as ImportedNotebook;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ImportedNotebook() / ImportedNotebook.new instead')
+  static ImportedNotebook create() => ImportedNotebook._();
+  static $pb.GeneratedMessage $_createMessage() => ImportedNotebook._();
+  @$core.override
+  ImportedNotebook createEmptyInstance() => ImportedNotebook._();
+  @$core.pragma('dart2js:noInline')
+  static ImportedNotebook getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ImportedNotebook>(
+          ImportedNotebook.$_createMessage);
+  static ImportedNotebook? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  ImportResult get result => $_getN(1);
+  @$pb.TagNumber(2)
+  set result(ImportResult value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasResult() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearResult() => $_clearField(2);
+
+  /// Why it was skipped or failed.
+  @$pb.TagNumber(3)
+  $core.String get message => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set message($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessage() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessage() => $_clearField(3);
+
+  /// Set unless skipped or failed.
+  @$pb.TagNumber(4)
+  $core.String get notebookId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set notebookId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNotebookId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNotebookId() => $_clearField(4);
+}
+
+class ImportSettingsResponse extends $pb.GeneratedMessage {
+  factory ImportSettingsResponse({
+    $core.Iterable<ImportedNotebook>? notebooks,
+    $core.int? keysAdded,
+    $core.bool? hadSecrets,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? app,
+  }) {
+    final result = ImportSettingsResponse._();
+    if (notebooks != null) result.notebooks.addAll(notebooks);
+    if (keysAdded != null) result.keysAdded = keysAdded;
+    if (hadSecrets != null) result.hadSecrets = hadSecrets;
+    if (app != null) result.app.addEntries(app);
+    return result;
+  }
+
+  ImportSettingsResponse._();
+
+  factory ImportSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportSettingsResponse()..mergeFromBuffer(data, registry);
+  factory ImportSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ImportSettingsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ImportSettingsResponse.$_createMessage)
+    ..pPM<ImportedNotebook>(1, _omitFieldNames ? '' : 'notebooks',
+        subBuilder: ImportedNotebook.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'keysAdded')
+    ..aOB(3, _omitFieldNames ? '' : 'hadSecrets')
+    ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'app',
+        entryClassName: 'ImportSettingsResponse.AppEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('githeft.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportSettingsResponse copyWith(
+          void Function(ImportSettingsResponse) updates) =>
+      super.copyWith((message) => updates(message as ImportSettingsResponse))
+          as ImportSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ImportSettingsResponse() / ImportSettingsResponse.new instead')
+  static ImportSettingsResponse create() => ImportSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ImportSettingsResponse._();
+  @$core.override
+  ImportSettingsResponse createEmptyInstance() => ImportSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ImportSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ImportSettingsResponse>(
+          ImportSettingsResponse.$_createMessage);
+  static ImportSettingsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<ImportedNotebook> get notebooks => $_getList(0);
+
+  /// SSH keys added to this device; keys already here are not counted.
+  @$pb.TagNumber(2)
+  $core.int get keysAdded => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set keysAdded($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKeysAdded() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKeysAdded() => $_clearField(2);
+
+  /// The file carried private keys and passwords.
+  @$pb.TagNumber(3)
+  $core.bool get hadSecrets => $_getBF(2);
+  @$pb.TagNumber(3)
+  set hadSecrets($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHadSecrets() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHadSecrets() => $_clearField(3);
+
+  /// The app's preferences from the file, for the app to apply.
+  @$pb.TagNumber(4)
+  $pb.PbMap<$core.String, $core.String> get app => $_getMap(3);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

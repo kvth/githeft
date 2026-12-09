@@ -129,6 +129,26 @@ final $typed_data.Uint8List syncStateDescriptor = $convert.base64Decode(
     'RMRRABEhYKElNZTkNfU1RBVEVfU1lOQ0lORxACEhQKEFNZTkNfU1RBVEVfRVJST1IQAxIZChVT'
     'WU5DX1NUQVRFX0xPQ0FMX09OTFkQBA==');
 
+@$core.Deprecated('Use importResultDescriptor instead')
+const ImportResult$json = {
+  '1': 'ImportResult',
+  '2': [
+    {'1': 'IMPORT_RESULT_UNSPECIFIED', '2': 0},
+    {'1': 'IMPORT_RESULT_UPDATED', '2': 1},
+    {'1': 'IMPORT_RESULT_CLONED', '2': 2},
+    {'1': 'IMPORT_RESULT_OPENED', '2': 3},
+    {'1': 'IMPORT_RESULT_SKIPPED', '2': 4},
+    {'1': 'IMPORT_RESULT_FAILED', '2': 5},
+  ],
+};
+
+/// Descriptor for `ImportResult`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List importResultDescriptor = $convert.base64Decode(
+    'CgxJbXBvcnRSZXN1bHQSHQoZSU1QT1JUX1JFU1VMVF9VTlNQRUNJRklFRBAAEhkKFUlNUE9SVF'
+    '9SRVNVTFRfVVBEQVRFRBABEhgKFElNUE9SVF9SRVNVTFRfQ0xPTkVEEAISGAoUSU1QT1JUX1JF'
+    'U1VMVF9PUEVORUQQAxIZChVJTVBPUlRfUkVTVUxUX1NLSVBQRUQQBBIYChRJTVBPUlRfUkVTVU'
+    'xUX0ZBSUxFRBAF');
+
 @$core.Deprecated('Use remoteDescriptor instead')
 const Remote$json = {
   '1': 'Remote',
@@ -1296,3 +1316,133 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'BWFoZWFkGAQgASgFUgVhaGVhZBInCg9wZW5kaW5nX2NoYW5nZXMYBSABKAVSDnBlbmRpbmdDaG'
     'FuZ2VzEiMKDWNoYW5nZWRfcGF0aHMYBiADKAlSDGNoYW5nZWRQYXRocxIcCgljb25mbGljdHMY'
     'ByADKAlSCWNvbmZsaWN0cw==');
+
+@$core.Deprecated('Use exportSettingsRequestDescriptor instead')
+const ExportSettingsRequest$json = {
+  '1': 'ExportSettingsRequest',
+  '2': [
+    {'1': 'include_secrets', '3': 1, '4': 1, '5': 8, '10': 'includeSecrets'},
+    {
+      '1': 'app',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.ExportSettingsRequest.AppEntry',
+      '10': 'app'
+    },
+  ],
+  '3': [ExportSettingsRequest_AppEntry$json],
+};
+
+@$core.Deprecated('Use exportSettingsRequestDescriptor instead')
+const ExportSettingsRequest_AppEntry$json = {
+  '1': 'AppEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `ExportSettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exportSettingsRequestDescriptor = $convert.base64Decode(
+    'ChVFeHBvcnRTZXR0aW5nc1JlcXVlc3QSJwoPaW5jbHVkZV9zZWNyZXRzGAEgASgIUg5pbmNsdW'
+    'RlU2VjcmV0cxI8CgNhcHAYAiADKAsyKi5naXRoZWZ0LnYxLkV4cG9ydFNldHRpbmdzUmVxdWVz'
+    'dC5BcHBFbnRyeVIDYXBwGjYKCEFwcEVudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGA'
+    'IgASgJUgV2YWx1ZToCOAE=');
+
+@$core.Deprecated('Use exportSettingsResponseDescriptor instead')
+const ExportSettingsResponse$json = {
+  '1': 'ExportSettingsResponse',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+    {'1': 'file_name', '3': 2, '4': 1, '5': 9, '10': 'fileName'},
+  ],
+};
+
+/// Descriptor for `ExportSettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exportSettingsResponseDescriptor =
+    $convert.base64Decode(
+        'ChZFeHBvcnRTZXR0aW5nc1Jlc3BvbnNlEhIKBGRhdGEYASABKAxSBGRhdGESGwoJZmlsZV9uYW'
+        '1lGAIgASgJUghmaWxlTmFtZQ==');
+
+@$core.Deprecated('Use importSettingsRequestDescriptor instead')
+const ImportSettingsRequest$json = {
+  '1': 'ImportSettingsRequest',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+  ],
+};
+
+/// Descriptor for `ImportSettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List importSettingsRequestDescriptor =
+    $convert.base64Decode(
+        'ChVJbXBvcnRTZXR0aW5nc1JlcXVlc3QSEgoEZGF0YRgBIAEoDFIEZGF0YQ==');
+
+@$core.Deprecated('Use importedNotebookDescriptor instead')
+const ImportedNotebook$json = {
+  '1': 'ImportedNotebook',
+  '2': [
+    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'result',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.ImportResult',
+      '10': 'result'
+    },
+    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
+    {'1': 'notebook_id', '3': 4, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `ImportedNotebook`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List importedNotebookDescriptor = $convert.base64Decode(
+    'ChBJbXBvcnRlZE5vdGVib29rEhIKBG5hbWUYASABKAlSBG5hbWUSMAoGcmVzdWx0GAIgASgOMh'
+    'guZ2l0aGVmdC52MS5JbXBvcnRSZXN1bHRSBnJlc3VsdBIYCgdtZXNzYWdlGAMgASgJUgdtZXNz'
+    'YWdlEh8KC25vdGVib29rX2lkGAQgASgJUgpub3RlYm9va0lk');
+
+@$core.Deprecated('Use importSettingsResponseDescriptor instead')
+const ImportSettingsResponse$json = {
+  '1': 'ImportSettingsResponse',
+  '2': [
+    {
+      '1': 'notebooks',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.ImportedNotebook',
+      '10': 'notebooks'
+    },
+    {'1': 'keys_added', '3': 2, '4': 1, '5': 5, '10': 'keysAdded'},
+    {'1': 'had_secrets', '3': 3, '4': 1, '5': 8, '10': 'hadSecrets'},
+    {
+      '1': 'app',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.ImportSettingsResponse.AppEntry',
+      '10': 'app'
+    },
+  ],
+  '3': [ImportSettingsResponse_AppEntry$json],
+};
+
+@$core.Deprecated('Use importSettingsResponseDescriptor instead')
+const ImportSettingsResponse_AppEntry$json = {
+  '1': 'AppEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `ImportSettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List importSettingsResponseDescriptor = $convert.base64Decode(
+    'ChZJbXBvcnRTZXR0aW5nc1Jlc3BvbnNlEjoKCW5vdGVib29rcxgBIAMoCzIcLmdpdGhlZnQudj'
+    'EuSW1wb3J0ZWROb3RlYm9va1IJbm90ZWJvb2tzEh0KCmtleXNfYWRkZWQYAiABKAVSCWtleXNB'
+    'ZGRlZBIfCgtoYWRfc2VjcmV0cxgDIAEoCFIKaGFkU2VjcmV0cxI9CgNhcHAYBCADKAsyKy5naX'
+    'RoZWZ0LnYxLkltcG9ydFNldHRpbmdzUmVzcG9uc2UuQXBwRW50cnlSA2FwcBo2CghBcHBFbnRy'
+    'eRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgB');

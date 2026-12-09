@@ -178,6 +178,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// The app's own preferences for a settings export.
+  Map<String, String> appSettings() => {
+    'themeMode': themeMode.name,
+    'backgroundSync': '$backgroundSync',
+    for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
+  };
+
+  /// Applies preferences from a settings import. The background sync is
+  /// only switched on where this device supports it.
+  Future<void> applyAppSettings(Map<String, String> app) async {
+    final mode = ThemeMode.values.where((m) => m.name == app['themeMode']).firstOrNull;
+    if (mode != null) await setThemeMode(mode);
+    for (final k in ['authorName', 'authorEmail']) {
+      if (app[k] case final v?) await _prefs.setString(k, v);
+    }
+    final minutes = int.tryParse(app['backgroundSync'] ?? '');
+    if (minutes != null && Device.backgroundSyncSupported && minutes != backgroundSync) {
+      await setBackgroundSync(minutes);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {

@@ -28,6 +28,10 @@ editable with any other tool.
   stay small.
 - **Browsing** — all notes, folders, tags and search; sort by modified,
   created, title or file name.
+- **Settings export and import** — notebooks with their remotes and
+  options, SSH host keys and the app's preferences in one JSON file, with or
+  without the SSH private keys and HTTPS passwords. Importing it on another
+  device clones the notebooks and updates those that are already there.
 
 ## How it is built
 

@@ -7,6 +7,7 @@ import '../platform/platform.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/remote_form.dart';
+import '../widgets/settings_transfer.dart';
 import '../widgets/storage_location.dart';
 import 'host_setup_screen.dart';
 
@@ -20,15 +21,16 @@ class SetupScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget choice(IconData icon, String title, String subtitle, Widget Function() screen) => Card(
-      child: ListTile(
-        leading: Icon(icon, size: 32),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen())),
-      ),
-    );
+    Widget choice(IconData icon, String title, String subtitle, Widget Function()? screen, {VoidCallback? onTap}) =>
+        Card(
+          child: ListTile(
+            leading: Icon(icon, size: 32),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            onTap: onTap ?? () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen!())),
+          ),
+        );
     return Scaffold(
       appBar: AppBar(title: Text(first ? 'Githeft' : 'Add notebook')),
       body: ListView(
@@ -69,6 +71,13 @@ class SetupScreen extends StatelessWidget {
               'Use an existing git repository in place',
               () => const OpenFolderScreen(),
             ),
+          choice(
+            Icons.settings_backup_restore_outlined,
+            'Import settings',
+            'Set up the notebooks from a settings export of another device',
+            null,
+            onTap: () => importSettings(context),
+          ),
         ],
       ),
     );
