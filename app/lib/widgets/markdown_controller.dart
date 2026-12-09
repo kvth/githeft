@@ -19,6 +19,11 @@ class MarkdownController extends TextEditingController {
   /// Highlighting long texts on every keystroke would lag.
   static const _limit = 60000;
 
+  /// Called when the mouse moves onto or off an image link (![…](target)),
+  /// to show the image.
+  void Function(String target, Offset position)? onImageEnter;
+  VoidCallback? onImageExit;
+
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
     final base = style ?? const TextStyle();
@@ -106,6 +111,19 @@ class MarkdownController extends TextEditingController {
         st = style.copyWith(fontStyle: FontStyle.italic);
       } else if (m.group(4) != null) {
         st = style.copyWith(color: colors.primary, decoration: TextDecoration.underline);
+        final target = m.start > 0 && s[m.start - 1] == '!' ? _imageTarget(t) : null;
+        if (target != null) {
+          out.add(
+            TextSpan(
+              text: t,
+              style: st,
+              onEnter: (e) => onImageEnter?.call(target, e.position),
+              onExit: (_) => onImageExit?.call(),
+            ),
+          );
+          pos = m.end;
+          continue;
+        }
       } else {
         st = style.copyWith(color: colors.tertiary);
       }
@@ -113,6 +131,15 @@ class MarkdownController extends TextEditingController {
       pos = m.end;
     }
     if (pos < s.length) out.add(TextSpan(text: s.substring(pos), style: style));
+  }
+
+  /// The path or URL of an image link's "[alt](target "title")" part.
+  static String? _imageTarget(String link) {
+    final open = link.indexOf('](');
+    if (open < 0 || !link.endsWith(')')) return null;
+    var target = link.substring(open + 2, link.length - 1).trim().split(RegExp(r'\s+')).first;
+    if (target.startsWith('<') && target.endsWith('>')) target = target.substring(1, target.length - 1);
+    return target.isEmpty ? null : target;
   }
 
   /// Wraps the selection in [before] and [after], or inserts both with the

@@ -112,12 +112,13 @@ class NotePreview extends StatelessWidget {
 /// An image in a note: from the web, or a file in the notebook relative to
 /// the note's folder, fetched through the core.
 class NoteImage extends StatelessWidget {
-  const NoteImage({super.key, required this.notebookId, required this.folder, required this.uri, this.alt});
+  const NoteImage({super.key, required this.notebookId, required this.folder, required this.uri, this.alt, this.fit});
 
   final String notebookId;
   final String folder;
   final Uri uri;
   final String? alt;
+  final BoxFit? fit;
 
   static final _cache = <String, Future<GetFileResponse>>{};
 
@@ -146,7 +147,7 @@ class NoteImage extends StatelessWidget {
       ),
     );
     if (uri.scheme == 'http' || uri.scheme == 'https') {
-      return Image.network(uri.toString(), errorBuilder: (_, e, _) => broken(e));
+      return Image.network(uri.toString(), fit: fit, errorBuilder: (_, e, _) => broken(e));
     }
     final rel = p.posix.normalize(p.posix.join(folder, Uri.decodeComponent(uri.path)));
     if (rel.startsWith('..')) return broken(null);
@@ -163,6 +164,7 @@ class NoteImage extends StatelessWidget {
           child: BytesImage(
             snap.data!.data,
             mimeType: snap.data!.mimeType,
+            fit: fit,
             semanticLabel: alt,
             errorBuilder: (_, e, _) => broken(e),
           ),

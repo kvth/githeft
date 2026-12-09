@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +68,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   bool _attaching = false;
   String? _error;
 
+  /// The image under the mouse in the text, shown next to it.
+  OverlayEntry? _imagePreview;
+
   /// What the editor started from, to merge with changes made meanwhile.
   String _baseRevision = '', _baseContent = '';
 
@@ -80,12 +84,15 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _type = widget.type;
     if (widget.tags.isNotEmpty) _tags = List.of(widget.tags);
     _text.addListener(_onText);
+    _text.onImageEnter = _showImagePreview;
+    _text.onImageExit = _hideImagePreview;
     _load();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _hideImagePreview();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -99,6 +106,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _onText() {
+    _hideImagePreview();
     if (_text.value.text != _last.text) {
       final old = _last;
       _last = _text.value;
@@ -414,6 +422,43 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (images && mounted && _type != NoteType.NOTE_TYPE_CHECKLIST) setState(() => _preview = true);
   }
 
+  void _showImagePreview(String target, Offset at) {
+    _hideImagePreview();
+    final uri = Uri.tryParse(target);
+    if (uri == null || !mounted) return;
+    const width = 240.0, height = 180.0, gap = 16.0;
+    final screen = MediaQuery.sizeOf(context);
+    final left = min(at.dx + gap, max(8.0, screen.width - width - 8));
+    final top = at.dy + gap + height < screen.height - 8 ? at.dy + gap : max(8.0, at.dy - gap - height);
+    final entry = OverlayEntry(
+      builder: (context) => Positioned(
+        left: left,
+        top: top,
+        child: IgnorePointer(
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: width, maxHeight: height, minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: NoteImage(notebookId: widget.notebook.id, folder: _folder, uri: uri, fit: BoxFit.contain),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(entry);
+    _imagePreview = entry;
+  }
+
+  void _hideImagePreview() {
+    _imagePreview?.remove();
+    _imagePreview = null;
+  }
+
   Future<void> _insertNoteLink() async {
     final note = await pickNote(context);
     if (note == null) return;
@@ -481,6 +526,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final checklist = _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw;
+    if (_imagePreview != null && (_preview || checklist)) {
+      // The text with the link is gone; its exit event will not come.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hideImagePreview());
+    }
     final pinned = _note?.summary.pinned ?? false;
     return PopScope(
       canPop: false,
