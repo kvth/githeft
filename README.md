@@ -27,7 +27,11 @@ editable with any other tool.
   including front matter. Saving only touches the lines it changes, so diffs
   stay small.
 - **Browsing** — all notes, folders, tags and search; sort by modified,
-  created, title or file name.
+  created, title or file name. Folders also list their other files, with
+  previews of images.
+- **Drag and drop** (Linux, web) — files dropped onto a note are stored in
+  the note's folder and linked from it (images are shown in the preview);
+  files dropped onto a folder are stored there under their own name.
 - **Settings export and import** — notebooks with their remotes and
   options, SSH host keys and the app's preferences in one JSON file, with or
   without the SSH private keys and HTTPS passwords. Importing it on another

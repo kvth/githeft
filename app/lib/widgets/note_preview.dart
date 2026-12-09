@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -8,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import 'bytes_image.dart';
 
 /// [[Target]] and [[Target|label]] become links with the href wiki:Target.
 class WikiLinkSyntax extends md.InlineSyntax {
@@ -125,6 +124,15 @@ class NoteImage extends StatelessWidget {
   /// Forget cached images, e.g. after a sync changed them.
   static void clearCache() => _cache.clear();
 
+  /// A file of the notebook, fetched once until [clearCache].
+  static Future<GetFileResponse> fetch(BuildContext context, String notebookId, String path) => _cache.putIfAbsent(
+    '$notebookId/$path',
+    () => AppScope.read(context).api.getFile(GetFileRequest(notebookId: notebookId, path: path)),
+  );
+
+  /// Forgets a file that could not be fetched, to try again next time.
+  static void forget(String notebookId, String path) => _cache.remove('$notebookId/$path');
+
   @override
   Widget build(BuildContext context) {
     Widget broken(Object? e) => Padding(
@@ -142,23 +150,19 @@ class NoteImage extends StatelessWidget {
     }
     final rel = p.posix.normalize(p.posix.join(folder, Uri.decodeComponent(uri.path)));
     if (rel.startsWith('..')) return broken(null);
-    final key = '$notebookId/$rel';
-    final future = _cache.putIfAbsent(
-      key,
-      () => AppScope.read(context).api.getFile(GetFileRequest(notebookId: notebookId, path: rel)),
-    );
     return FutureBuilder<GetFileResponse>(
-      future: future,
+      future: fetch(context, notebookId, rel),
       builder: (context, snap) {
         if (snap.hasError) {
-          _cache.remove(key);
+          forget(notebookId, rel);
           return broken(snap.error);
         }
         if (!snap.hasData) return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Image.memory(
-            Uint8List.fromList(snap.data!.data),
+          child: BytesImage(
+            snap.data!.data,
+            mimeType: snap.data!.mimeType,
             semanticLabel: alt,
             errorBuilder: (_, e, _) => broken(e),
           ),

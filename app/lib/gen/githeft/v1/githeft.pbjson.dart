@@ -582,6 +582,14 @@ const ListNotesResponse$json = {
       '6': '.githeft.v1.Folder',
       '10': 'folders'
     },
+    {
+      '1': 'files',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.FileInfo',
+      '10': 'files'
+    },
   ],
 };
 
@@ -589,7 +597,20 @@ const ListNotesResponse$json = {
 final $typed_data.Uint8List listNotesResponseDescriptor = $convert.base64Decode(
     'ChFMaXN0Tm90ZXNSZXNwb25zZRItCgVub3RlcxgBIAMoCzIXLmdpdGhlZnQudjEuTm90ZVN1bW'
     '1hcnlSBW5vdGVzEiwKB2ZvbGRlcnMYAiADKAsyEi5naXRoZWZ0LnYxLkZvbGRlclIHZm9sZGVy'
-    'cw==');
+    'cxIqCgVmaWxlcxgDIAMoCzIULmdpdGhlZnQudjEuRmlsZUluZm9SBWZpbGVz');
+
+@$core.Deprecated('Use fileInfoDescriptor instead')
+const FileInfo$json = {
+  '1': 'FileInfo',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'size', '3': 2, '4': 1, '5': 3, '10': 'size'},
+  ],
+};
+
+/// Descriptor for `FileInfo`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List fileInfoDescriptor = $convert.base64Decode(
+    'CghGaWxlSW5mbxISCgRwYXRoGAEgASgJUgRwYXRoEhIKBHNpemUYAiABKANSBHNpemU=');
 
 @$core.Deprecated('Use noteDescriptor instead')
 const Note$json = {
@@ -708,6 +729,7 @@ const AddAttachmentRequest$json = {
     {'1': 'folder', '3': 3, '4': 1, '5': 9, '10': 'folder'},
     {'1': 'file_name', '3': 4, '4': 1, '5': 9, '10': 'fileName'},
     {'1': 'data', '3': 5, '4': 1, '5': 12, '10': 'data'},
+    {'1': 'keep_name', '3': 6, '4': 1, '5': 8, '10': 'keepName'},
   ],
 };
 
@@ -715,7 +737,8 @@ const AddAttachmentRequest$json = {
 final $typed_data.Uint8List addAttachmentRequestDescriptor = $convert.base64Decode(
     'ChRBZGRBdHRhY2htZW50UmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZB'
     'IbCglub3RlX3BhdGgYAiABKAlSCG5vdGVQYXRoEhYKBmZvbGRlchgDIAEoCVIGZm9sZGVyEhsK'
-    'CWZpbGVfbmFtZRgEIAEoCVIIZmlsZU5hbWUSEgoEZGF0YRgFIAEoDFIEZGF0YQ==');
+    'CWZpbGVfbmFtZRgEIAEoCVIIZmlsZU5hbWUSEgoEZGF0YRgFIAEoDFIEZGF0YRIbCglrZWVwX2'
+    '5hbWUYBiABKAhSCGtlZXBOYW1l');
 
 @$core.Deprecated('Use addAttachmentResponseDescriptor instead')
 const AddAttachmentResponse$json = {

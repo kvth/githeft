@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/kvth/githeft/gen/githeft/v1/githeftv1connect"
@@ -50,9 +49,10 @@ func webApp(dir string) http.Handler {
 		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
 			r.URL.Path = "/"
 		}
-		if r.URL.Path == "/" || strings.HasSuffix(r.URL.Path, ".html") {
-			w.Header().Set("Cache-Control", "no-cache")
-		}
+		// Flutter's file names (main.dart.js, …) stay the same across builds,
+		// so browsers must ask each time; otherwise they keep running an old
+		// build next to a new index.html.
+		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	})
 }

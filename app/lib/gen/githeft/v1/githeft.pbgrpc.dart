@@ -133,6 +133,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$renameNote, request, options: options);
   }
 
+  /// Deletes a note, or any other file such as an attachment.
   $grpc.ResponseFuture<$0.DeleteNoteResponse> deleteNote(
     $0.DeleteNoteRequest request, {
     $grpc.CallOptions? options,

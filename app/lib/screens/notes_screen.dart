@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import '../widgets/file_drop.dart';
+import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
 import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
@@ -31,7 +33,9 @@ class _NotesScreenState extends State<NotesScreen> {
 
   List<NoteSummary> _notes = [];
   List<Folder> _folders = [];
+  List<FileInfo> _files = [];
   bool _loading = true;
+  bool _adding = false;
   String? _error;
 
   String? _loadedNotebook;
@@ -118,6 +122,7 @@ class _NotesScreenState extends State<NotesScreen> {
       setState(() {
         _notes = res.notes;
         _folders = _mode == _Mode.folder ? res.folders : [];
+        _files = _mode == _Mode.folder ? res.files : [];
         _loading = false;
         _error = null;
       });
@@ -258,6 +263,41 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
+  /// Files dropped onto a folder go into it under their own names.
+  Future<void> _dropFiles(List<NewFile> files) async {
+    final state = AppScope.read(context);
+    final folder = _folder;
+    setState(() => _adding = true);
+    var added = 0;
+    try {
+      for (final (name, bytes) in files) {
+        await state.api.addAttachment(
+          AddAttachmentRequest(
+            notebookId: state.current!.id,
+            folder: folder,
+            fileName: name,
+            data: await bytes,
+            keepName: true,
+          ),
+          options: state.long,
+        );
+        added++;
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+    if (added == 0) return;
+    state.changed();
+    if (mounted) {
+      final where = folder.isEmpty ? state.current!.name : folder;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(added == 1 ? 'Added ${files.first.$1} to $where' : 'Added $added files to $where')),
+      );
+    }
+  }
+
   String get _title {
     final nb = AppScope.of(context).current!;
     return switch (_mode) {
@@ -336,6 +376,9 @@ class _NotesScreenState extends State<NotesScreen> {
               ],
             ),
           ],
+          bottom: _adding
+              ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
+              : null,
         ),
         drawer: _Drawer(
           mode: _mode,
@@ -353,12 +396,17 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
         ),
-        body: RefreshIndicator(
-          onRefresh: () async {
-            await state.sync();
-            await _reload();
-          },
-          child: _body(theme),
+        body: FileDropTarget(
+          label: 'Add to ${_folder.isEmpty ? state.current!.name : _folder}',
+          enabled: _mode == _Mode.folder && !_searching && !_loading,
+          onDrop: _dropFiles,
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await state.sync();
+              await _reload();
+            },
+            child: _body(theme),
+          ),
         ),
       ),
     );
@@ -402,14 +450,18 @@ class _NotesScreenState extends State<NotesScreen> {
           title: const Text('New folder'),
           onTap: _newFolder,
         ),
-        if (_notes.isNotEmpty || _folders.isNotEmpty) const Divider(height: 1),
+        if (_notes.isNotEmpty || _folders.isNotEmpty || _files.isNotEmpty) const Divider(height: 1),
       ],
-      if (_notes.isEmpty && _error == null)
+      if (_notes.isEmpty && _files.isEmpty && _error == null)
         Padding(
           padding: const EdgeInsets.all(32),
           child: Center(
             child: Text(
-              _searching ? 'No notes found' : 'No notes yet. Write one with the pen button.',
+              _searching
+                  ? 'No notes found'
+                  : _mode == _Mode.folder
+                  ? 'No notes yet. Write one with the pen button or drop files here.'
+                  : 'No notes yet. Write one with the pen button.',
               style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -427,6 +479,22 @@ class _NotesScreenState extends State<NotesScreen> {
           actions,
           byCreated: _sort == SortOrder.SORT_ORDER_CREATED_DESC,
         ),
+        if (_files.isNotEmpty)
+          SliverList.list(
+            children: [
+              if (_notes.isNotEmpty) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Text('Files', style: theme.textTheme.titleSmall),
+              ),
+              for (final f in _files)
+                FileTile(
+                  notebookId: AppScope.read(context).current!.id,
+                  file: f,
+                  onTap: () => showNotebookFile(context, AppScope.read(context).current!.id, f),
+                ),
+            ],
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 88)),
       ],
     );

@@ -1695,10 +1695,12 @@ class ListNotesResponse extends $pb.GeneratedMessage {
   factory ListNotesResponse({
     $core.Iterable<NoteSummary>? notes,
     $core.Iterable<Folder>? folders,
+    $core.Iterable<FileInfo>? files,
   }) {
     final result = ListNotesResponse._();
     if (notes != null) result.notes.addAll(notes);
     if (folders != null) result.folders.addAll(folders);
+    if (files != null) result.files.addAll(files);
     return result;
   }
 
@@ -1719,6 +1721,8 @@ class ListNotesResponse extends $pb.GeneratedMessage {
         subBuilder: NoteSummary.$_createMessage)
     ..pPM<Folder>(2, _omitFieldNames ? '' : 'folders',
         subBuilder: Folder.$_createMessage)
+    ..pPM<FileInfo>(3, _omitFieldNames ? '' : 'files',
+        subBuilder: FileInfo.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1749,6 +1753,78 @@ class ListNotesResponse extends $pb.GeneratedMessage {
   /// Direct subfolders of the folder, or every folder when recursive.
   @$pb.TagNumber(2)
   $pb.PbList<Folder> get folders => $_getList(1);
+
+  /// The other files in the folder (images, PDFs, …), sorted by name; only
+  /// when listing one folder without search or tag.
+  @$pb.TagNumber(3)
+  $pb.PbList<FileInfo> get files => $_getList(2);
+}
+
+class FileInfo extends $pb.GeneratedMessage {
+  factory FileInfo({
+    $core.String? path,
+    $fixnum.Int64? size,
+  }) {
+    final result = FileInfo._();
+    if (path != null) result.path = path;
+    if (size != null) result.size = size;
+    return result;
+  }
+
+  FileInfo._();
+
+  factory FileInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FileInfo()..mergeFromBuffer(data, registry);
+  factory FileInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FileInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FileInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FileInfo.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aInt64(2, _omitFieldNames ? '' : 'size')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FileInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FileInfo copyWith(void Function(FileInfo) updates) =>
+      super.copyWith((message) => updates(message as FileInfo)) as FileInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FileInfo() / FileInfo.new instead')
+  static FileInfo create() => FileInfo._();
+  static $pb.GeneratedMessage $_createMessage() => FileInfo._();
+  @$core.override
+  FileInfo createEmptyInstance() => FileInfo._();
+  @$core.pragma('dart2js:noInline')
+  static FileInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FileInfo>(FileInfo.$_createMessage);
+  static FileInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get size => $_getI64(1);
+  @$pb.TagNumber(2)
+  set size($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSize() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSize() => $_clearField(2);
 }
 
 class Note extends $pb.GeneratedMessage {
@@ -2185,6 +2261,7 @@ class AddAttachmentRequest extends $pb.GeneratedMessage {
     $core.String? folder,
     $core.String? fileName,
     $core.List<$core.int>? data,
+    $core.bool? keepName,
   }) {
     final result = AddAttachmentRequest._();
     if (notebookId != null) result.notebookId = notebookId;
@@ -2192,6 +2269,7 @@ class AddAttachmentRequest extends $pb.GeneratedMessage {
     if (folder != null) result.folder = folder;
     if (fileName != null) result.fileName = fileName;
     if (data != null) result.data = data;
+    if (keepName != null) result.keepName = keepName;
     return result;
   }
 
@@ -2214,6 +2292,7 @@ class AddAttachmentRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'fileName')
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..aOB(6, _omitFieldNames ? '' : 'keepName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2286,6 +2365,18 @@ class AddAttachmentRequest extends $pb.GeneratedMessage {
   $core.bool hasData() => $_has(4);
   @$pb.TagNumber(5)
   void clearData() => $_clearField(5);
+
+  /// Keeps the original name (numbered if taken) and puts the file into
+  /// exactly the given folder, "" being the root: a file dropped into a
+  /// folder.
+  @$pb.TagNumber(6)
+  $core.bool get keepName => $_getBF(5);
+  @$pb.TagNumber(6)
+  set keepName($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasKeepName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearKeepName() => $_clearField(6);
 }
 
 class AddAttachmentResponse extends $pb.GeneratedMessage {

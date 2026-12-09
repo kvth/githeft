@@ -220,6 +220,36 @@ func TestNoteFeaturesOverGRPC(t *testing.T) {
 		t.Errorf("get file %v %v", file, err)
 	}
 
+	// Files dropped into a folder keep their name, the root included, and
+	// the folder lists them besides its notes.
+	for _, folder := range []string{"ideas", "", "ideas"} {
+		res, err := c.AddAttachment(ctx, connect.NewRequest(&v1.AddAttachmentRequest{
+			NotebookId: id, Folder: folder, FileName: "Plan v2.pdf", Data: []byte("pdf"), KeepName: true,
+		}))
+		if err != nil {
+			t.Fatalf("drop into %q: %v", folder, err)
+		}
+		if folder == "" && (res.Msg.Path != "Plan v2.pdf" || res.Msg.Markdown != "[Plan v2.pdf](./Plan%20v2.pdf)") {
+			t.Errorf("drop into the root: %v", res.Msg)
+		}
+	}
+	if _, err := c.AddAttachment(ctx, connect.NewRequest(&v1.AddAttachmentRequest{
+		NotebookId: id, FileName: ".bashrc", Data: []byte("x"), KeepName: true,
+	})); err == nil {
+		t.Error("hidden file dropped")
+	}
+	ideas, err := c.ListNotes(ctx, connect.NewRequest(&v1.ListNotesRequest{NotebookId: id, Folder: "ideas"}))
+	var names []string
+	for _, f := range ideas.Msg.GetFiles() {
+		names = append(names, f.Path)
+	}
+	if err != nil || len(names) != 3 || names[0] != img.Msg.Path || names[1] != "ideas/Plan v2 2.pdf" || names[2] != "ideas/Plan v2.pdf" {
+		t.Errorf("files in ideas: %v %v", names, err)
+	}
+	if _, err := c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: id, Path: "ideas/Plan v2 2.pdf"})); err != nil {
+		t.Errorf("delete file: %v", err)
+	}
+
 	// Links resolve by file name, title or relative path; backlinks find them.
 	for target, want := range map[string]string{
 		"Groceries":                     list.Summary.Path,

@@ -10,6 +10,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/checklist_editor.dart';
+import '../widgets/file_drop.dart';
 import '../widgets/markdown_controller.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
@@ -326,7 +327,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// Asks for images (camera or gallery on Android, files elsewhere) and
   /// attaches them.
   Future<void> _pickImages() async {
-    final picked = <(String, Future<Uint8List>)>[];
+    final picked = <NewFile>[];
     if (Device.isAndroid) {
       final source = await showModalBottomSheet<ImageSource>(
         context: context,
@@ -365,9 +366,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     await _attachFiles(picked);
   }
 
-  /// Stores files next to the note and inserts links to them at the cursor.
-  Future<void> _attachFiles(List<(String, Future<Uint8List>)> files) async {
-    if (files.isEmpty) return;
+  /// Stores files next to the note and inserts links to them at the cursor;
+  /// returns how many it stored.
+  Future<int> _attachFiles(List<NewFile> files) async {
+    if (files.isEmpty) return 0;
+    var stored = 0;
     final state = AppScope.read(context);
     setState(() => _attaching = true);
     try {
@@ -383,16 +386,32 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           options: state.long,
         );
         _savedSomething = true;
-        final sel = _text.selection;
-        final atLineStart = !sel.isValid || sel.start == 0 || _text.text[sel.start - 1] == '\n';
-        if (!sel.isValid) _text.selection = TextSelection.collapsed(offset: _text.text.length);
-        _text.insert('${atLineStart ? '' : '\n'}${res.markdown}\n');
+        stored++;
+        // The preview shows no cursor, so links go to the end there.
+        if (!_text.selection.isValid || _preview) {
+          _text.selection = TextSelection.collapsed(offset: _text.text.length);
+        }
+        // A paragraph of its own, or Markdown shows an image inside the
+        // text next to it.
+        final before = _text.text.substring(0, _text.selection.start);
+        final after = _text.text.substring(_text.selection.end);
+        final gap = before.trim().isEmpty || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
+        _text.insert('$gap${res.markdown}\n${after.isEmpty || after.startsWith('\n') ? '' : '\n'}');
       }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _attaching = false);
     }
+    return stored;
+  }
+
+  /// Files dropped onto the editor: attached like picked ones, and dropped
+  /// images are shown right away in the preview.
+  Future<void> _dropFiles(List<NewFile> files) async {
+    final stored = await _attachFiles(files);
+    final images = files.take(stored).any((f) => isImageName(f.$1));
+    if (images && mounted && _type != NoteType.NOTE_TYPE_CHECKLIST) setState(() => _preview = true);
   }
 
   Future<void> _insertNoteLink() async {
@@ -513,7 +532,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
                 : null,
           ),
-          body: _body(checklist),
+          body: FileDropTarget(
+            label: 'Add to the note',
+            enabled: !_loading && _error == null,
+            onDrop: _dropFiles,
+            child: _body(checklist),
+          ),
         ),
       ),
     );

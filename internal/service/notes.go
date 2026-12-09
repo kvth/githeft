@@ -216,7 +216,29 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 	}
 	sort.Slice(res.Folders, func(i, j int) bool { return res.Folders[i].Path < res.Folders[j].Path })
 	sortNotes(res.Notes, m.Sort)
+	if !m.Recursive && query == "" && tag == "" {
+		res.Files = listFiles(nb.Path, folder)
+	}
 	return ok(res)
+}
+
+// listFiles returns the files in one folder that are not notes, sorted by
+// name.
+func listFiles(root, folder string) []*v1.FileInfo {
+	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
+	var files []*v1.FileInfo
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name) {
+			continue
+		}
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		files = append(files, &v1.FileInfo{Path: path.Join(folder, name), Size: fi.Size()})
+	}
+	return files
 }
 
 func hasTag(tags []string, tag string) bool {
@@ -415,12 +437,15 @@ func unique(root, rel string) string {
 	}
 }
 
+// tmpSuffix marks a file while it is written.
+const tmpSuffix = ".githeft-tmp"
+
 func writeFile(root, rel string, data []byte) error {
 	full := filepath.Join(root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
-	tmp := full + ".githeft-tmp"
+	tmp := full + tmpSuffix
 	if err := os.WriteFile(tmp, data, 0o644); err != nil {
 		return err
 	}
@@ -493,7 +518,11 @@ func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.Delete
 		}
 		return nil, err
 	}
-	if err := b.repo.Commit("Removed Note "+rel, signature(nb), rel); err != nil {
+	msg := "Removed Note " + rel
+	if !notes.IsNote(rel) {
+		msg = "Removed " + rel
+	}
+	if err := b.repo.Commit(msg, signature(nb), rel); err != nil {
 		return nil, err
 	}
 	return ok(&v1.DeleteNoteResponse{})

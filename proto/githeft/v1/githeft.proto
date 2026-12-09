@@ -30,6 +30,7 @@ service Githeft {
   rpc GetNote(GetNoteRequest) returns (Note);
   rpc SaveNote(SaveNoteRequest) returns (SaveNoteResponse);
   rpc RenameNote(RenameNoteRequest) returns (Note);
+  // Deletes a note, or any other file such as an attachment.
   rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
@@ -268,6 +269,14 @@ message ListNotesResponse {
   repeated NoteSummary notes = 1;
   // Direct subfolders of the folder, or every folder when recursive.
   repeated Folder folders = 2;
+  // The other files in the folder (images, PDFs, …), sorted by name; only
+  // when listing one folder without search or tag.
+  repeated FileInfo files = 3;
+}
+
+message FileInfo {
+  string path = 1;
+  int64 size = 2;
 }
 
 message Note {
@@ -321,6 +330,10 @@ message AddAttachmentRequest {
   // Original name, for the extension; the stored name gets a date.
   string file_name = 4;
   bytes data = 5;
+  // Keeps the original name (numbered if taken) and puts the file into
+  // exactly the given folder, "" being the root: a file dropped into a
+  // folder.
+  bool keep_name = 6;
 }
 
 message AddAttachmentResponse {

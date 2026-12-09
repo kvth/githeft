@@ -165,6 +165,16 @@ func attachmentName(original string, now time.Time) string {
 	return fmt.Sprintf("%s-%s%s", stem, now.Format("20060102-150405"), ext)
 }
 
+// keptName is the original name of a dropped file, or "" when it would be
+// hidden or is no name at all.
+func keptName(original string) string {
+	name := strings.TrimSpace(path.Base(strings.ReplaceAll(original, "\\", "/")))
+	if name == "" || name == "." || name == "/" || strings.HasPrefix(name, ".") || strings.HasSuffix(name, tmpSuffix) {
+		return ""
+	}
+	return name
+}
+
 func isImage(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".heic", ".avif":
@@ -186,7 +196,9 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 		return nil, invalid("the file is larger than %d MB", maxAttachment>>20)
 	}
 	folder := m.Folder
-	if m.NotePath != "" {
+	if m.KeepName {
+		// Exactly the folder asked for, the root included.
+	} else if m.NotePath != "" {
 		notePath, err := cleanPath(m.NotePath, false)
 		if err != nil {
 			return nil, err
@@ -199,6 +211,11 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 		return nil, err
 	}
 	name := attachmentName(m.FileName, time.Now())
+	if m.KeepName {
+		if name = keptName(m.FileName); name == "" {
+			return nil, invalid("%q is not a usable file name", m.FileName)
+		}
+	}
 	rel := unique(nb.Path, path.Join(folder, name))
 	if err := writeFile(nb.Path, rel, m.Data); err != nil {
 		return nil, err

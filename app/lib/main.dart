@@ -85,34 +85,40 @@ class _GitheftAppState extends State<GitheftApp> {
   @override
   Widget build(BuildContext context) {
     final state = _state;
-    Widget home;
-    if (state != null) {
-      home = const _Home();
-    } else if (_error != null) {
-      home = Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Githeft could not start:\n\n${errorText(_error!)}'),
+    MaterialApp app({GlobalKey<NavigatorState>? navigatorKey, ThemeMode? themeMode, required Widget home}) =>
+        MaterialApp(
+          title: 'Githeft',
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          themeMode: themeMode ?? ThemeMode.system,
+          theme: ThemeData(colorSchemeSeed: _seed, useMaterial3: true),
+          darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark, useMaterial3: true),
+          home: home,
+        );
+    // Starting up is a separate app: a navigator keeps its first page even
+    // when home changes, so the real one starts fresh once the state is
+    // there.
+    if (state == null) {
+      return app(
+        home: Scaffold(
+          body: Center(
+            child: _error == null
+                ? const CircularProgressIndicator()
+                : Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Githeft could not start:\n\n${errorText(_error!)}'),
+                  ),
           ),
         ),
       );
-    } else {
-      home = const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final app = ListenableBuilder(
-      listenable: state ?? ValueNotifier(0),
-      builder: (context, _) => MaterialApp(
-        title: 'Githeft',
-        navigatorKey: _navigator,
-        debugShowCheckedModeBanner: false,
-        themeMode: state?.themeMode ?? ThemeMode.system,
-        theme: ThemeData(colorSchemeSeed: _seed, useMaterial3: true),
-        darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark, useMaterial3: true),
-        home: home,
+    return AppScope(
+      state: state,
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => app(navigatorKey: _navigator, themeMode: state.themeMode, home: const _Home()),
       ),
     );
-    return state == null ? app : AppScope(state: state, child: app);
   }
 }
 

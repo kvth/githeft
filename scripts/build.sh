@@ -130,6 +130,12 @@ cmd_web() {
     export PUB_CACHE=/root/.pub-cache
     cd app
     flutter pub get
+    # Flutter keeps the web plugin registrant of an earlier build and does
+    # not regenerate it when plugins are added, so new plugins would be
+    # missing on the web. dart2js compiles everything anyway.
+    for stamp in .dart_tool/flutter_build/*/dart2js.stamp; do
+      [ -e "$stamp" ] && rm -rf "$(dirname "$stamp")"
+    done
     flutter build web --release --no-web-resources-cdn'
   echo "==> app/build/web"
 }
