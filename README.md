@@ -17,6 +17,10 @@ editable with any other tool.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
   or by hand.
+- **Branches** — a notebook shows one branch and syncs that one. Switch to
+  any branch here or on the remote, start new ones, merge one into another
+  (the same line-by-line merge as syncing) and delete them here or on the
+  remote. Switching commits the changes to the branch they were made on.
 - **No lost edits** — when two devices changed the same note, the edits are
   merged line by line. If they touch the same lines, your version stays and
   the other becomes a conflict copy (`note.conflict-<time>.md`) next to it. A

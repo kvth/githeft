@@ -144,7 +144,9 @@ class Remote extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearPasswordStored() => $_clearField(6);
 
-  /// Branch to sync; empty means the remote's default branch.
+  /// Branch to clone; empty means the remote's default branch. Notebooks
+  /// keep the branch they show here, and changing it switches to that branch
+  /// (SwitchBranch, creating it when it does not exist).
   @$pb.TagNumber(7)
   $core.String get branch => $_getSZ(6);
   @$pb.TagNumber(7)
@@ -5477,6 +5479,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? changedPaths,
     $core.Iterable<$core.String>? conflicts,
     Commit? checkedOut,
+    $core.String? branch,
   }) {
     final result = SyncStatus._();
     if (state != null) result.state = state;
@@ -5487,6 +5490,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     if (changedPaths != null) result.changedPaths.addAll(changedPaths);
     if (conflicts != null) result.conflicts.addAll(conflicts);
     if (checkedOut != null) result.checkedOut = checkedOut;
+    if (branch != null) result.branch = branch;
     return result;
   }
 
@@ -5513,6 +5517,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     ..pPS(7, _omitFieldNames ? '' : 'conflicts')
     ..aOM<Commit>(8, _omitFieldNames ? '' : 'checkedOut',
         subBuilder: Commit.$_createMessage)
+    ..aOS(9, _omitFieldNames ? '' : 'branch')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5603,6 +5608,16 @@ class SyncStatus extends $pb.GeneratedMessage {
   void clearCheckedOut() => $_clearField(8);
   @$pb.TagNumber(8)
   Commit ensureCheckedOut() => $_ensure(7);
+
+  /// The branch the notebook shows and syncs.
+  @$pb.TagNumber(9)
+  $core.String get branch => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set branch($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasBranch() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearBranch() => $_clearField(9);
 }
 
 class ExportSettingsRequest extends $pb.GeneratedMessage {
@@ -7101,6 +7116,700 @@ class RestoreResponse extends $pb.GeneratedMessage {
   /// The files that changed; empty when they already were like that.
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get paths => $_getList(0);
+}
+
+class ListBranchesRequest extends $pb.GeneratedMessage {
+  factory ListBranchesRequest({
+    $core.String? notebookId,
+    $core.bool? fetch,
+  }) {
+    final result = ListBranchesRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (fetch != null) result.fetch = fetch;
+    return result;
+  }
+
+  ListBranchesRequest._();
+
+  factory ListBranchesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBranchesRequest()..mergeFromBuffer(data, registry);
+  factory ListBranchesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBranchesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListBranchesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListBranchesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOB(2, _omitFieldNames ? '' : 'fetch')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBranchesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBranchesRequest copyWith(void Function(ListBranchesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListBranchesRequest))
+          as ListBranchesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListBranchesRequest() / ListBranchesRequest.new instead')
+  static ListBranchesRequest create() => ListBranchesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListBranchesRequest._();
+  @$core.override
+  ListBranchesRequest createEmptyInstance() => ListBranchesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListBranchesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBranchesRequest>(
+          ListBranchesRequest.$_createMessage);
+  static ListBranchesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Fetch from the remote first, so its new branches show up.
+  @$pb.TagNumber(2)
+  $core.bool get fetch => $_getBF(1);
+  @$pb.TagNumber(2)
+  set fetch($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFetch() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFetch() => $_clearField(2);
+}
+
+class Branch extends $pb.GeneratedMessage {
+  factory Branch({
+    $core.String? name,
+    $core.bool? current,
+    $core.bool? local,
+    $core.bool? remote,
+    Commit? tip,
+    $core.int? ahead,
+    $core.int? behind,
+  }) {
+    final result = Branch._();
+    if (name != null) result.name = name;
+    if (current != null) result.current = current;
+    if (local != null) result.local = local;
+    if (remote != null) result.remote = remote;
+    if (tip != null) result.tip = tip;
+    if (ahead != null) result.ahead = ahead;
+    if (behind != null) result.behind = behind;
+    return result;
+  }
+
+  Branch._();
+
+  factory Branch.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Branch()..mergeFromBuffer(data, registry);
+  factory Branch.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Branch()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Branch',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: Branch.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOB(2, _omitFieldNames ? '' : 'current')
+    ..aOB(3, _omitFieldNames ? '' : 'local')
+    ..aOB(4, _omitFieldNames ? '' : 'remote')
+    ..aOM<Commit>(5, _omitFieldNames ? '' : 'tip',
+        subBuilder: Commit.$_createMessage)
+    ..aI(6, _omitFieldNames ? '' : 'ahead')
+    ..aI(7, _omitFieldNames ? '' : 'behind')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Branch clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Branch copyWith(void Function(Branch) updates) =>
+      super.copyWith((message) => updates(message as Branch)) as Branch;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Branch() / Branch.new instead')
+  static Branch create() => Branch._();
+  static $pb.GeneratedMessage $_createMessage() => Branch._();
+  @$core.override
+  Branch createEmptyInstance() => Branch._();
+  @$core.pragma('dart2js:noInline')
+  static Branch getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Branch>(Branch.$_createMessage);
+  static Branch? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get current => $_getBF(1);
+  @$pb.TagNumber(2)
+  set current($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCurrent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCurrent() => $_clearField(2);
+
+  /// Here on the device; on the remote, as of the last fetch or sync.
+  @$pb.TagNumber(3)
+  $core.bool get local => $_getBF(2);
+  @$pb.TagNumber(3)
+  set local($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLocal() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLocal() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get remote => $_getBF(3);
+  @$pb.TagNumber(4)
+  set remote($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRemote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRemote() => $_clearField(4);
+
+  /// The latest commit, the local one when the branch is here; unset for a
+  /// new branch without commits.
+  @$pb.TagNumber(5)
+  Commit get tip => $_getN(4);
+  @$pb.TagNumber(5)
+  set tip(Commit value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTip() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTip() => $_clearField(5);
+  @$pb.TagNumber(5)
+  Commit ensureTip() => $_ensure(4);
+
+  /// For branches here and on the remote: commits only here, and commits
+  /// only on the remote.
+  @$pb.TagNumber(6)
+  $core.int get ahead => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set ahead($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAhead() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAhead() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get behind => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set behind($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBehind() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBehind() => $_clearField(7);
+}
+
+class ListBranchesResponse extends $pb.GeneratedMessage {
+  factory ListBranchesResponse({
+    $core.Iterable<Branch>? branches,
+    $core.String? fetchError,
+  }) {
+    final result = ListBranchesResponse._();
+    if (branches != null) result.branches.addAll(branches);
+    if (fetchError != null) result.fetchError = fetchError;
+    return result;
+  }
+
+  ListBranchesResponse._();
+
+  factory ListBranchesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBranchesResponse()..mergeFromBuffer(data, registry);
+  factory ListBranchesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBranchesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListBranchesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListBranchesResponse.$_createMessage)
+    ..pPM<Branch>(1, _omitFieldNames ? '' : 'branches',
+        subBuilder: Branch.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'fetchError')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBranchesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBranchesResponse copyWith(void Function(ListBranchesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListBranchesResponse))
+          as ListBranchesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListBranchesResponse() / ListBranchesResponse.new instead')
+  static ListBranchesResponse create() => ListBranchesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListBranchesResponse._();
+  @$core.override
+  ListBranchesResponse createEmptyInstance() => ListBranchesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListBranchesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBranchesResponse>(
+          ListBranchesResponse.$_createMessage);
+  static ListBranchesResponse? _defaultInstance;
+
+  /// Sorted by name.
+  @$pb.TagNumber(1)
+  $pb.PbList<Branch> get branches => $_getList(0);
+
+  /// Why the fetch failed; the list is then the one from the last fetch.
+  @$pb.TagNumber(2)
+  $core.String get fetchError => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fetchError($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFetchError() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFetchError() => $_clearField(2);
+}
+
+class SwitchBranchRequest extends $pb.GeneratedMessage {
+  factory SwitchBranchRequest({
+    $core.String? notebookId,
+    $core.String? name,
+    $core.bool? createMissing,
+  }) {
+    final result = SwitchBranchRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (name != null) result.name = name;
+    if (createMissing != null) result.createMissing = createMissing;
+    return result;
+  }
+
+  SwitchBranchRequest._();
+
+  factory SwitchBranchRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SwitchBranchRequest()..mergeFromBuffer(data, registry);
+  factory SwitchBranchRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SwitchBranchRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SwitchBranchRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SwitchBranchRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOB(3, _omitFieldNames ? '' : 'createMissing')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SwitchBranchRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SwitchBranchRequest copyWith(void Function(SwitchBranchRequest) updates) =>
+      super.copyWith((message) => updates(message as SwitchBranchRequest))
+          as SwitchBranchRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SwitchBranchRequest() / SwitchBranchRequest.new instead')
+  static SwitchBranchRequest create() => SwitchBranchRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SwitchBranchRequest._();
+  @$core.override
+  SwitchBranchRequest createEmptyInstance() => SwitchBranchRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SwitchBranchRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SwitchBranchRequest>(
+          SwitchBranchRequest.$_createMessage);
+  static SwitchBranchRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// Create the branch at the current commit when it is neither here nor on
+  /// the remote.
+  @$pb.TagNumber(3)
+  $core.bool get createMissing => $_getBF(2);
+  @$pb.TagNumber(3)
+  set createMissing($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCreateMissing() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCreateMissing() => $_clearField(3);
+}
+
+class SwitchBranchResponse extends $pb.GeneratedMessage {
+  factory SwitchBranchResponse({
+    $core.Iterable<$core.String>? paths,
+    SyncStatus? status,
+  }) {
+    final result = SwitchBranchResponse._();
+    if (paths != null) result.paths.addAll(paths);
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  SwitchBranchResponse._();
+
+  factory SwitchBranchResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SwitchBranchResponse()..mergeFromBuffer(data, registry);
+  factory SwitchBranchResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SwitchBranchResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SwitchBranchResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SwitchBranchResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..aOM<SyncStatus>(2, _omitFieldNames ? '' : 'status',
+        subBuilder: SyncStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SwitchBranchResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SwitchBranchResponse copyWith(void Function(SwitchBranchResponse) updates) =>
+      super.copyWith((message) => updates(message as SwitchBranchResponse))
+          as SwitchBranchResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SwitchBranchResponse() / SwitchBranchResponse.new instead')
+  static SwitchBranchResponse create() => SwitchBranchResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SwitchBranchResponse._();
+  @$core.override
+  SwitchBranchResponse createEmptyInstance() => SwitchBranchResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SwitchBranchResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SwitchBranchResponse>(
+          SwitchBranchResponse.$_createMessage);
+  static SwitchBranchResponse? _defaultInstance;
+
+  /// The files that differ between the branches.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get paths => $_getList(0);
+
+  @$pb.TagNumber(2)
+  SyncStatus get status => $_getN(1);
+  @$pb.TagNumber(2)
+  set status(SyncStatus value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStatus() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStatus() => $_clearField(2);
+  @$pb.TagNumber(2)
+  SyncStatus ensureStatus() => $_ensure(1);
+}
+
+class MergeBranchRequest extends $pb.GeneratedMessage {
+  factory MergeBranchRequest({
+    $core.String? notebookId,
+    $core.String? name,
+  }) {
+    final result = MergeBranchRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  MergeBranchRequest._();
+
+  factory MergeBranchRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeBranchRequest()..mergeFromBuffer(data, registry);
+  factory MergeBranchRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeBranchRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MergeBranchRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MergeBranchRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeBranchRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeBranchRequest copyWith(void Function(MergeBranchRequest) updates) =>
+      super.copyWith((message) => updates(message as MergeBranchRequest))
+          as MergeBranchRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MergeBranchRequest() / MergeBranchRequest.new instead')
+  static MergeBranchRequest create() => MergeBranchRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MergeBranchRequest._();
+  @$core.override
+  MergeBranchRequest createEmptyInstance() => MergeBranchRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MergeBranchRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MergeBranchRequest>(
+          MergeBranchRequest.$_createMessage);
+  static MergeBranchRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Its local version, or the remote's when it is not here.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+}
+
+class MergeBranchResponse extends $pb.GeneratedMessage {
+  factory MergeBranchResponse({
+    $core.Iterable<$core.String>? changedPaths,
+    $core.Iterable<$core.String>? conflicts,
+    SyncStatus? status,
+  }) {
+    final result = MergeBranchResponse._();
+    if (changedPaths != null) result.changedPaths.addAll(changedPaths);
+    if (conflicts != null) result.conflicts.addAll(conflicts);
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  MergeBranchResponse._();
+
+  factory MergeBranchResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeBranchResponse()..mergeFromBuffer(data, registry);
+  factory MergeBranchResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeBranchResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MergeBranchResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MergeBranchResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'changedPaths')
+    ..pPS(2, _omitFieldNames ? '' : 'conflicts')
+    ..aOM<SyncStatus>(3, _omitFieldNames ? '' : 'status',
+        subBuilder: SyncStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeBranchResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeBranchResponse copyWith(void Function(MergeBranchResponse) updates) =>
+      super.copyWith((message) => updates(message as MergeBranchResponse))
+          as MergeBranchResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use MergeBranchResponse() / MergeBranchResponse.new instead')
+  static MergeBranchResponse create() => MergeBranchResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MergeBranchResponse._();
+  @$core.override
+  MergeBranchResponse createEmptyInstance() => MergeBranchResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MergeBranchResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MergeBranchResponse>(
+          MergeBranchResponse.$_createMessage);
+  static MergeBranchResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get changedPaths => $_getList(0);
+
+  /// Conflict copies, as a sync makes them.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get conflicts => $_getList(1);
+
+  @$pb.TagNumber(3)
+  SyncStatus get status => $_getN(2);
+  @$pb.TagNumber(3)
+  set status(SyncStatus value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStatus() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStatus() => $_clearField(3);
+  @$pb.TagNumber(3)
+  SyncStatus ensureStatus() => $_ensure(2);
+}
+
+class DeleteBranchRequest extends $pb.GeneratedMessage {
+  factory DeleteBranchRequest({
+    $core.String? notebookId,
+    $core.String? name,
+    $core.bool? remote,
+  }) {
+    final result = DeleteBranchRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (name != null) result.name = name;
+    if (remote != null) result.remote = remote;
+    return result;
+  }
+
+  DeleteBranchRequest._();
+
+  factory DeleteBranchRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteBranchRequest()..mergeFromBuffer(data, registry);
+  factory DeleteBranchRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteBranchRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteBranchRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteBranchRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOB(3, _omitFieldNames ? '' : 'remote')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteBranchRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteBranchRequest copyWith(void Function(DeleteBranchRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteBranchRequest))
+          as DeleteBranchRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use DeleteBranchRequest() / DeleteBranchRequest.new instead')
+  static DeleteBranchRequest create() => DeleteBranchRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteBranchRequest._();
+  @$core.override
+  DeleteBranchRequest createEmptyInstance() => DeleteBranchRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteBranchRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteBranchRequest>(
+          DeleteBranchRequest.$_createMessage);
+  static DeleteBranchRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// Delete it on the remote too.
+  @$pb.TagNumber(3)
+  $core.bool get remote => $_getBF(2);
+  @$pb.TagNumber(3)
+  set remote($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemote() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemote() => $_clearField(3);
+}
+
+class DeleteBranchResponse extends $pb.GeneratedMessage {
+  factory DeleteBranchResponse() => DeleteBranchResponse._();
+
+  DeleteBranchResponse._();
+
+  factory DeleteBranchResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteBranchResponse()..mergeFromBuffer(data, registry);
+  factory DeleteBranchResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteBranchResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteBranchResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteBranchResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteBranchResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteBranchResponse copyWith(void Function(DeleteBranchResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteBranchResponse))
+          as DeleteBranchResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteBranchResponse() / DeleteBranchResponse.new instead')
+  static DeleteBranchResponse create() => DeleteBranchResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteBranchResponse._();
+  @$core.override
+  DeleteBranchResponse createEmptyInstance() => DeleteBranchResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteBranchResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteBranchResponse>(
+          DeleteBranchResponse.$_createMessage);
+  static DeleteBranchResponse? _defaultInstance;
 }
 
 const $core.bool _omitFieldNames =

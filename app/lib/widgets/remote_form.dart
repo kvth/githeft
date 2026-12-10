@@ -271,7 +271,10 @@ class _RemoteFormState extends State<RemoteForm> {
             autocorrect: false,
             decoration: const InputDecoration(
               labelText: 'Branch',
-              helperText: 'Empty: the repository\'s default branch',
+              helperText:
+                  'Empty: the repository\'s default branch. Changing it later switches the notebook to that '
+                  'branch, and creates it if needed.',
+              helperMaxLines: 3,
               border: OutlineInputBorder(),
             ),
           ),

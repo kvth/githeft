@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -35,6 +34,13 @@ type cacheEntry struct {
 	size    int64
 	opts    notes.Options
 	info    notes.Info
+}
+
+// reset forgets every note, for when many files changed at once.
+func (c *noteCache) reset() {
+	c.mu.Lock()
+	c.entries = nil
+	c.mu.Unlock()
 }
 
 func (c *noteCache) get(rel, full string, fi fs.FileInfo, o notes.Options) (notes.Info, error) {
@@ -361,7 +367,7 @@ func (s *Service) GetNote(ctx context.Context, req *connect.Request[v1.GetNoteRe
 		return nil, err
 	}
 	if w, ok := web(nb); ok && !b.repo.Detached() {
-		note.WebUrl = w.File(cmp.Or(nb.Remote.Branch, b.repo.Branch()), rel)
+		note.WebUrl = w.File(b.repo.Branch(), rel)
 	}
 	return ok(note)
 }

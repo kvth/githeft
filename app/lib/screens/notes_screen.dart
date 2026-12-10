@@ -9,6 +9,7 @@ import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
 import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
+import 'branches_screen.dart';
 import 'editor_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
@@ -744,6 +745,13 @@ class _Drawer extends StatelessWidget {
           leading: const Icon(Icons.history),
           title: const Text('History'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+        ),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.call_split),
+          title: const Text('Branches'),
+          subtitle: state.branch.isEmpty ? null : Text(state.branch, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BranchesScreen()))),
         ),
         if (nb.webUrl.isNotEmpty)
           ListTile(

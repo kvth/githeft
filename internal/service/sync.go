@@ -40,6 +40,7 @@ func (b *book) fill(st *v1.SyncStatus, nb config.Notebook) *v1.SyncStatus {
 	if nb.Remote == nil && st.State != v1.SyncState_SYNC_STATE_SYNCING {
 		st.State = v1.SyncState_SYNC_STATE_LOCAL_ONLY
 	}
+	st.Branch = b.repo.Branch()
 	st.CheckedOut = nil
 	if c, ok := b.repo.CheckedOut(); ok {
 		st.CheckedOut = commitToProto(c, nb)

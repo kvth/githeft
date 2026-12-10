@@ -375,7 +375,29 @@ func (s *Service) workTree(id, target string) (dir string, managed bool, err err
 }
 
 func (s *Service) UpdateNotebook(ctx context.Context, req *connect.Request[v1.UpdateNotebookRequest]) (*connect.Response[v1.Notebook], error) {
-	p := req.Msg.Notebook
+	res, err := s.updateNotebook(req.Msg.Notebook)
+	if err != nil {
+		return nil, err
+	}
+	// A changed branch is switched to once the remote is stored, so that a
+	// branch only on the remote is followed rather than started anew.
+	nb, b, err := s.notebook(res.Msg.Id)
+	if err != nil || nb.Remote == nil || nb.Remote.Branch == "" || nb.Remote.Branch == b.repo.Branch() {
+		return res, err
+	}
+	if _, err := s.switchBranch(ctx, nb, b, nb.Remote.Branch, true); err != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if stored, ok := s.cfg.Find(nb.ID); ok && stored.Remote != nil {
+			stored.Remote.Branch = b.repo.Branch()
+			s.saveConfig()
+		}
+		return nil, err
+	}
+	return res, nil
+}
+
+func (s *Service) updateNotebook(p *v1.Notebook) (*connect.Response[v1.Notebook], error) {
 	if p == nil {
 		return nil, invalid("no notebook")
 	}

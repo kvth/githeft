@@ -116,6 +116,14 @@ const (
 	GitheftCheckoutProcedure = "/githeft.v1.Githeft/Checkout"
 	// GitheftRestoreProcedure is the fully-qualified name of the Githeft's Restore RPC.
 	GitheftRestoreProcedure = "/githeft.v1.Githeft/Restore"
+	// GitheftListBranchesProcedure is the fully-qualified name of the Githeft's ListBranches RPC.
+	GitheftListBranchesProcedure = "/githeft.v1.Githeft/ListBranches"
+	// GitheftSwitchBranchProcedure is the fully-qualified name of the Githeft's SwitchBranch RPC.
+	GitheftSwitchBranchProcedure = "/githeft.v1.Githeft/SwitchBranch"
+	// GitheftMergeBranchProcedure is the fully-qualified name of the Githeft's MergeBranch RPC.
+	GitheftMergeBranchProcedure = "/githeft.v1.Githeft/MergeBranch"
+	// GitheftDeleteBranchProcedure is the fully-qualified name of the Githeft's DeleteBranch RPC.
+	GitheftDeleteBranchProcedure = "/githeft.v1.Githeft/DeleteBranch"
 )
 
 // GitheftClient is a client for the githeft.v1.Githeft service.
@@ -195,6 +203,13 @@ type GitheftClient interface {
 	// a new commit on top of the latest one. A checked out older commit is
 	// left first.
 	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
+	// Branches: a notebook shows one branch at a time and syncs that one.
+	// Switching commits the changes to the current branch first.
+	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
+	SwitchBranch(context.Context, *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error)
+	// Merges another branch into the current one, the way a sync merges.
+	MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error)
+	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 }
 
 // NewGitheftClient constructs a client for the githeft.v1.Githeft service. By default, it uses the
@@ -454,6 +469,30 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("Restore")),
 			connect.WithClientOptions(opts...),
 		),
+		listBranches: connect.NewClient[v1.ListBranchesRequest, v1.ListBranchesResponse](
+			httpClient,
+			baseURL+GitheftListBranchesProcedure,
+			connect.WithSchema(githeftMethods.ByName("ListBranches")),
+			connect.WithClientOptions(opts...),
+		),
+		switchBranch: connect.NewClient[v1.SwitchBranchRequest, v1.SwitchBranchResponse](
+			httpClient,
+			baseURL+GitheftSwitchBranchProcedure,
+			connect.WithSchema(githeftMethods.ByName("SwitchBranch")),
+			connect.WithClientOptions(opts...),
+		),
+		mergeBranch: connect.NewClient[v1.MergeBranchRequest, v1.MergeBranchResponse](
+			httpClient,
+			baseURL+GitheftMergeBranchProcedure,
+			connect.WithSchema(githeftMethods.ByName("MergeBranch")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteBranch: connect.NewClient[v1.DeleteBranchRequest, v1.DeleteBranchResponse](
+			httpClient,
+			baseURL+GitheftDeleteBranchProcedure,
+			connect.WithSchema(githeftMethods.ByName("DeleteBranch")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -500,6 +539,10 @@ type githeftClient struct {
 	getFileDiff      *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
 	checkout         *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
 	restore          *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
+	listBranches     *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
+	switchBranch     *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
+	mergeBranch      *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
+	deleteBranch     *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
 }
 
 // ListNotebooks calls githeft.v1.Githeft.ListNotebooks.
@@ -707,6 +750,26 @@ func (c *githeftClient) Restore(ctx context.Context, req *connect.Request[v1.Res
 	return c.restore.CallUnary(ctx, req)
 }
 
+// ListBranches calls githeft.v1.Githeft.ListBranches.
+func (c *githeftClient) ListBranches(ctx context.Context, req *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {
+	return c.listBranches.CallUnary(ctx, req)
+}
+
+// SwitchBranch calls githeft.v1.Githeft.SwitchBranch.
+func (c *githeftClient) SwitchBranch(ctx context.Context, req *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error) {
+	return c.switchBranch.CallUnary(ctx, req)
+}
+
+// MergeBranch calls githeft.v1.Githeft.MergeBranch.
+func (c *githeftClient) MergeBranch(ctx context.Context, req *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error) {
+	return c.mergeBranch.CallUnary(ctx, req)
+}
+
+// DeleteBranch calls githeft.v1.Githeft.DeleteBranch.
+func (c *githeftClient) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
+	return c.deleteBranch.CallUnary(ctx, req)
+}
+
 // GitheftHandler is an implementation of the githeft.v1.Githeft service.
 type GitheftHandler interface {
 	// Notebooks: one git repository each.
@@ -784,6 +847,13 @@ type GitheftHandler interface {
 	// a new commit on top of the latest one. A checked out older commit is
 	// left first.
 	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
+	// Branches: a notebook shows one branch at a time and syncs that one.
+	// Switching commits the changes to the current branch first.
+	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
+	SwitchBranch(context.Context, *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error)
+	// Merges another branch into the current one, the way a sync merges.
+	MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error)
+	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 }
 
 // NewGitheftHandler builds an HTTP handler from the service implementation. It returns the path on
@@ -1039,6 +1109,30 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("Restore")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftListBranchesHandler := connect.NewUnaryHandler(
+		GitheftListBranchesProcedure,
+		svc.ListBranches,
+		connect.WithSchema(githeftMethods.ByName("ListBranches")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftSwitchBranchHandler := connect.NewUnaryHandler(
+		GitheftSwitchBranchProcedure,
+		svc.SwitchBranch,
+		connect.WithSchema(githeftMethods.ByName("SwitchBranch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftMergeBranchHandler := connect.NewUnaryHandler(
+		GitheftMergeBranchProcedure,
+		svc.MergeBranch,
+		connect.WithSchema(githeftMethods.ByName("MergeBranch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftDeleteBranchHandler := connect.NewUnaryHandler(
+		GitheftDeleteBranchProcedure,
+		svc.DeleteBranch,
+		connect.WithSchema(githeftMethods.ByName("DeleteBranch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/githeft.v1.Githeft/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GitheftListNotebooksProcedure:
@@ -1123,6 +1217,14 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftCheckoutHandler.ServeHTTP(w, r)
 		case GitheftRestoreProcedure:
 			githeftRestoreHandler.ServeHTTP(w, r)
+		case GitheftListBranchesProcedure:
+			githeftListBranchesHandler.ServeHTTP(w, r)
+		case GitheftSwitchBranchProcedure:
+			githeftSwitchBranchHandler.ServeHTTP(w, r)
+		case GitheftMergeBranchProcedure:
+			githeftMergeBranchHandler.ServeHTTP(w, r)
+		case GitheftDeleteBranchProcedure:
+			githeftDeleteBranchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1294,4 +1396,20 @@ func (UnimplementedGitheftHandler) Checkout(context.Context, *connect.Request[v1
 
 func (UnimplementedGitheftHandler) Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.Restore is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListBranches is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SwitchBranch(context.Context, *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SwitchBranch is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.MergeBranch is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteBranch is not implemented"))
 }

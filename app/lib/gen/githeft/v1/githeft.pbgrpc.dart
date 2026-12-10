@@ -357,6 +357,37 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$restore, request, options: options);
   }
 
+  /// Branches: a notebook shows one branch at a time and syncs that one.
+  /// Switching commits the changes to the current branch first.
+  $grpc.ResponseFuture<$0.ListBranchesResponse> listBranches(
+    $0.ListBranchesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listBranches, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SwitchBranchResponse> switchBranch(
+    $0.SwitchBranchRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$switchBranch, request, options: options);
+  }
+
+  /// Merges another branch into the current one, the way a sync merges.
+  $grpc.ResponseFuture<$0.MergeBranchResponse> mergeBranch(
+    $0.MergeBranchRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$mergeBranch, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DeleteBranchResponse> deleteBranch(
+    $0.DeleteBranchRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteBranch, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listNotebooks =
@@ -560,6 +591,26 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/Restore',
           ($0.RestoreRequest value) => value.writeToBuffer(),
           $0.RestoreResponse.fromBuffer);
+  static final _$listBranches =
+      $grpc.ClientMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
+          '/githeft.v1.Githeft/ListBranches',
+          ($0.ListBranchesRequest value) => value.writeToBuffer(),
+          $0.ListBranchesResponse.fromBuffer);
+  static final _$switchBranch =
+      $grpc.ClientMethod<$0.SwitchBranchRequest, $0.SwitchBranchResponse>(
+          '/githeft.v1.Githeft/SwitchBranch',
+          ($0.SwitchBranchRequest value) => value.writeToBuffer(),
+          $0.SwitchBranchResponse.fromBuffer);
+  static final _$mergeBranch =
+      $grpc.ClientMethod<$0.MergeBranchRequest, $0.MergeBranchResponse>(
+          '/githeft.v1.Githeft/MergeBranch',
+          ($0.MergeBranchRequest value) => value.writeToBuffer(),
+          $0.MergeBranchResponse.fromBuffer);
+  static final _$deleteBranch =
+      $grpc.ClientMethod<$0.DeleteBranchRequest, $0.DeleteBranchResponse>(
+          '/githeft.v1.Githeft/DeleteBranch',
+          ($0.DeleteBranchRequest value) => value.writeToBuffer(),
+          $0.DeleteBranchResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('githeft.v1.Githeft')
@@ -895,6 +946,42 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.RestoreRequest.fromBuffer(value),
         ($0.RestoreResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
+            'ListBranches',
+            listBranches_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.ListBranchesRequest.fromBuffer(value),
+            ($0.ListBranchesResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.SwitchBranchRequest, $0.SwitchBranchResponse>(
+            'SwitchBranch',
+            switchBranch_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.SwitchBranchRequest.fromBuffer(value),
+            ($0.SwitchBranchResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.MergeBranchRequest, $0.MergeBranchResponse>(
+            'MergeBranch',
+            mergeBranch_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.MergeBranchRequest.fromBuffer(value),
+            ($0.MergeBranchResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteBranchRequest, $0.DeleteBranchResponse>(
+            'DeleteBranch',
+            deleteBranch_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteBranchRequest.fromBuffer(value),
+            ($0.DeleteBranchResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListNotebooksResponse> listNotebooks_Pre(
@@ -1238,4 +1325,39 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.RestoreResponse> restore(
       $grpc.ServiceCall call, $0.RestoreRequest request);
+
+  $async.Future<$0.ListBranchesResponse> listBranches_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListBranchesRequest> $request) async {
+    return listBranches($call, await $request);
+  }
+
+  $async.Future<$0.ListBranchesResponse> listBranches(
+      $grpc.ServiceCall call, $0.ListBranchesRequest request);
+
+  $async.Future<$0.SwitchBranchResponse> switchBranch_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SwitchBranchRequest> $request) async {
+    return switchBranch($call, await $request);
+  }
+
+  $async.Future<$0.SwitchBranchResponse> switchBranch(
+      $grpc.ServiceCall call, $0.SwitchBranchRequest request);
+
+  $async.Future<$0.MergeBranchResponse> mergeBranch_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.MergeBranchRequest> $request) async {
+    return mergeBranch($call, await $request);
+  }
+
+  $async.Future<$0.MergeBranchResponse> mergeBranch(
+      $grpc.ServiceCall call, $0.MergeBranchRequest request);
+
+  $async.Future<$0.DeleteBranchResponse> deleteBranch_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteBranchRequest> $request) async {
+    return deleteBranch($call, await $request);
+  }
+
+  $async.Future<$0.DeleteBranchResponse> deleteBranch(
+      $grpc.ServiceCall call, $0.DeleteBranchRequest request);
 }

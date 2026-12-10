@@ -92,6 +92,14 @@ service Githeft {
   // a new commit on top of the latest one. A checked out older commit is
   // left first.
   rpc Restore(RestoreRequest) returns (RestoreResponse);
+
+  // Branches: a notebook shows one branch at a time and syncs that one.
+  // Switching commits the changes to the current branch first.
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesResponse);
+  rpc SwitchBranch(SwitchBranchRequest) returns (SwitchBranchResponse);
+  // Merges another branch into the current one, the way a sync merges.
+  rpc MergeBranch(MergeBranchRequest) returns (MergeBranchResponse);
+  rpc DeleteBranch(DeleteBranchRequest) returns (DeleteBranchResponse);
 }
 
 enum AuthType {
@@ -113,7 +121,9 @@ message Remote {
   string username = 4;
   string password = 5;
   bool password_stored = 6;
-  // Branch to sync; empty means the remote's default branch.
+  // Branch to clone; empty means the remote's default branch. Notebooks
+  // keep the branch they show here, and changing it switches to that branch
+  // (SwitchBranch, creating it when it does not exist).
   string branch = 7;
 }
 
@@ -676,6 +686,8 @@ message SyncStatus {
   // Set while an older commit is checked out (Checkout): the notebook shows
   // that version, read only, and does not sync.
   Commit checked_out = 8;
+  // The branch the notebook shows and syncs.
+  string branch = 9;
 }
 
 message ExportSettingsRequest {
@@ -853,3 +865,67 @@ message RestoreResponse {
   // The files that changed; empty when they already were like that.
   repeated string paths = 1;
 }
+
+message ListBranchesRequest {
+  string notebook_id = 1;
+  // Fetch from the remote first, so its new branches show up.
+  bool fetch = 2;
+}
+
+message Branch {
+  string name = 1;
+  bool current = 2;
+  // Here on the device; on the remote, as of the last fetch or sync.
+  bool local = 3;
+  bool remote = 4;
+  // The latest commit, the local one when the branch is here; unset for a
+  // new branch without commits.
+  Commit tip = 5;
+  // For branches here and on the remote: commits only here, and commits
+  // only on the remote.
+  int32 ahead = 6;
+  int32 behind = 7;
+}
+
+message ListBranchesResponse {
+  // Sorted by name.
+  repeated Branch branches = 1;
+  // Why the fetch failed; the list is then the one from the last fetch.
+  string fetch_error = 2;
+}
+
+message SwitchBranchRequest {
+  string notebook_id = 1;
+  string name = 2;
+  // Create the branch at the current commit when it is neither here nor on
+  // the remote.
+  bool create_missing = 3;
+}
+
+message SwitchBranchResponse {
+  // The files that differ between the branches.
+  repeated string paths = 1;
+  SyncStatus status = 2;
+}
+
+message MergeBranchRequest {
+  string notebook_id = 1;
+  // Its local version, or the remote's when it is not here.
+  string name = 2;
+}
+
+message MergeBranchResponse {
+  repeated string changed_paths = 1;
+  // Conflict copies, as a sync makes them.
+  repeated string conflicts = 2;
+  SyncStatus status = 3;
+}
+
+message DeleteBranchRequest {
+  string notebook_id = 1;
+  string name = 2;
+  // Delete it on the remote too.
+  bool remote = 3;
+}
+
+message DeleteBranchResponse {}

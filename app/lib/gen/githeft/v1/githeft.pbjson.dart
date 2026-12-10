@@ -1566,6 +1566,7 @@ const SyncStatus$json = {
       '6': '.githeft.v1.Commit',
       '10': 'checkedOut'
     },
+    {'1': 'branch', '3': 9, '4': 1, '5': 9, '10': 'branch'},
   ],
 };
 
@@ -1576,7 +1577,7 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'BWFoZWFkGAQgASgFUgVhaGVhZBInCg9wZW5kaW5nX2NoYW5nZXMYBSABKAVSDnBlbmRpbmdDaG'
     'FuZ2VzEiMKDWNoYW5nZWRfcGF0aHMYBiADKAlSDGNoYW5nZWRQYXRocxIcCgljb25mbGljdHMY'
     'ByADKAlSCWNvbmZsaWN0cxIzCgtjaGVja2VkX291dBgIIAEoCzISLmdpdGhlZnQudjEuQ29tbW'
-    'l0UgpjaGVja2VkT3V0');
+    'l0UgpjaGVja2VkT3V0EhYKBmJyYW5jaBgJIAEoCVIGYnJhbmNo');
 
 @$core.Deprecated('Use exportSettingsRequestDescriptor instead')
 const ExportSettingsRequest$json = {
@@ -1976,3 +1977,164 @@ const RestoreResponse$json = {
 /// Descriptor for `RestoreResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List restoreResponseDescriptor = $convert
     .base64Decode('Cg9SZXN0b3JlUmVzcG9uc2USFAoFcGF0aHMYASADKAlSBXBhdGhz');
+
+@$core.Deprecated('Use listBranchesRequestDescriptor instead')
+const ListBranchesRequest$json = {
+  '1': 'ListBranchesRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'fetch', '3': 2, '4': 1, '5': 8, '10': 'fetch'},
+  ],
+};
+
+/// Descriptor for `ListBranchesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBranchesRequestDescriptor = $convert.base64Decode(
+    'ChNMaXN0QnJhbmNoZXNSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'QKBWZldGNoGAIgASgIUgVmZXRjaA==');
+
+@$core.Deprecated('Use branchDescriptor instead')
+const Branch$json = {
+  '1': 'Branch',
+  '2': [
+    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'current', '3': 2, '4': 1, '5': 8, '10': 'current'},
+    {'1': 'local', '3': 3, '4': 1, '5': 8, '10': 'local'},
+    {'1': 'remote', '3': 4, '4': 1, '5': 8, '10': 'remote'},
+    {
+      '1': 'tip',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'tip'
+    },
+    {'1': 'ahead', '3': 6, '4': 1, '5': 5, '10': 'ahead'},
+    {'1': 'behind', '3': 7, '4': 1, '5': 5, '10': 'behind'},
+  ],
+};
+
+/// Descriptor for `Branch`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List branchDescriptor = $convert.base64Decode(
+    'CgZCcmFuY2gSEgoEbmFtZRgBIAEoCVIEbmFtZRIYCgdjdXJyZW50GAIgASgIUgdjdXJyZW50Eh'
+    'QKBWxvY2FsGAMgASgIUgVsb2NhbBIWCgZyZW1vdGUYBCABKAhSBnJlbW90ZRIkCgN0aXAYBSAB'
+    'KAsyEi5naXRoZWZ0LnYxLkNvbW1pdFIDdGlwEhQKBWFoZWFkGAYgASgFUgVhaGVhZBIWCgZiZW'
+    'hpbmQYByABKAVSBmJlaGluZA==');
+
+@$core.Deprecated('Use listBranchesResponseDescriptor instead')
+const ListBranchesResponse$json = {
+  '1': 'ListBranchesResponse',
+  '2': [
+    {
+      '1': 'branches',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Branch',
+      '10': 'branches'
+    },
+    {'1': 'fetch_error', '3': 2, '4': 1, '5': 9, '10': 'fetchError'},
+  ],
+};
+
+/// Descriptor for `ListBranchesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBranchesResponseDescriptor = $convert.base64Decode(
+    'ChRMaXN0QnJhbmNoZXNSZXNwb25zZRIuCghicmFuY2hlcxgBIAMoCzISLmdpdGhlZnQudjEuQn'
+    'JhbmNoUghicmFuY2hlcxIfCgtmZXRjaF9lcnJvchgCIAEoCVIKZmV0Y2hFcnJvcg==');
+
+@$core.Deprecated('Use switchBranchRequestDescriptor instead')
+const SwitchBranchRequest$json = {
+  '1': 'SwitchBranchRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'create_missing', '3': 3, '4': 1, '5': 8, '10': 'createMissing'},
+  ],
+};
+
+/// Descriptor for `SwitchBranchRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List switchBranchRequestDescriptor = $convert.base64Decode(
+    'ChNTd2l0Y2hCcmFuY2hSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBG5hbWUYAiABKAlSBG5hbWUSJQoOY3JlYXRlX21pc3NpbmcYAyABKAhSDWNyZWF0ZU1pc3Np'
+    'bmc=');
+
+@$core.Deprecated('Use switchBranchResponseDescriptor instead')
+const SwitchBranchResponse$json = {
+  '1': 'SwitchBranchResponse',
+  '2': [
+    {'1': 'paths', '3': 1, '4': 3, '5': 9, '10': 'paths'},
+    {
+      '1': 'status',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.SyncStatus',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `SwitchBranchResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List switchBranchResponseDescriptor = $convert.base64Decode(
+    'ChRTd2l0Y2hCcmFuY2hSZXNwb25zZRIUCgVwYXRocxgBIAMoCVIFcGF0aHMSLgoGc3RhdHVzGA'
+    'IgASgLMhYuZ2l0aGVmdC52MS5TeW5jU3RhdHVzUgZzdGF0dXM=');
+
+@$core.Deprecated('Use mergeBranchRequestDescriptor instead')
+const MergeBranchRequest$json = {
+  '1': 'MergeBranchRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+  ],
+};
+
+/// Descriptor for `MergeBranchRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mergeBranchRequestDescriptor = $convert.base64Decode(
+    'ChJNZXJnZUJyYW5jaFJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEg'
+    'oEbmFtZRgCIAEoCVIEbmFtZQ==');
+
+@$core.Deprecated('Use mergeBranchResponseDescriptor instead')
+const MergeBranchResponse$json = {
+  '1': 'MergeBranchResponse',
+  '2': [
+    {'1': 'changed_paths', '3': 1, '4': 3, '5': 9, '10': 'changedPaths'},
+    {'1': 'conflicts', '3': 2, '4': 3, '5': 9, '10': 'conflicts'},
+    {
+      '1': 'status',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.SyncStatus',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `MergeBranchResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mergeBranchResponseDescriptor = $convert.base64Decode(
+    'ChNNZXJnZUJyYW5jaFJlc3BvbnNlEiMKDWNoYW5nZWRfcGF0aHMYASADKAlSDGNoYW5nZWRQYX'
+    'RocxIcCgljb25mbGljdHMYAiADKAlSCWNvbmZsaWN0cxIuCgZzdGF0dXMYAyABKAsyFi5naXRo'
+    'ZWZ0LnYxLlN5bmNTdGF0dXNSBnN0YXR1cw==');
+
+@$core.Deprecated('Use deleteBranchRequestDescriptor instead')
+const DeleteBranchRequest$json = {
+  '1': 'DeleteBranchRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'remote', '3': 3, '4': 1, '5': 8, '10': 'remote'},
+  ],
+};
+
+/// Descriptor for `DeleteBranchRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteBranchRequestDescriptor = $convert.base64Decode(
+    'ChNEZWxldGVCcmFuY2hSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBG5hbWUYAiABKAlSBG5hbWUSFgoGcmVtb3RlGAMgASgIUgZyZW1vdGU=');
+
+@$core.Deprecated('Use deleteBranchResponseDescriptor instead')
+const DeleteBranchResponse$json = {
+  '1': 'DeleteBranchResponse',
+};
+
+/// Descriptor for `DeleteBranchResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteBranchResponseDescriptor =
+    $convert.base64Decode('ChREZWxldGVCcmFuY2hSZXNwb25zZQ==');

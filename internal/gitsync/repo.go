@@ -34,8 +34,10 @@ const DefaultBranch = "main"
 
 // Remote is where a repository syncs to.
 type Remote struct {
-	URL    string
-	Branch string // empty: the current branch
+	URL string
+	// Branch to clone; empty: the remote's default branch. Syncs always
+	// sync the branch that is checked out.
+	Branch string
 	Auth   *Auth
 }
 
@@ -389,10 +391,7 @@ func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncR
 	if err != nil {
 		return res, err
 	}
-	branch := remote.Branch
-	if branch == "" {
-		branch = r.Branch()
-	}
+	branch := r.Branch()
 	// A push races with other devices: on rejection fetch and merge again.
 	for attempt := 0; ; attempt++ {
 		err := r.syncOnce(ctx, auth, remote.Auth, branch, author, &res)
@@ -406,64 +405,18 @@ func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncR
 var errPushRejected = errors.New("the remote changed during the sync")
 
 func (r *Repo) syncOnce(ctx context.Context, auth transport.AuthMethod, creds *Auth, branch string, author Signature, res *SyncResult) error {
-	err := r.repo.FetchContext(ctx, &git.FetchOptions{
-		RemoteName: remoteName,
-		Auth:       auth,
-		RefSpecs:   []config.RefSpec{config.RefSpec("+refs/heads/*:refs/remotes/" + remoteName + "/*")},
-		Force:      true,
-	})
-	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) && !errors.Is(err, transport.ErrEmptyRemoteRepository) {
-		return fmt.Errorf("fetch: %w", explainAuth(err, creds))
+	if err := r.fetch(ctx, auth, creds); err != nil {
+		return err
 	}
-
 	localRef := plumbing.NewBranchReferenceName(branch)
 	remoteRef := plumbing.NewRemoteReferenceName(remoteName, branch)
-	var local, theirs plumbing.Hash
-	if ref, err := r.repo.Reference(localRef, true); err == nil {
-		local = ref.Hash()
-	}
+	var theirs plumbing.Hash
 	if ref, err := r.repo.Reference(remoteRef, true); err == nil {
 		theirs = ref.Hash()
 	}
-
-	switch {
-	case theirs.IsZero() && local.IsZero():
-		return nil // both empty
-	case theirs.IsZero():
-		// The remote does not have the branch yet.
-	case local == theirs:
-		return nil
-	case local.IsZero():
-		if err := r.checkout(localRef, theirs); err != nil {
-			return err
-		}
-		res.Changed = append(res.Changed, r.filesOf(theirs)...)
-		return nil
-	default:
-		localCommit, err := r.repo.CommitObject(local)
-		if err != nil {
-			return err
-		}
-		remoteCommit, err := r.repo.CommitObject(theirs)
-		if err != nil {
-			return err
-		}
-		if ok, _ := localCommit.IsAncestor(remoteCommit); ok {
-			changed, err := r.changedFiles(local, theirs)
-			if err != nil {
-				return err
-			}
-			if err := r.checkout(localRef, theirs); err != nil {
-				return err
-			}
-			res.Changed = append(res.Changed, changed...)
-			return nil
-		}
-		if ok, _ := remoteCommit.IsAncestor(localCommit); !ok {
-			if err := r.merge(localCommit, remoteCommit, branch, author, res); err != nil {
-				return fmt.Errorf("merge: %w", err)
-			}
-		}
+	push, err := r.integrate(localRef, theirs, "Merge "+remoteName+"/"+branch, author, res)
+	if err != nil || !push {
+		return err
 	}
 
 	err = r.repo.PushContext(ctx, &git.PushOptions{
@@ -483,6 +436,73 @@ func (r *Repo) syncOnce(ctx context.Context, auth transport.AuthMethod, creds *A
 		r.repo.Storer.SetReference(plumbing.NewHashReference(remoteRef, ref.Hash()))
 	}
 	return nil
+}
+
+// fetch updates the remote's branches as seen here. Branches deleted on
+// the remote go away here too.
+func (r *Repo) fetch(ctx context.Context, auth transport.AuthMethod, creds *Auth) error {
+	err := r.repo.FetchContext(ctx, &git.FetchOptions{
+		RemoteName: remoteName,
+		Auth:       auth,
+		RefSpecs:   []config.RefSpec{config.RefSpec("+refs/heads/*:refs/remotes/" + remoteName + "/*")},
+		Force:      true,
+		Prune:      true,
+	})
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) && !errors.Is(err, transport.ErrEmptyRemoteRepository) {
+		return fmt.Errorf("fetch: %w", explainAuth(err, creds))
+	}
+	return nil
+}
+
+// integrate brings the commit theirs into the branch localRef, which is
+// checked out: a fast forward when the branch has nothing of its own,
+// otherwise a merge commit named msg. push tells whether the branch now has
+// commits theirs does not.
+func (r *Repo) integrate(localRef plumbing.ReferenceName, theirs plumbing.Hash, msg string, author Signature, res *SyncResult) (push bool, err error) {
+	var local plumbing.Hash
+	if ref, err := r.repo.Reference(localRef, true); err == nil {
+		local = ref.Hash()
+	}
+	switch {
+	case theirs.IsZero() && local.IsZero():
+		return false, nil // both empty
+	case theirs.IsZero():
+		// The remote does not have the branch yet.
+		return true, nil
+	case local == theirs:
+		return false, nil
+	case local.IsZero():
+		if err := r.checkout(localRef, theirs); err != nil {
+			return false, err
+		}
+		res.Changed = append(res.Changed, r.filesOf(theirs)...)
+		return false, nil
+	}
+	localCommit, err := r.repo.CommitObject(local)
+	if err != nil {
+		return false, err
+	}
+	theirCommit, err := r.repo.CommitObject(theirs)
+	if err != nil {
+		return false, err
+	}
+	if ok, _ := localCommit.IsAncestor(theirCommit); ok {
+		changed, err := r.changedFiles(local, theirs)
+		if err != nil {
+			return false, err
+		}
+		if err := r.checkout(localRef, theirs); err != nil {
+			return false, err
+		}
+		res.Changed = append(res.Changed, changed...)
+		return false, nil
+	}
+	if ok, _ := theirCommit.IsAncestor(localCommit); !ok {
+		if err := r.merge(localCommit, theirCommit, msg, author, res); err != nil {
+			return false, fmt.Errorf("merge: %w", err)
+		}
+	}
+	return true, nil
 }
 
 // checkout moves branch to hash and makes the working tree match. The tree
@@ -566,12 +586,13 @@ func (r *Repo) blob(hash plumbing.Hash) ([]byte, error) {
 	return io.ReadAll(rd)
 }
 
-// merge creates a merge commit of the local and remote branch. Files only
+// merge creates a merge commit named msg of the local and the other branch
+// (the remote's, or another one). Files only
 // one side changed take that side. Text files both changed are merged line
 // by line; when that fails, or for binary files, the local version stays and
 // the remote one becomes a conflict copy. A file deleted on one side and
 // changed on the other is kept, so no edit is ever lost.
-func (r *Repo) merge(ours, theirs *object.Commit, branch string, author Signature, res *SyncResult) error {
+func (r *Repo) merge(ours, theirs *object.Commit, msg string, author Signature, res *SyncResult) error {
 	var baseHash plumbing.Hash
 	if bases, err := ours.MergeBase(theirs); err == nil && len(bases) > 0 {
 		baseHash = bases[0].Hash
@@ -633,7 +654,7 @@ func (r *Repo) merge(ours, theirs *object.Commit, branch string, author Signatur
 		return err
 	}
 	sig := author.object()
-	_, err = wt.Commit("Merge "+remoteName+"/"+branch, &git.CommitOptions{
+	_, err = wt.Commit(msg, &git.CommitOptions{
 		Author: sig, Committer: sig, Parents: []plumbing.Hash{ours.Hash, theirs.Hash}, AllowEmptyCommits: true,
 	})
 	return err

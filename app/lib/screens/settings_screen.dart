@@ -123,12 +123,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _save() => _run('Saving…', () async {
     final state = AppScope.read(context);
+    final before = state.branch;
     final nb = await state.api.updateNotebook(UpdateNotebookRequest(notebook: _edited()));
     _nb = nb;
     _remote.password.clear();
     _remote.hasStoredPassword = nb.remote.passwordStored;
     state.updated(nb);
     await state.refreshStatus();
+    if (state.branch != before) {
+      // The notebook switched to another branch: its notes changed.
+      state.changed();
+      return 'Saved; the notebook shows the branch ${state.branch} now';
+    }
     return 'Saved';
   });
 

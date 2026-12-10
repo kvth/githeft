@@ -162,6 +162,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return res.paths;
   }
 
+  /// The branch the open notebook shows and syncs.
+  String get branch => status?.branch ?? '';
+
+  /// Makes the open notebook show the branch [name], after committing the
+  /// changes to the current one; with [create] a new branch starts at the
+  /// current commit. Returns the files that differ between the branches.
+  Future<List<String>> switchBranch(String name, {bool create = false}) async {
+    final nb = current!;
+    final res = await api.switchBranch(
+      SwitchBranchRequest(notebookId: nb.id, name: name, createMissing: create),
+      options: long,
+    );
+    if (nb.hasRemote()) {
+      updated(nb.deepCopy()..remote.branch = name);
+    }
+    if (current?.id != nb.id) return res.paths;
+    status = res.status;
+    notesVersion++;
+    notifyListeners();
+    _autoSync();
+    return res.paths;
+  }
+
+  /// Merges the branch [name] into the current one, as a sync merges.
+  Future<MergeBranchResponse> mergeBranch(String name) async {
+    final res = await api.mergeBranch(
+      MergeBranchRequest(notebookId: current!.id, name: name),
+      options: long,
+    );
+    status = res.status;
+    changed();
+    return res;
+  }
+
   /// Something changed locally: sync a moment later, so several quick
   /// changes go out together.
   void changed() {
