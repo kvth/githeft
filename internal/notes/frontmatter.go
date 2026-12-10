@@ -113,10 +113,10 @@ func (d Doc) Get(key string) (string, bool) {
 	return n.Value, true
 }
 
-// Tags returns the tags from the front matter, accepting [a, b], a block
-// list and a comma or space separated string.
-func (d Doc) Tags() []string {
-	n, ok := d.Values()["tags"]
+// Tags returns the tags under key in the front matter, accepting [a, b], a
+// block list and a comma or space separated string.
+func (d Doc) Tags(key string) []string {
+	n, ok := d.Values()[key]
 	if !ok {
 		return nil
 	}
@@ -166,10 +166,11 @@ func (d *Doc) Delete(key string) {
 	d.Front = strings.Join(append(lines[:start], lines[end:]...), "")
 }
 
-// SetTags writes tags as a flow list, or removes the key when empty.
-func (d *Doc) SetTags(tags []string) {
+// SetTags writes tags under key as a flow list, or removes the key when
+// empty.
+func (d *Doc) SetTags(key string, tags []string) {
 	if len(tags) == 0 {
-		d.Delete("tags")
+		d.Delete(key)
 		return
 	}
 	n := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
@@ -180,7 +181,7 @@ func (d *Doc) SetTags(tags []string) {
 	if err != nil {
 		return
 	}
-	d.Set("tags", strings.TrimSpace(string(out)))
+	d.Set(key, strings.TrimSpace(string(out)))
 }
 
 // keyLines finds the lines of a top-level key: the "key:" line and the
@@ -265,20 +266,24 @@ func FormatTime(t time.Time, layout string) string {
 }
 
 // Touch sets the modified date to now, in the layout the note already uses.
-// Notes without front matter are left without one.
-func (d *Doc) Touch(now time.Time) {
+// Notes without front matter are left without one, and notes without a
+// modified date only get one if o writes dates.
+func (d *Doc) Touch(now time.Time, o Options) {
 	if !d.HasFront {
 		return
 	}
-	layout := dateLayouts[0]
-	if v, ok := d.Get("modified"); ok {
+	layout := o.DateLayout
+	if v, ok := d.Get(o.modified()); ok {
 		if _, l, ok := ParseTime(v); ok {
 			layout = l
 		}
-	} else if v, ok := d.Get("created"); ok {
+	} else if v, ok := d.Get(o.created()); ok {
 		if _, l, ok := ParseTime(v); ok {
 			layout = l
 		}
 	}
-	d.Set("modified", FormatTime(now, layout))
+	if layout == DateNone {
+		return
+	}
+	d.Set(o.modified(), FormatTime(now, layout))
 }

@@ -61,8 +61,14 @@ const (
 	GitheftRenameNoteProcedure = "/githeft.v1.Githeft/RenameNote"
 	// GitheftDeleteNoteProcedure is the fully-qualified name of the Githeft's DeleteNote RPC.
 	GitheftDeleteNoteProcedure = "/githeft.v1.Githeft/DeleteNote"
+	// GitheftMoveNotesProcedure is the fully-qualified name of the Githeft's MoveNotes RPC.
+	GitheftMoveNotesProcedure = "/githeft.v1.Githeft/MoveNotes"
 	// GitheftCreateFolderProcedure is the fully-qualified name of the Githeft's CreateFolder RPC.
 	GitheftCreateFolderProcedure = "/githeft.v1.Githeft/CreateFolder"
+	// GitheftRenameFolderProcedure is the fully-qualified name of the Githeft's RenameFolder RPC.
+	GitheftRenameFolderProcedure = "/githeft.v1.Githeft/RenameFolder"
+	// GitheftDeleteFolderProcedure is the fully-qualified name of the Githeft's DeleteFolder RPC.
+	GitheftDeleteFolderProcedure = "/githeft.v1.Githeft/DeleteFolder"
 	// GitheftListTagsProcedure is the fully-qualified name of the Githeft's ListTags RPC.
 	GitheftListTagsProcedure = "/githeft.v1.Githeft/ListTags"
 	// GitheftUpdateNoteMetaProcedure is the fully-qualified name of the Githeft's UpdateNoteMeta RPC.
@@ -71,6 +77,8 @@ const (
 	GitheftAddAttachmentProcedure = "/githeft.v1.Githeft/AddAttachment"
 	// GitheftGetFileProcedure is the fully-qualified name of the Githeft's GetFile RPC.
 	GitheftGetFileProcedure = "/githeft.v1.Githeft/GetFile"
+	// GitheftExportZipProcedure is the fully-qualified name of the Githeft's ExportZip RPC.
+	GitheftExportZipProcedure = "/githeft.v1.Githeft/ExportZip"
 	// GitheftResolveLinkProcedure is the fully-qualified name of the Githeft's ResolveLink RPC.
 	GitheftResolveLinkProcedure = "/githeft.v1.Githeft/ResolveLink"
 	// GitheftGetBacklinksProcedure is the fully-qualified name of the Githeft's GetBacklinks RPC.
@@ -98,6 +106,16 @@ const (
 	GitheftExportSettingsProcedure = "/githeft.v1.Githeft/ExportSettings"
 	// GitheftImportSettingsProcedure is the fully-qualified name of the Githeft's ImportSettings RPC.
 	GitheftImportSettingsProcedure = "/githeft.v1.Githeft/ImportSettings"
+	// GitheftListCommitsProcedure is the fully-qualified name of the Githeft's ListCommits RPC.
+	GitheftListCommitsProcedure = "/githeft.v1.Githeft/ListCommits"
+	// GitheftGetCommitProcedure is the fully-qualified name of the Githeft's GetCommit RPC.
+	GitheftGetCommitProcedure = "/githeft.v1.Githeft/GetCommit"
+	// GitheftGetFileDiffProcedure is the fully-qualified name of the Githeft's GetFileDiff RPC.
+	GitheftGetFileDiffProcedure = "/githeft.v1.Githeft/GetFileDiff"
+	// GitheftCheckoutProcedure is the fully-qualified name of the Githeft's Checkout RPC.
+	GitheftCheckoutProcedure = "/githeft.v1.Githeft/Checkout"
+	// GitheftRestoreProcedure is the fully-qualified name of the Githeft's Restore RPC.
+	GitheftRestoreProcedure = "/githeft.v1.Githeft/Restore"
 )
 
 // GitheftClient is a client for the githeft.v1.Githeft service.
@@ -123,7 +141,13 @@ type GitheftClient interface {
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
 	// Deletes a note, or any other file such as an attachment.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
+	// Moves notes (or other files) into a folder, in one commit.
+	MoveNotes(context.Context, *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
+	// Renames or moves a folder with everything in it.
+	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
+	// Deletes a folder with everything in it.
+	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Pins a note or changes its editor type, stored in the front matter like
 	// GitJournal does (pinned: true, type: Checklist).
@@ -131,6 +155,8 @@ type GitheftClient interface {
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
+	// The notebook's files as a ZIP archive, without the git history.
+	ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error)
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
@@ -155,6 +181,20 @@ type GitheftClient interface {
 	// Applies an export: notebooks that exist here (same remote or folder) get
 	// the exported settings, the others are cloned or opened.
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
+	// History: the commits of a notebook or of one file, what each changed
+	// and the files as they were (GetFile with a commit).
+	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
+	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
+	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
+	// Shows the whole notebook as it was at an older commit: its files become
+	// that commit's (a detached HEAD), and it is read only and does not sync
+	// until the latest version is checked out again. Uncommitted changes are
+	// committed first, so nothing gets lost.
+	Checkout(context.Context, *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error)
+	// Brings back files, or the whole notebook, as they were at a commit, in
+	// a new commit on top of the latest one. A checked out older commit is
+	// left first.
+	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
 }
 
 // NewGitheftClient constructs a client for the githeft.v1.Githeft service. By default, it uses the
@@ -252,10 +292,28 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("DeleteNote")),
 			connect.WithClientOptions(opts...),
 		),
+		moveNotes: connect.NewClient[v1.MoveNotesRequest, v1.MoveNotesResponse](
+			httpClient,
+			baseURL+GitheftMoveNotesProcedure,
+			connect.WithSchema(githeftMethods.ByName("MoveNotes")),
+			connect.WithClientOptions(opts...),
+		),
 		createFolder: connect.NewClient[v1.CreateFolderRequest, v1.CreateFolderResponse](
 			httpClient,
 			baseURL+GitheftCreateFolderProcedure,
 			connect.WithSchema(githeftMethods.ByName("CreateFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		renameFolder: connect.NewClient[v1.RenameFolderRequest, v1.RenameFolderResponse](
+			httpClient,
+			baseURL+GitheftRenameFolderProcedure,
+			connect.WithSchema(githeftMethods.ByName("RenameFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteFolder: connect.NewClient[v1.DeleteFolderRequest, v1.DeleteFolderResponse](
+			httpClient,
+			baseURL+GitheftDeleteFolderProcedure,
+			connect.WithSchema(githeftMethods.ByName("DeleteFolder")),
 			connect.WithClientOptions(opts...),
 		),
 		listTags: connect.NewClient[v1.ListTagsRequest, v1.ListTagsResponse](
@@ -280,6 +338,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			httpClient,
 			baseURL+GitheftGetFileProcedure,
 			connect.WithSchema(githeftMethods.ByName("GetFile")),
+			connect.WithClientOptions(opts...),
+		),
+		exportZip: connect.NewClient[v1.ExportZipRequest, v1.ExportZipResponse](
+			httpClient,
+			baseURL+GitheftExportZipProcedure,
+			connect.WithSchema(githeftMethods.ByName("ExportZip")),
 			connect.WithClientOptions(opts...),
 		),
 		resolveLink: connect.NewClient[v1.ResolveLinkRequest, v1.ResolveLinkResponse](
@@ -360,6 +424,36 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ImportSettings")),
 			connect.WithClientOptions(opts...),
 		),
+		listCommits: connect.NewClient[v1.ListCommitsRequest, v1.ListCommitsResponse](
+			httpClient,
+			baseURL+GitheftListCommitsProcedure,
+			connect.WithSchema(githeftMethods.ByName("ListCommits")),
+			connect.WithClientOptions(opts...),
+		),
+		getCommit: connect.NewClient[v1.GetCommitRequest, v1.GetCommitResponse](
+			httpClient,
+			baseURL+GitheftGetCommitProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetCommit")),
+			connect.WithClientOptions(opts...),
+		),
+		getFileDiff: connect.NewClient[v1.GetFileDiffRequest, v1.GetFileDiffResponse](
+			httpClient,
+			baseURL+GitheftGetFileDiffProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetFileDiff")),
+			connect.WithClientOptions(opts...),
+		),
+		checkout: connect.NewClient[v1.CheckoutRequest, v1.CheckoutResponse](
+			httpClient,
+			baseURL+GitheftCheckoutProcedure,
+			connect.WithSchema(githeftMethods.ByName("Checkout")),
+			connect.WithClientOptions(opts...),
+		),
+		restore: connect.NewClient[v1.RestoreRequest, v1.RestoreResponse](
+			httpClient,
+			baseURL+GitheftRestoreProcedure,
+			connect.WithSchema(githeftMethods.ByName("Restore")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -379,11 +473,15 @@ type githeftClient struct {
 	saveNote         *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
 	renameNote       *connect.Client[v1.RenameNoteRequest, v1.Note]
 	deleteNote       *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
+	moveNotes        *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
 	createFolder     *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
+	renameFolder     *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
+	deleteFolder     *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
 	listTags         *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 	updateNoteMeta   *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
 	addAttachment    *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
 	getFile          *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
+	exportZip        *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
 	resolveLink      *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
 	getBacklinks     *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
 	hostInfo         *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
@@ -397,6 +495,11 @@ type githeftClient struct {
 	syncAll          *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
 	exportSettings   *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
 	importSettings   *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	listCommits      *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
+	getCommit        *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
+	getFileDiff      *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
+	checkout         *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
+	restore          *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
 }
 
 // ListNotebooks calls githeft.v1.Githeft.ListNotebooks.
@@ -469,9 +572,24 @@ func (c *githeftClient) DeleteNote(ctx context.Context, req *connect.Request[v1.
 	return c.deleteNote.CallUnary(ctx, req)
 }
 
+// MoveNotes calls githeft.v1.Githeft.MoveNotes.
+func (c *githeftClient) MoveNotes(ctx context.Context, req *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error) {
+	return c.moveNotes.CallUnary(ctx, req)
+}
+
 // CreateFolder calls githeft.v1.Githeft.CreateFolder.
 func (c *githeftClient) CreateFolder(ctx context.Context, req *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {
 	return c.createFolder.CallUnary(ctx, req)
+}
+
+// RenameFolder calls githeft.v1.Githeft.RenameFolder.
+func (c *githeftClient) RenameFolder(ctx context.Context, req *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error) {
+	return c.renameFolder.CallUnary(ctx, req)
+}
+
+// DeleteFolder calls githeft.v1.Githeft.DeleteFolder.
+func (c *githeftClient) DeleteFolder(ctx context.Context, req *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
+	return c.deleteFolder.CallUnary(ctx, req)
 }
 
 // ListTags calls githeft.v1.Githeft.ListTags.
@@ -492,6 +610,11 @@ func (c *githeftClient) AddAttachment(ctx context.Context, req *connect.Request[
 // GetFile calls githeft.v1.Githeft.GetFile.
 func (c *githeftClient) GetFile(ctx context.Context, req *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error) {
 	return c.getFile.CallUnary(ctx, req)
+}
+
+// ExportZip calls githeft.v1.Githeft.ExportZip.
+func (c *githeftClient) ExportZip(ctx context.Context, req *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error) {
+	return c.exportZip.CallUnary(ctx, req)
 }
 
 // ResolveLink calls githeft.v1.Githeft.ResolveLink.
@@ -559,6 +682,31 @@ func (c *githeftClient) ImportSettings(ctx context.Context, req *connect.Request
 	return c.importSettings.CallUnary(ctx, req)
 }
 
+// ListCommits calls githeft.v1.Githeft.ListCommits.
+func (c *githeftClient) ListCommits(ctx context.Context, req *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error) {
+	return c.listCommits.CallUnary(ctx, req)
+}
+
+// GetCommit calls githeft.v1.Githeft.GetCommit.
+func (c *githeftClient) GetCommit(ctx context.Context, req *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {
+	return c.getCommit.CallUnary(ctx, req)
+}
+
+// GetFileDiff calls githeft.v1.Githeft.GetFileDiff.
+func (c *githeftClient) GetFileDiff(ctx context.Context, req *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error) {
+	return c.getFileDiff.CallUnary(ctx, req)
+}
+
+// Checkout calls githeft.v1.Githeft.Checkout.
+func (c *githeftClient) Checkout(ctx context.Context, req *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error) {
+	return c.checkout.CallUnary(ctx, req)
+}
+
+// Restore calls githeft.v1.Githeft.Restore.
+func (c *githeftClient) Restore(ctx context.Context, req *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {
+	return c.restore.CallUnary(ctx, req)
+}
+
 // GitheftHandler is an implementation of the githeft.v1.Githeft service.
 type GitheftHandler interface {
 	// Notebooks: one git repository each.
@@ -582,7 +730,13 @@ type GitheftHandler interface {
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
 	// Deletes a note, or any other file such as an attachment.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
+	// Moves notes (or other files) into a folder, in one commit.
+	MoveNotes(context.Context, *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
+	// Renames or moves a folder with everything in it.
+	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
+	// Deletes a folder with everything in it.
+	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Pins a note or changes its editor type, stored in the front matter like
 	// GitJournal does (pinned: true, type: Checklist).
@@ -590,6 +744,8 @@ type GitheftHandler interface {
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
+	// The notebook's files as a ZIP archive, without the git history.
+	ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error)
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
@@ -614,6 +770,20 @@ type GitheftHandler interface {
 	// Applies an export: notebooks that exist here (same remote or folder) get
 	// the exported settings, the others are cloned or opened.
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
+	// History: the commits of a notebook or of one file, what each changed
+	// and the files as they were (GetFile with a commit).
+	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
+	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
+	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
+	// Shows the whole notebook as it was at an older commit: its files become
+	// that commit's (a detached HEAD), and it is read only and does not sync
+	// until the latest version is checked out again. Uncommitted changes are
+	// committed first, so nothing gets lost.
+	Checkout(context.Context, *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error)
+	// Brings back files, or the whole notebook, as they were at a commit, in
+	// a new commit on top of the latest one. A checked out older commit is
+	// left first.
+	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
 }
 
 // NewGitheftHandler builds an HTTP handler from the service implementation. It returns the path on
@@ -707,10 +877,28 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("DeleteNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftMoveNotesHandler := connect.NewUnaryHandler(
+		GitheftMoveNotesProcedure,
+		svc.MoveNotes,
+		connect.WithSchema(githeftMethods.ByName("MoveNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftCreateFolderHandler := connect.NewUnaryHandler(
 		GitheftCreateFolderProcedure,
 		svc.CreateFolder,
 		connect.WithSchema(githeftMethods.ByName("CreateFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftRenameFolderHandler := connect.NewUnaryHandler(
+		GitheftRenameFolderProcedure,
+		svc.RenameFolder,
+		connect.WithSchema(githeftMethods.ByName("RenameFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftDeleteFolderHandler := connect.NewUnaryHandler(
+		GitheftDeleteFolderProcedure,
+		svc.DeleteFolder,
+		connect.WithSchema(githeftMethods.ByName("DeleteFolder")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftListTagsHandler := connect.NewUnaryHandler(
@@ -735,6 +923,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		GitheftGetFileProcedure,
 		svc.GetFile,
 		connect.WithSchema(githeftMethods.ByName("GetFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftExportZipHandler := connect.NewUnaryHandler(
+		GitheftExportZipProcedure,
+		svc.ExportZip,
+		connect.WithSchema(githeftMethods.ByName("ExportZip")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftResolveLinkHandler := connect.NewUnaryHandler(
@@ -815,6 +1009,36 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("ImportSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftListCommitsHandler := connect.NewUnaryHandler(
+		GitheftListCommitsProcedure,
+		svc.ListCommits,
+		connect.WithSchema(githeftMethods.ByName("ListCommits")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftGetCommitHandler := connect.NewUnaryHandler(
+		GitheftGetCommitProcedure,
+		svc.GetCommit,
+		connect.WithSchema(githeftMethods.ByName("GetCommit")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftGetFileDiffHandler := connect.NewUnaryHandler(
+		GitheftGetFileDiffProcedure,
+		svc.GetFileDiff,
+		connect.WithSchema(githeftMethods.ByName("GetFileDiff")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftCheckoutHandler := connect.NewUnaryHandler(
+		GitheftCheckoutProcedure,
+		svc.Checkout,
+		connect.WithSchema(githeftMethods.ByName("Checkout")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftRestoreHandler := connect.NewUnaryHandler(
+		GitheftRestoreProcedure,
+		svc.Restore,
+		connect.WithSchema(githeftMethods.ByName("Restore")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/githeft.v1.Githeft/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GitheftListNotebooksProcedure:
@@ -845,8 +1069,14 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftRenameNoteHandler.ServeHTTP(w, r)
 		case GitheftDeleteNoteProcedure:
 			githeftDeleteNoteHandler.ServeHTTP(w, r)
+		case GitheftMoveNotesProcedure:
+			githeftMoveNotesHandler.ServeHTTP(w, r)
 		case GitheftCreateFolderProcedure:
 			githeftCreateFolderHandler.ServeHTTP(w, r)
+		case GitheftRenameFolderProcedure:
+			githeftRenameFolderHandler.ServeHTTP(w, r)
+		case GitheftDeleteFolderProcedure:
+			githeftDeleteFolderHandler.ServeHTTP(w, r)
 		case GitheftListTagsProcedure:
 			githeftListTagsHandler.ServeHTTP(w, r)
 		case GitheftUpdateNoteMetaProcedure:
@@ -855,6 +1085,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftAddAttachmentHandler.ServeHTTP(w, r)
 		case GitheftGetFileProcedure:
 			githeftGetFileHandler.ServeHTTP(w, r)
+		case GitheftExportZipProcedure:
+			githeftExportZipHandler.ServeHTTP(w, r)
 		case GitheftResolveLinkProcedure:
 			githeftResolveLinkHandler.ServeHTTP(w, r)
 		case GitheftGetBacklinksProcedure:
@@ -881,6 +1113,16 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftExportSettingsHandler.ServeHTTP(w, r)
 		case GitheftImportSettingsProcedure:
 			githeftImportSettingsHandler.ServeHTTP(w, r)
+		case GitheftListCommitsProcedure:
+			githeftListCommitsHandler.ServeHTTP(w, r)
+		case GitheftGetCommitProcedure:
+			githeftGetCommitHandler.ServeHTTP(w, r)
+		case GitheftGetFileDiffProcedure:
+			githeftGetFileDiffHandler.ServeHTTP(w, r)
+		case GitheftCheckoutProcedure:
+			githeftCheckoutHandler.ServeHTTP(w, r)
+		case GitheftRestoreProcedure:
+			githeftRestoreHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -946,8 +1188,20 @@ func (UnimplementedGitheftHandler) DeleteNote(context.Context, *connect.Request[
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteNote is not implemented"))
 }
 
+func (UnimplementedGitheftHandler) MoveNotes(context.Context, *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.MoveNotes is not implemented"))
+}
+
 func (UnimplementedGitheftHandler) CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.CreateFolder is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RenameFolder is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteFolder is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
@@ -964,6 +1218,10 @@ func (UnimplementedGitheftHandler) AddAttachment(context.Context, *connect.Reque
 
 func (UnimplementedGitheftHandler) GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetFile is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ExportZip is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error) {
@@ -1016,4 +1274,24 @@ func (UnimplementedGitheftHandler) ExportSettings(context.Context, *connect.Requ
 
 func (UnimplementedGitheftHandler) ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ImportSettings is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListCommits is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetCommit is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetFileDiff is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) Checkout(context.Context, *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.Checkout is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.Restore is not implemented"))
 }

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import 'bytes_image.dart';
+import 'notebook_files.dart' show showImage;
 
 /// [[Target]] and [[Target|label]] become links with the href wiki:Target.
 class WikiLinkSyntax extends md.InlineSyntax {
@@ -34,9 +35,13 @@ class NotePreview extends StatelessWidget {
     required this.onOpenLink,
     required this.onOpenNote,
     this.onToggleCheckbox,
+    this.commit = '',
   });
 
   final String notebookId;
+
+  /// Shows images as they were at this commit.
+  final String commit;
 
   /// Folder of the note, for relative image paths.
   final String folder;
@@ -61,7 +66,8 @@ class NotePreview extends StatelessWidget {
           data: text,
           selectable: onToggleCheckbox == null,
           inlineSyntaxes: [WikiLinkSyntax()],
-          imageBuilder: (uri, title, alt) => NoteImage(notebookId: notebookId, folder: folder, uri: uri, alt: alt),
+          imageBuilder: (uri, title, alt) =>
+              PreviewImage(notebookId: notebookId, folder: folder, uri: uri, title: title, alt: alt, commit: commit),
           checkboxBuilder: onToggleCheckbox == null
               ? null
               : (value) {
@@ -109,10 +115,126 @@ class NotePreview extends StatelessWidget {
   }
 }
 
+/// Inverts brightness but keeps the hue: black lines on white become light
+/// lines on black, a red mark stays red. Inverting, then turning the hue by
+/// 180° (the matrix of CSS hue-rotate) folded into one matrix.
+const invertBrightness = ColorFilter.matrix([
+  0.574, -1.430, -0.144, 0, 255, //
+  -0.426, -0.430, -0.144, 0, 255,
+  -0.426, -1.430, 0.856, 0, 255,
+  0, 0, 0, 1, 0,
+]);
+
+/// Words in an image's title that override the image settings for it, as
+/// GitJournal has them: ![alt](x.png "notheme").
+const _noTheme = {'notheme', '!nt'}, _doTheme = {'dotheme', '!dt'};
+const _noCaption = {'nocaption', '!nc'}, _doCaption = {'docaption', '!dc'};
+
+/// An image in the preview: with a caption from its alt text or title, in
+/// the dark theme inverted if so set, and full screen when tapped.
+class PreviewImage extends StatelessWidget {
+  const PreviewImage({
+    super.key,
+    required this.notebookId,
+    required this.folder,
+    required this.uri,
+    this.title,
+    this.alt,
+    this.commit = '',
+  });
+
+  final String notebookId;
+  final String folder;
+  final Uri uri;
+  final String? title, alt;
+  final String commit;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final words = (title ?? '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    bool has(Set<String> tags) => words.any((w) => tags.contains(w.toLowerCase()));
+    final cleanTitle = words
+        .where((w) => !{..._noTheme, ..._doTheme, ..._noCaption, ..._doCaption}.contains(w.toLowerCase()))
+        .join(' ');
+    // "Image" is what attaching a file writes; it says nothing.
+    final cleanAlt = (alt ?? '').trim().toLowerCase() == 'image' ? '' : (alt ?? '').trim();
+
+    var captions = state.imageCaptions;
+    if (has(_noCaption)) captions = ImageCaptions.none;
+    if (has(_doCaption)) captions = ImageCaptions.both;
+    final caption = switch (captions) {
+      ImageCaptions.none => '',
+      ImageCaptions.alt => cleanAlt,
+      ImageCaptions.title => cleanTitle,
+      ImageCaptions.both => {cleanAlt, cleanTitle}.where((t) => t.isNotEmpty).join(' – '),
+    };
+    final invert =
+        theme.brightness == Brightness.dark &&
+        !has(_noTheme) &&
+        (state.imageTheming == ImageTheming.invert || has(_doTheme));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GestureDetector(
+          onTap: () => showImage(
+            context,
+            title: caption.isNotEmpty ? caption : p.posix.basename(Uri.decodeComponent(uri.path)),
+            image: NoteImage(
+              notebookId: notebookId,
+              folder: folder,
+              uri: uri,
+              alt: alt,
+              invert: invert,
+              commit: commit,
+            ),
+          ),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.zoomIn,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: NoteImage(
+                notebookId: notebookId,
+                folder: folder,
+                uri: uri,
+                alt: alt,
+                invert: invert,
+                commit: commit,
+              ),
+            ),
+          ),
+        ),
+        if (caption.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              caption,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// An image in a note: from the web, or a file in the notebook relative to
 /// the note's folder, fetched through the core.
 class NoteImage extends StatelessWidget {
-  const NoteImage({super.key, required this.notebookId, required this.folder, required this.uri, this.alt, this.fit});
+  const NoteImage({
+    super.key,
+    required this.notebookId,
+    required this.folder,
+    required this.uri,
+    this.alt,
+    this.fit,
+    this.invert = false,
+    this.commit = '',
+  });
 
   final String notebookId;
   final String folder;
@@ -120,19 +242,28 @@ class NoteImage extends StatelessWidget {
   final String? alt;
   final BoxFit? fit;
 
+  /// The image as it was at this commit; empty for now.
+  final String commit;
+
+  /// With [invertBrightness], for the dark theme.
+  final bool invert;
+
   static final _cache = <String, Future<GetFileResponse>>{};
 
   /// Forget cached images, e.g. after a sync changed them.
   static void clearCache() => _cache.clear();
 
-  /// A file of the notebook, fetched once until [clearCache].
-  static Future<GetFileResponse> fetch(BuildContext context, String notebookId, String path) => _cache.putIfAbsent(
-    '$notebookId/$path',
-    () => AppScope.read(context).api.getFile(GetFileRequest(notebookId: notebookId, path: path)),
-  );
+  /// A file of the notebook, now or at a commit, fetched once until
+  /// [clearCache].
+  static Future<GetFileResponse> fetch(BuildContext context, String notebookId, String path, {String commit = ''}) =>
+      _cache.putIfAbsent(
+        '$notebookId@$commit/$path',
+        () => AppScope.read(context).api.getFile(GetFileRequest(notebookId: notebookId, path: path, commit: commit)),
+      );
 
   /// Forgets a file that could not be fetched, to try again next time.
-  static void forget(String notebookId, String path) => _cache.remove('$notebookId/$path');
+  static void forget(String notebookId, String path, {String commit = ''}) =>
+      _cache.remove('$notebookId@$commit/$path');
 
   @override
   Widget build(BuildContext context) {
@@ -146,27 +277,31 @@ class NoteImage extends StatelessWidget {
         ],
       ),
     );
+    Widget filtered(Widget image) => invert ? ColorFiltered(colorFilter: invertBrightness, child: image) : image;
     if (uri.scheme == 'http' || uri.scheme == 'https') {
-      return Image.network(uri.toString(), fit: fit, errorBuilder: (_, e, _) => broken(e));
+      return filtered(Image.network(uri.toString(), fit: fit, errorBuilder: (_, e, _) => broken(e)));
     }
     final rel = p.posix.normalize(p.posix.join(folder, Uri.decodeComponent(uri.path)));
     if (rel.startsWith('..')) return broken(null);
     return FutureBuilder<GetFileResponse>(
-      future: fetch(context, notebookId, rel),
+      future: fetch(context, notebookId, rel, commit: commit),
       builder: (context, snap) {
         if (snap.hasError) {
-          forget(notebookId, rel);
+          forget(notebookId, rel, commit: commit);
           return broken(snap.error);
         }
         if (!snap.hasData) return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: BytesImage(
-            snap.data!.data,
-            mimeType: snap.data!.mimeType,
-            fit: fit,
-            semanticLabel: alt,
-            errorBuilder: (_, e, _) => broken(e),
+          child: filtered(
+            BytesImage(
+              snap.data!.data,
+              mimeType: snap.data!.mimeType,
+              fit: fit,
+              semanticLabel: alt,
+              errorBuilder: (_, e, _) => broken(e),
+              filterable: invert,
+            ),
           ),
         );
       },

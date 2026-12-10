@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:grpc/grpc_or_grpcweb.dart' show GrpcError, StatusCode;
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 
@@ -14,10 +16,11 @@ import '../state.dart';
 import '../widgets/checklist_editor.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/markdown_controller.dart';
+import '../widgets/note_actions.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
-import 'notes_screen.dart' show deleteNote, renameNote, showError;
+import 'history_screen.dart';
 
 /// Edits one note: as Markdown, as a checklist or as a journal entry. The
 /// text is saved (and committed) when leaving the editor and when the app
@@ -54,7 +57,22 @@ class EditorScreen extends StatefulWidget {
 class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver {
   final _text = MarkdownController();
   final _focus = FocusNode();
+  final _undo = UndoHistoryController();
   TextEditingValue _last = TextEditingValue.empty;
+
+  /// Find in note: the search, its matches and the current one.
+  bool _finding = false;
+  final _find = TextEditingController();
+  final _findFocus = FocusNode();
+  List<TextRange> _matches = const [];
+  int _match = -1;
+
+  /// Only the text, without app bar and toolbar.
+  bool _zen = false;
+
+  /// The notebook's tags, and those matching the #tag being typed.
+  List<String> _allTags = const [];
+  List<String> _tagSuggestions = const [];
 
   String? _path;
   Note? _note;
@@ -100,8 +118,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideImagePreview();
+    if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _text.dispose();
     _focus.dispose();
+    _undo.dispose();
+    _find.dispose();
+    _findFocus.dispose();
     super.dispose();
   }
 
@@ -119,16 +141,132 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _moveCursorTo(at);
       return;
     }
-    if (_text.value.text != _last.text) {
+    final changed = _text.value.text != _last.text;
+    if (changed) {
       final old = _last;
       _last = _text.value;
       if (_text.continueList(old)) _last = _text.value;
     } else {
       _last = _text.value;
     }
+    if (changed && _finding) _updateMatches(keep: true);
+    _suggestTags();
+  }
+
+  static final _tagBeforeCursor = RegExp(r'(?:^|\s)#([\p{L}\p{N}_/-]+)$', unicode: true);
+
+  /// Offers the notebook's tags that start like the #tag before the cursor.
+  void _suggestTags() {
+    final sel = _text.selection;
+    var found = const <String>[];
+    if (sel.isValid && sel.isCollapsed && !_preview && _allTags.isNotEmpty) {
+      final before = _text.text.substring(0, sel.baseOffset);
+      final m = _tagBeforeCursor.firstMatch(before.substring(before.lastIndexOf('\n') + 1));
+      if (m != null) {
+        final typed = m.group(1)!.toLowerCase();
+        found = _allTags.where((t) => t.toLowerCase().startsWith(typed) && t.toLowerCase() != typed).take(10).toList();
+      }
+    }
+    if (!listEquals(found, _tagSuggestions)) setState(() => _tagSuggestions = found);
+  }
+
+  /// Replaces the #tag being typed with [tag].
+  void _completeTag(String tag) {
+    final at = _text.selection.baseOffset;
+    final start = _text.text.lastIndexOf('#', at - 1) + 1;
+    _text.value = TextEditingValue(
+      text: _text.text.replaceRange(start, at, '$tag '),
+      selection: TextSelection.collapsed(offset: start + tag.length + 1),
+    );
+    _focus.requestFocus();
+  }
+
+  Future<void> _loadTags() async {
+    try {
+      final res = await AppScope.read(context).api.listTags(ListTagsRequest(notebookId: widget.notebook.id));
+      if (mounted) _allTags = [for (final t in res.tags) t.name];
+    } catch (_) {}
+  }
+
+  void _openFind() {
+    final sel = _text.selection;
+    if (sel.isValid && !sel.isCollapsed && !sel.textInside(_text.text).contains('\n')) {
+      _find.text = sel.textInside(_text.text);
+    }
+    _find.selection = TextSelection(baseOffset: 0, extentOffset: _find.text.length);
+    setState(() {
+      _finding = true;
+      _preview = false;
+    });
+    _findFocus.requestFocus();
+    _updateMatches();
+  }
+
+  void _closeFind() {
+    final match = _match >= 0 && _match < _matches.length ? _matches[_match] : null;
+    setState(() {
+      _finding = false;
+      _matches = const [];
+      _match = -1;
+    });
+    _text.highlight(const [], -1);
+    if (match != null) _text.selection = TextSelection(baseOffset: match.start, extentOffset: match.end);
+    _focus.requestFocus();
+  }
+
+  /// Finds the search in the text; the current match becomes the first one
+  /// after the cursor, or with [keep] stays where it was.
+  void _updateMatches({bool keep = false}) {
+    final q = _find.text;
+    final matches = q.isEmpty
+        ? const <TextRange>[]
+        : [
+            for (final m in RegExp(RegExp.escape(q), caseSensitive: false, unicode: true).allMatches(_text.text))
+              TextRange(start: m.start, end: m.end),
+          ];
+    var index = -1;
+    if (matches.isNotEmpty) {
+      if (keep && _match >= 0) {
+        index = min(_match, matches.length - 1);
+      } else {
+        final from = _text.selection.isValid ? _text.selection.start : 0;
+        index = max(0, matches.indexWhere((m) => m.start >= from));
+      }
+    }
+    setState(() {
+      _matches = matches;
+      _match = index;
+    });
+    _text.highlight(matches, index);
+    if (!keep) _revealMatch();
+  }
+
+  void _stepMatch(int by) {
+    if (_matches.isEmpty) return;
+    setState(() => _match = (_match + by) % _matches.length);
+    _text.highlight(_matches, _match);
+    _revealMatch();
+  }
+
+  /// Scrolls the text to the current match.
+  void _revealMatch() {
+    if (_match < 0) return;
+    final offset = _matches[_match].start;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focus.context?.findAncestorStateOfType<EditableTextState>()?.bringIntoView(TextPosition(offset: offset));
+    });
+  }
+
+  void _setZen(bool on) {
+    setState(() => _zen = on);
+    if (Device.isAndroid) {
+      SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    }
+    if (on) _hideImagePreview();
   }
 
   Future<void> _load() async {
+    unawaited(_loadTags());
     final path = _path;
     if (path == null) {
       _text.text = widget.initialText;
@@ -179,6 +317,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   bool get _dirty => _text.text != _baseContent || _tags != null;
+
+  /// Takes over the file when it changed meanwhile, e.g. restored from the
+  /// history; closes when it is gone.
+  Future<void> _reloadIfChanged() async {
+    final path = _path;
+    if (path == null) return;
+    try {
+      final note = await AppScope.read(context).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: path));
+      if (mounted && !_dirty && note.revision != _baseRevision) setState(() => _setNote(note));
+    } on GrpcError catch (e) {
+      if (mounted && e.code == StatusCode.notFound) Navigator.pop(context, true);
+    } catch (_) {}
+  }
 
   /// Saves if anything changed. Returns false when saving failed.
   Future<bool> _save() async {
@@ -243,21 +394,63 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Future<void> _editTags() async {
-    final current = _tags ?? _frontMatterTags();
+    final current = _tags ?? _note?.frontMatterTags ?? const [];
     final controller = TextEditingController(text: current.join(', '));
     final res = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Tags'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'work, ideas',
-            helperText: 'Comma separated, stored in the front matter. #tags in the text count too.',
-            helperMaxLines: 2,
+        content: SizedBox(
+          width: 400,
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              // The tags that fit what is being typed after the last comma.
+              final parts = controller.text.split(',');
+              final typed = parts.last.trim().replaceFirst('#', '').toLowerCase();
+              final taken = {for (final t in parts) t.trim().toLowerCase()};
+              final offer = _allTags
+                  .where((t) => !taken.contains(t.toLowerCase()) && t.toLowerCase().startsWith(typed))
+                  .take(12);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'work, ideas',
+                      helperText: 'Comma separated, stored in the front matter. #tags in the text count too.',
+                      helperMaxLines: 2,
+                    ),
+                    onSubmitted: (v) => Navigator.pop(context, v),
+                  ),
+                  if (offer.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in offer)
+                          ActionChip(
+                            label: Text(t),
+                            onPressed: () {
+                              parts.last = parts.length == 1 ? t : ' $t';
+                              final text = '${parts.join(',')}, ';
+                              controller.value = TextEditingValue(
+                                text: text,
+                                selection: TextSelection.collapsed(offset: text.length),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
-          onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -270,19 +463,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     setState(() {
       _tags = res.split(',').map((t) => t.trim().replaceFirst(RegExp('^#'), '')).where((t) => t.isNotEmpty).toList();
     });
-  }
-
-  /// Tags from the front matter only: inline #tags are part of the text.
-  List<String> _frontMatterTags() {
-    final raw = _note?.raw ?? '';
-    final m = RegExp(r'^tags:\s*\[(.*)\]\s*$', multiLine: true).firstMatch(raw.split('\n---').first);
-    if (m == null) return [];
-    return m
-        .group(1)!
-        .split(',')
-        .map((t) => t.trim().replaceAll(RegExp('^["\']|["\']\$'), ''))
-        .where((t) => t.isNotEmpty)
-        .toList();
   }
 
   Future<void> _toggleRaw() async {
@@ -323,11 +503,49 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
       case 'rename':
         if (_path == null || !await _save() || !mounted) return;
-        final note = await renameNote(context, _path!);
+        final note = await renameFile(context, _path!);
         if (note != null) {
           _savedSomething = true;
           setState(() => _setNote(note));
         }
+      case 'move':
+        if (_path == null || !await _save() || !mounted) return;
+        final moved = await moveNotes(context, [_path!]);
+        if (moved == null || !mounted) return;
+        _savedSomething = true;
+        try {
+          final note = await AppScope.read(
+            context,
+          ).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: moved.single));
+          setState(() => _setNote(note));
+        } catch (e) {
+          if (mounted) showError(context, e);
+        }
+      case 'history':
+        if (_path == null || !await _save() || !mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: _path)));
+        // A restore may have changed the note.
+        if (mounted && !_dirty) await _reloadIfChanged();
+      case 'web':
+        openWeb(_note!.webUrl);
+      case 'share':
+        await shareNote(context, title: _title, text: _text.text.trim());
+      case 'find':
+        _openFind();
+      case 'zen':
+        _setZen(true);
+      case 'discard':
+        final yes = await confirm(
+          context,
+          title: 'Discard changes?',
+          text: 'The note goes back to how it was when last saved.',
+          action: 'Discard',
+        );
+        if (!yes || !mounted) return;
+        setState(() {
+          _tags = null;
+          _text.value = TextEditingValue(text: _baseContent);
+        });
       case 'delete':
         if (_path == null) {
           _text.clear();
@@ -335,7 +553,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           if (mounted) Navigator.pop(context, false);
           return;
         }
-        if (await deleteNote(context, _path!, _note?.summary.title ?? _path!) && mounted) {
+        final summary = _note?.summary ?? NoteSummary(path: _path, title: _path);
+        if (await deleteNotes(context, [summary]) && mounted) {
           _baseContent = _text.text;
           _tags = null;
           Navigator.pop(context, true);
@@ -593,10 +812,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       WidgetsBinding.instance.addPostFrameCallback((_) => _hideImagePreview());
     }
     final pinned = _note?.summary.pinned ?? false;
+    final theme = Theme.of(context);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
+        if (didPop) return;
+        if (_zen) {
+          _setZen(false);
+        } else if (_finding) {
+          _closeFind();
+        } else {
+          _close();
+        }
       },
       child: CallbackShortcuts(
         bindings: {
@@ -605,49 +832,110 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
           const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => setState(() => _preview = !_preview),
           const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+            if (!checklist && !_loading && _error == null) _openFind();
+          },
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_finding) {
+              _closeFind();
+            } else if (_zen) {
+              _setZen(false);
+            }
+          },
         },
         child: Scaffold(
-          appBar: AppBar(
-            leading: BackButton(onPressed: _close),
-            title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            actions: [
-              if (pinned) const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.push_pin, size: 20)),
-              if (!checklist)
-                IconButton(
-                  tooltip: _preview ? 'Edit' : 'Preview',
-                  icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
-                  onPressed: _loading || _error != null ? null : () => setState(() => _preview = !_preview),
-                ),
-              if (!_raw)
-                IconButton(
-                  tooltip: 'Tags',
-                  icon: Badge(isLabelVisible: _tags != null, smallSize: 6, child: const Icon(Icons.label_outline)),
-                  onPressed: _loading || _error != null ? null : _editTags,
-                ),
-              PopupMenuButton<String>(
-                onSelected: _menu,
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
-                  CheckedPopupMenuItem(
-                    value: 'checklist',
-                    checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
-                    child: const Text('Checklist'),
+          appBar: _zen
+              ? null
+              : AppBar(
+                  leading: BackButton(onPressed: _close),
+                  title: GestureDetector(
+                    onTap: _path == null ? null : () => _menu('rename'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (_path != null)
+                          Text(
+                            p.posix.basename(_path!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                      ],
+                    ),
                   ),
-                  CheckedPopupMenuItem(value: 'raw', checked: _raw, child: const Text('Edit whole file')),
-                  if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename or move')),
-                  PopupMenuItem(value: 'delete', child: Text(_path == null ? 'Discard' : 'Delete')),
-                ],
-              ),
-            ],
-            bottom: _attaching
-                ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
-                : null,
-          ),
+                  actions: [
+                    if (pinned) const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.push_pin, size: 20)),
+                    if (!checklist)
+                      IconButton(
+                        tooltip: _preview ? 'Edit' : 'Preview',
+                        icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
+                        onPressed: _loading || _error != null ? null : () => setState(() => _preview = !_preview),
+                      ),
+                    if (!_raw)
+                      IconButton(
+                        tooltip: 'Tags',
+                        icon: Badge(
+                          isLabelVisible: _tags != null,
+                          smallSize: 6,
+                          child: const Icon(Icons.label_outline),
+                        ),
+                        onPressed: _loading || _error != null ? null : _editTags,
+                      ),
+                    PopupMenuButton<String>(
+                      onSelected: _menu,
+                      itemBuilder: (_) => [
+                        if (!checklist) const PopupMenuItem(value: 'find', child: Text('Find in note')),
+                        if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
+                        const PopupMenuItem(value: 'share', child: Text('Share')),
+                        PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
+                        CheckedPopupMenuItem(
+                          value: 'checklist',
+                          checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
+                          child: const Text('Checklist'),
+                        ),
+                        CheckedPopupMenuItem(value: 'raw', checked: _raw, child: const Text('Edit whole file')),
+                        if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file')),
+                        if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder')),
+                        if (_path != null) const PopupMenuItem(value: 'history', child: Text('History')),
+                        if (_note?.webUrl.isNotEmpty == true)
+                          PopupMenuItem(value: 'web', child: Text(openOnLabel(context))),
+                        if (_path != null && _dirty)
+                          const PopupMenuItem(value: 'discard', child: Text('Discard changes')),
+                        PopupMenuItem(value: 'delete', child: Text(_path == null ? 'Discard' : 'Delete')),
+                      ],
+                    ),
+                  ],
+                  bottom: _attaching
+                      ? const PreferredSize(
+                          preferredSize: Size.fromHeight(3),
+                          child: LinearProgressIndicator(minHeight: 3),
+                        )
+                      : null,
+                ),
           body: FileDropTarget(
             label: 'Add to the note',
             enabled: !_loading && _error == null,
             onDrop: _dropFiles,
-            child: _body(checklist),
+            child: _zen
+                ? Stack(
+                    children: [
+                      SafeArea(child: _body(checklist)),
+                      SafeArea(
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: IconButton(
+                            tooltip: 'Leave zen mode',
+                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                            icon: const Icon(Icons.fullscreen_exit),
+                            onPressed: () => _setZen(false),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : _body(checklist),
           ),
         ),
       ),
@@ -677,44 +965,123 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
     }
     final theme = Theme.of(context);
+    Widget field = Listener(
+      onPointerDown: _onPointerDown,
+      onPointerUp: _onPointerUp,
+      child: TextField(
+        controller: _text,
+        focusNode: _focus,
+        undoController: _undo,
+        expands: true,
+        maxLines: null,
+        minLines: null,
+        keyboardType: TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        textAlignVertical: TextAlignVertical.top,
+        style: theme.textTheme.bodyLarge,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          hintText: _path != null
+              ? null
+              : _type == NoteType.NOTE_TYPE_JOURNAL
+              ? 'What happened today?'
+              : '# Title\n\nWrite here…',
+        ),
+      ),
+    );
+    if (_zen) {
+      // Lines of a readable length on wide screens.
+      field = Center(
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: field),
+      );
+    }
     return Column(
       children: [
-        Expanded(
-          child: Listener(
-            onPointerDown: _onPointerDown,
-            onPointerUp: _onPointerUp,
-            child: TextField(
-              controller: _text,
-              focusNode: _focus,
-              expands: true,
-              maxLines: null,
-              minLines: null,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              textAlignVertical: TextAlignVertical.top,
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                hintText: _path != null
-                    ? null
-                    : _type == NoteType.NOTE_TYPE_JOURNAL
-                    ? 'What happened today?'
-                    : '# Title\n\nWrite here…',
+        if (_finding && !_zen) _findBar(theme),
+        Expanded(child: field),
+        // Taps on the tag suggestions and the toolbar keep the text focused.
+        if (_tagSuggestions.isNotEmpty)
+          TextFieldTapRegion(
+            child: Material(
+              color: theme.colorScheme.surfaceContainerLow,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    for (final t in _tagSuggestions)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.tag, size: 16),
+                          label: Text(t),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _completeTag(t),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        _Toolbar(controller: _text, onImage: _pickImages, onNoteLink: _insertNoteLink),
+        if (!_zen)
+          TextFieldTapRegion(
+            child: _Toolbar(controller: _text, undo: _undo, onImage: _pickImages, onNoteLink: _insertNoteLink),
+          ),
       ],
+    );
+  }
+
+  Widget _findBar(ThemeData theme) {
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Row(
+          children: [
+            const Icon(Icons.search, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _find,
+                focusNode: _findFocus,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(hintText: 'Find in note', border: InputBorder.none),
+                onChanged: (_) => _updateMatches(),
+                onSubmitted: (_) {
+                  _stepMatch(1);
+                  _findFocus.requestFocus();
+                },
+              ),
+            ),
+            Text(
+              _matches.isEmpty ? (_find.text.isEmpty ? '' : 'No matches') : '${_match + 1} of ${_matches.length}',
+              style: theme.textTheme.bodySmall,
+            ),
+            IconButton(
+              tooltip: 'Previous',
+              icon: const Icon(Icons.keyboard_arrow_up),
+              onPressed: _matches.isEmpty ? null : () => _stepMatch(-1),
+            ),
+            IconButton(
+              tooltip: 'Next',
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: _matches.isEmpty ? null : () => _stepMatch(1),
+            ),
+            IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: _closeFind),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.controller, required this.onImage, required this.onNoteLink});
+  const _Toolbar({required this.controller, required this.undo, required this.onImage, required this.onNoteLink});
 
   final MarkdownController controller;
+  final UndoHistoryController undo;
   final VoidCallback onImage, onNoteLink;
 
   @override
@@ -730,6 +1097,25 @@ class _Toolbar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              ValueListenableBuilder<UndoHistoryValue>(
+                valueListenable: undo,
+                builder: (context, value, _) => Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.undo),
+                      tooltip: 'Undo',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: value.canUndo ? undo.undo : null,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.redo),
+                      tooltip: 'Redo',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: value.canRedo ? undo.redo : null,
+                    ),
+                  ],
+                ),
+              ),
               button(Icons.title, 'Heading', () => controller.toggleLinePrefix('# ')),
               button(Icons.format_bold, 'Bold', () => controller.wrap('**')),
               button(Icons.format_italic, 'Italic', () => controller.wrap('*')),

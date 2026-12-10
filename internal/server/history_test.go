@@ -1,0 +1,96 @@
+package server
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/kvth/githeft/gen/githeft/v1"
+)
+
+func TestHistoryOverGRPC(t *testing.T) {
+	ctx := context.Background()
+	api := client(t, t.TempDir())
+	nb, err := api.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{
+		Name: "Notes", Source: &v1.CreateNotebookRequest_Empty{Empty: true},
+		Remote: &v1.Remote{Url: "git@github.com:me/notes.git", AuthType: v1.AuthType_AUTH_TYPE_SSH, SshKeyId: "x"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	if nb.Msg.WebUrl != "https://github.com/me/notes" || nb.Msg.WebName != "GitHub" {
+		t.Errorf("web %q %q", nb.Msg.WebUrl, nb.Msg.WebName)
+	}
+	save := func(path, text string) *v1.Note {
+		t.Helper()
+		res, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Path: path, Content: text, Raw: true}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Note
+	}
+	note := save("", "# First\n")
+	save(note.Summary.Path, "# First\n\nmore\n")
+
+	log, err := api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id, Path: note.Summary.Path}))
+	if err != nil || len(log.Msg.Commits) != 2 || log.Msg.More {
+		t.Fatalf("log %v %v", log, err)
+	}
+	latest, first := log.Msg.Commits[0], log.Msg.Commits[1]
+	if !latest.Local || latest.WebUrl != "" {
+		t.Errorf("an unsynced commit has no page on the host: %+v", latest)
+	}
+	commit, err := api.GetCommit(ctx, connect.NewRequest(&v1.GetCommitRequest{NotebookId: id, Hash: latest.Hash}))
+	if err != nil || len(commit.Msg.Files) != 1 || commit.Msg.Files[0].Additions != 2 || commit.Msg.Files[0].Type != v1.ChangeType_CHANGE_TYPE_MODIFIED {
+		t.Fatalf("commit %v %v", commit, err)
+	}
+	diff, err := api.GetFileDiff(ctx, connect.NewRequest(&v1.GetFileDiffRequest{NotebookId: id, Hash: latest.Hash, Path: note.Summary.Path}))
+	if err != nil || len(diff.Msg.Lines) != 3 || diff.Msg.Lines[2].Text != "more" || diff.Msg.Lines[2].Kind != v1.DiffLineKind_DIFF_LINE_KIND_ADDED {
+		t.Fatalf("diff %v %v", diff, err)
+	}
+	old, err := api.GetFile(ctx, connect.NewRequest(&v1.GetFileRequest{NotebookId: id, Path: note.Summary.Path, Commit: first.Hash}))
+	if err != nil || string(old.Msg.Data) != "# First\n" {
+		t.Fatalf("old file %q %v", old.Msg.GetData(), err)
+	}
+	if _, err := api.GetCommit(ctx, connect.NewRequest(&v1.GetCommitRequest{NotebookId: id, Hash: strings.Repeat("ab", 20)})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("unknown commit: %v", err)
+	}
+
+	// Looking at the older version: read only, no sync.
+	co, err := api.Checkout(ctx, connect.NewRequest(&v1.CheckoutRequest{NotebookId: id, Hash: first.Hash}))
+	if err != nil || co.Msg.Status.CheckedOut.GetHash() != first.Hash {
+		t.Fatalf("checkout %v %v", co, err)
+	}
+	got, err := api.GetNote(ctx, connect.NewRequest(&v1.GetNoteRequest{NotebookId: id, Path: note.Summary.Path}))
+	if err != nil || got.Msg.Raw != "# First\n" {
+		t.Fatalf("note at the old commit %v %v", got, err)
+	}
+	if _, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Content: "new"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("save while checked out: %v", err)
+	}
+	if st, err := api.Sync(ctx, connect.NewRequest(&v1.SyncRequest{NotebookId: id})); err != nil || st.Msg.CheckedOut == nil || st.Msg.Error != "" {
+		t.Errorf("sync while checked out %v %v", st, err)
+	}
+
+	// Keeping it brings the old version back as a new commit.
+	restored, err := api.Restore(ctx, connect.NewRequest(&v1.RestoreRequest{NotebookId: id, Hash: first.Hash}))
+	if err != nil || len(restored.Msg.Paths) != 1 {
+		t.Fatalf("restore %v %v", restored, err)
+	}
+	st, _ := api.GetSyncStatus(ctx, connect.NewRequest(&v1.GetSyncStatusRequest{NotebookId: id}))
+	if st.Msg.CheckedOut != nil || st.Msg.PendingChanges != 0 {
+		t.Errorf("status after restore %v", st.Msg)
+	}
+	got, _ = api.GetNote(ctx, connect.NewRequest(&v1.GetNoteRequest{NotebookId: id, Path: note.Summary.Path}))
+	if got.Msg.Raw != "# First\n" || got.Msg.WebUrl != "https://github.com/me/notes/blob/main/"+note.Summary.Path {
+		t.Errorf("restored note %q %q", got.Msg.Raw, got.Msg.WebUrl)
+	}
+	log, _ = api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id}))
+	if len(log.Msg.Commits) != 3 || !strings.HasPrefix(log.Msg.Commits[0].Subject, "Restored "+filepath.ToSlash(note.Summary.Path)) {
+		t.Errorf("log after restore %v", log.Msg.Commits)
+	}
+}

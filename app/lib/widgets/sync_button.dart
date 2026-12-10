@@ -20,6 +20,21 @@ class SyncButton extends StatelessWidget {
         child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
+    if (state.checkedOut != null) {
+      return IconButton(
+        tooltip: 'Showing an older version; back to the latest',
+        icon: Icon(Icons.history, color: colors.primary),
+        onPressed: () async {
+          try {
+            await state.checkout(null);
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+            }
+          }
+        },
+      );
+    }
     final (icon, color, tip) = switch (st?.state) {
       SyncState.SYNC_STATE_ERROR => (Icons.sync_problem, colors.error, 'Sync failed'),
       SyncState.SYNC_STATE_LOCAL_ONLY => (Icons.cloud_off_outlined, null, 'Only on this device'),

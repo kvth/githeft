@@ -30,7 +30,7 @@ func TestRoundTrip(t *testing.T) {
 
 func TestTouchKeepsOtherLines(t *testing.T) {
 	d := Parse(sample)
-	d.Touch(time.Date(2026, 11, 24, 15, 30, 0, 0, time.Local))
+	d.Touch(time.Date(2026, 11, 24, 15, 30, 0, 0, time.Local), Options{})
 	want := strings.Replace(sample, "modified: 2024-07-04T16:17:20", "modified: 2026-11-24T15:30:00", 1)
 	if got := d.String(); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -39,21 +39,21 @@ func TestTouchKeepsOtherLines(t *testing.T) {
 
 func TestSetTagsBlockList(t *testing.T) {
 	d := Parse("---\ntags:\n  - a\n  - b\ncreated: x\n---\nbody")
-	if got := d.Tags(); strings.Join(got, ",") != "a,b" {
+	if got := d.Tags("tags"); strings.Join(got, ",") != "a,b" {
 		t.Fatalf("tags %v", got)
 	}
-	d.SetTags([]string{"c", "with space"})
+	d.SetTags("tags", []string{"c", "with space"})
 	if want := "---\ntags: [c, with space]\ncreated: x\n---\nbody"; d.String() != want {
 		t.Errorf("got %q", d.String())
 	}
-	d.SetTags(nil)
+	d.SetTags("tags", nil)
 	if want := "---\ncreated: x\n---\nbody"; d.String() != want {
 		t.Errorf("got %q", d.String())
 	}
 }
 
 func TestDescribe(t *testing.T) {
-	info := Describe("Sans IO.md", sample, time.Time{})
+	info := Describe("Sans IO.md", sample, time.Time{}, Options{})
 	if info.Title != "Sans IO" {
 		t.Errorf("title %q", info.Title)
 	}
@@ -63,32 +63,70 @@ func TestDescribe(t *testing.T) {
 	if info.Created.Year() != 2024 || info.Excerpt == "" || strings.Contains(info.Excerpt, "Sans IO") {
 		t.Errorf("info %+v", info)
 	}
-	if got := Describe("dir/20250104T095410.md", "just text", time.Time{}).Title; got != "20250104T095410" {
+	if got := Describe("dir/20250104T095410.md", "just text", time.Time{}, Options{}).Title; got != "20250104T095410" {
 		t.Errorf("fallback title %q", got)
 	}
 }
 
 func TestNewAndFileName(t *testing.T) {
 	now := time.Date(2026, 8, 26, 19, 27, 20, 0, time.Local)
-	raw := New("# Hello: World?\n\ntext\n", nil, now)
+	raw := New("# Hello: World?\n\ntext\n", nil, now, Options{})
 	if want := "---\ncreated: 2026-08-26T19:27:20\nmodified: 2026-08-26T19:27:20\n---\n\n# Hello: World?\n\ntext\n"; raw != want {
 		t.Errorf("new note\n%q", raw)
 	}
-	if got := FileName("# Hello: World?\n", true, now); got != "Hello World.md" {
+	if got := FileName("# Hello: World?\n", true, now, ".md"); got != "hello_world.md" {
 		t.Errorf("file name %q", got)
 	}
 	for body, want := range map[string]string{
-		"- [ ] buy milk\n": "buy milk.md",
-		"> quoted\n":       "quoted.md",
-		"1. first\n":       "first.md",
-		"\n\n## Sub\n":     "Sub.md",
+		"- [ ] buy milk\n":               "buy_milk.md",
+		"> quoted\n":                     "quoted.md",
+		"1. first\n":                     "first.md",
+		"\n\n## Sub\n":                   "sub.md",
+		"intro\n\n# The  Real Title #\n": "the_real_title.md",
+		"# Grüße aus Köln\n":             "grüße_aus_köln.md",
 	} {
-		if got := FileName(body, true, now); got != want {
+		if got := FileName(body, true, now, ".md"); got != want {
 			t.Errorf("file name for %q: %q", body, got)
 		}
 	}
-	if got := FileName("", true, now); got != "20260826T192720.md" {
+	if got := FileName("", true, now, ".txt"); got != "20260826T192720.txt" {
 		t.Errorf("file name %q", got)
+	}
+}
+
+func TestNoteOptions(t *testing.T) {
+	now := time.Date(2026, 8, 26, 19, 27, 20, 0, time.UTC)
+	o := Options{CreatedKey: "date", ModifiedKey: "updated", TagsKey: "keywords", DateLayout: "unix", Extra: "author: me\n"}
+	raw := New("# T\n", []string{"a"}, now, o)
+	want := "---\ndate: 1787772440\nupdated: 1787772440\nauthor: me\nkeywords: [a]\n---\n\n# T\n"
+	if raw != want {
+		t.Errorf("new note\n%q\nwant\n%q", raw, want)
+	}
+	info := Describe("t.md", raw, time.Time{}, o)
+	if !info.Created.Equal(now) || strings.Join(info.Tags, ",") != "a" {
+		t.Errorf("info %+v", info)
+	}
+	if got := New("text\n", nil, now, Options{NoFrontMatter: true}); got != "text\n" {
+		t.Errorf("without front matter %q", got)
+	}
+	if got := New("text\n", nil, now, Options{DateLayout: DateNone}); got != "text\n" {
+		t.Errorf("without dates %q", got)
+	}
+	d := Parse("---\ntags: [x]\n---\nbody\n")
+	d.Touch(now, Options{DateLayout: DateNone})
+	if d.String() != "---\ntags: [x]\n---\nbody\n" {
+		t.Errorf("touch without dates %q", d.String())
+	}
+
+	titled := "---\ntitle: Front\n---\n\n# Heading\n\nbody\n"
+	for from, want := range map[string]string{"": "Heading", TitleFrontMatter: "Front", TitleFileName: "file"} {
+		info := Describe("dir/file.md", titled, time.Time{}, Options{TitleFrom: from})
+		if info.Title != want {
+			t.Errorf("title from %q: %q", from, info.Title)
+		}
+		if heading := strings.Contains(info.Excerpt, "Heading"); heading != (want != "Heading") {
+			t.Errorf("title from %q: excerpt %q", from, info.Excerpt)
+		}
 	}
 }
 
@@ -109,7 +147,7 @@ func TestMergeNote(t *testing.T) {
 func TestDescribeMeta(t *testing.T) {
 	raw := "---\ncreated: 2026-11-24T17:05:00\npinned: true\ntype: Journal\n---\n\nSaw [[Garden]] and [[ideas/Pond plans|the pond]], " +
 		"[x](Other%20note.md) [web](https://x.org/a.md) ![img](./pic.jpg) [anchor](#top)\n"
-	info := Describe("20261124T170500.md", raw, time.Time{})
+	info := Describe("20261124T170500.md", raw, time.Time{}, Options{})
 	if !info.Pinned || info.Type != TypeJournal {
 		t.Errorf("meta %+v", info)
 	}

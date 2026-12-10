@@ -45,6 +45,7 @@ type exportedNotebook struct {
 	AutoSync      bool           `json:"autoSync"`
 	NewNoteName   string         `json:"newNoteName"`
 	DefaultFolder string         `json:"defaultFolder,omitempty"`
+	config.NoteSettings
 }
 
 type exportedKey struct {
@@ -68,6 +69,7 @@ func (s *Service) ExportSettings(ctx context.Context, req *connect.Request[v1.Ex
 			AutoSync:      nb.AutoSync,
 			NewNoteName:   nb.NewNoteName,
 			DefaultFolder: nb.DefaultFolder,
+			NoteSettings:  nb.NoteSettings,
 		}
 		if !nb.Managed {
 			e.Path = nb.Path
@@ -211,6 +213,7 @@ func (s *Service) importNotebook(ctx context.Context, e exportedNotebook, keyIDs
 	if e.NewNoteName == "datetime" {
 		p.NewNoteName = v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME
 	}
+	noteSettingsToProto(e.NoteSettings, p)
 	var keyErr error
 	if rm := e.Remote; rm != nil {
 		p.Remote = &v1.Remote{
@@ -308,6 +311,9 @@ func (s *Service) updateWithoutRemote(p *v1.Notebook) {
 	}
 	if folder, err := cleanPath(p.DefaultFolder, true); err == nil {
 		nb.DefaultFolder = folder
+	}
+	if n, err := noteSettingsFromProto(p); err == nil {
+		nb.NoteSettings = n
 	}
 	if err := s.saveConfig(); err != nil {
 		log.Printf("import: save config: %v", err)

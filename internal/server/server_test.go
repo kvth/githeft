@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/go-git/go-git/v5"
@@ -75,7 +77,7 @@ func TestNotebookOverGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := saved.Msg.Note
-	if note.Summary.Path != "ideas/Shopping list.md" || note.Summary.Title != "Shopping list" ||
+	if note.Summary.Path != "ideas/shopping_list.md" || note.Summary.Title != "Shopping list" ||
 		strings.Join(note.Summary.Tags, ",") != "todo" || !strings.HasPrefix(note.Raw, "---\ncreated: ") {
 		t.Fatalf("saved %+v", note)
 	}
@@ -281,6 +283,142 @@ func TestNoteFeaturesOverGRPC(t *testing.T) {
 	all, err := c.SyncAll(ctx, connect.NewRequest(&v1.SyncAllRequest{}))
 	if err != nil || len(all.Msg.Statuses) != 0 {
 		t.Errorf("sync all without remotes: %v %v", all, err)
+	}
+}
+
+func TestFoldersAndNoteSettingsOverGRPC(t *testing.T) {
+	ctx := context.Background()
+	c := client(t, filepath.Join(t.TempDir(), "data"))
+	nb, err := c.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{Name: "Book", Source: &v1.CreateNotebookRequest_Empty{Empty: true}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	save := func(folder, content string) *v1.Note {
+		t.Helper()
+		res, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Folder: folder, Content: content}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Note
+	}
+	list := func(folder string, reverse bool) []string {
+		t.Helper()
+		res, err := c.ListNotes(ctx, connect.NewRequest(&v1.ListNotesRequest{
+			NotebookId: id, Folder: folder, Recursive: folder == "", Sort: v1.SortOrder_SORT_ORDER_TITLE_ASC, Reverse: reverse,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var paths []string
+		for _, n := range res.Msg.Notes {
+			paths = append(paths, n.Path)
+		}
+		return paths
+	}
+	clean := func(what string) {
+		t.Helper()
+		st, err := c.GetSyncStatus(ctx, connect.NewRequest(&v1.GetSyncStatusRequest{NotebookId: id}))
+		if err != nil || st.Msg.PendingChanges != 0 {
+			t.Errorf("%s left uncommitted changes: %v %v", what, st, err)
+		}
+	}
+
+	// Names come from the heading; a second note with the same title is
+	// numbered.
+	a := save("", "# My Idea\n\none\n")
+	b := save("", "# My Idea\n\ntwo\n")
+	z := save("", "# Zebra\n")
+	if a.Summary.Path != "my_idea.md" || b.Summary.Path != "my_idea_2.md" {
+		t.Errorf("names %s %s", a.Summary.Path, b.Summary.Path)
+	}
+	if got := list("", true); strings.Join(got, ",") != "zebra.md,my_idea_2.md,my_idea.md" {
+		t.Errorf("reversed by title: %v", got)
+	}
+
+	// Several notes move and are deleted in one go.
+	if _, err := c.CreateFolder(ctx, connect.NewRequest(&v1.CreateFolderRequest{NotebookId: id, Path: "old/inner"})); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := c.MoveNotes(ctx, connect.NewRequest(&v1.MoveNotesRequest{NotebookId: id, Paths: []string{a.Summary.Path, b.Summary.Path}, Folder: "old/inner"}))
+	if err != nil || strings.Join(moved.Msg.Paths, ",") != "old/inner/my_idea.md,old/inner/my_idea_2.md" {
+		t.Fatalf("move %v %v", moved, err)
+	}
+	clean("move")
+	if _, err := c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: id, Paths: []string{z.Summary.Path, moved.Msg.Paths[1]}})); err != nil {
+		t.Fatal(err)
+	}
+	clean("delete")
+
+	// Folders are renamed and deleted with everything in them.
+	if _, err := c.RenameFolder(ctx, connect.NewRequest(&v1.RenameFolderRequest{NotebookId: id, Path: "old", NewPath: "new"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := list("", false); strings.Join(got, ",") != "new/inner/my_idea.md" {
+		t.Errorf("after folder rename: %v", got)
+	}
+	clean("folder rename")
+	if _, err := c.RenameFolder(ctx, connect.NewRequest(&v1.RenameFolderRequest{NotebookId: id, Path: "new", NewPath: "new/deeper"})); err == nil {
+		t.Error("folder moved into itself")
+	}
+	// Images for a note in the top folder go there.
+	img, err := c.AddAttachment(ctx, connect.NewRequest(&v1.AddAttachmentRequest{NotebookId: id, NotePath: "new/inner/my_idea.md", FileName: "a.png", Data: []byte("png")}))
+	if err != nil || !strings.HasPrefix(img.Msg.Path, "new/inner/a-") {
+		t.Errorf("attachment in a folder %v %v", img, err)
+	}
+	top := save("", "# Top\n")
+	img, err = c.AddAttachment(ctx, connect.NewRequest(&v1.AddAttachmentRequest{NotebookId: id, NotePath: top.Summary.Path, FileName: "a.png", Data: []byte("png")}))
+	if err != nil || strings.Contains(img.Msg.Path, "/") {
+		t.Errorf("attachment in the top folder %v %v", img, err)
+	}
+	if _, err := c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: id, Paths: []string{top.Summary.Path, img.Msg.Path}})); err != nil {
+		t.Fatal(err)
+	}
+	zip, err := c.ExportZip(ctx, connect.NewRequest(&v1.ExportZipRequest{NotebookId: id}))
+	if err != nil || !strings.HasPrefix(zip.Msg.FileName, "Book-") || !bytes.Contains(zip.Msg.Data, []byte("Book/new/inner/my_idea.md")) ||
+		bytes.Contains(zip.Msg.Data, []byte(".git/")) {
+		t.Errorf("zip %s %v", zip.Msg.GetFileName(), err)
+	}
+	if _, err := c.DeleteFolder(ctx, connect.NewRequest(&v1.DeleteFolderRequest{NotebookId: id, Path: "new"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := list("", false); len(got) != 0 {
+		t.Errorf("after folder delete: %v", got)
+	}
+	clean("folder delete")
+
+	// Note settings: other extensions, front matter keys and titles.
+	p := nb.Msg
+	if strings.Join(p.NoteExtensions, ",") != ".md,.markdown,.txt" || p.FrontMatter.TagsKey != "tags" || p.TitleFrom != v1.TitleFrom_TITLE_FROM_HEADING {
+		t.Errorf("defaults %v", p)
+	}
+	p.NoteExtensions = []string{"org", ".MD"}
+	p.TitleFrom = v1.TitleFrom_TITLE_FROM_FRONT_MATTER
+	p.FrontMatter = &v1.FrontMatter{CreatedKey: "date", TagsKey: "keywords", DateFormat: v1.DateFormat_DATE_FORMAT_DATE, Extra: "author: me"}
+	up, err := c.UpdateNotebook(ctx, connect.NewRequest(&v1.UpdateNotebookRequest{Notebook: p}))
+	if err != nil || strings.Join(up.Msg.NoteExtensions, ",") != ".org,.md" || up.Msg.FrontMatter.ModifiedKey != "modified" {
+		t.Fatalf("update %v %v", up, err)
+	}
+	p.FrontMatter.Extra = "- not a map"
+	if _, err := c.UpdateNotebook(ctx, connect.NewRequest(&v1.UpdateNotebookRequest{Notebook: p})); err == nil {
+		t.Error("list accepted as extra front matter")
+	}
+	res, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Content: "# Heading\n", Tags: &v1.TagList{Tags: []string{"x"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := res.Msg.Note
+	today := time.Now().Format("2006-01-02")
+	if n.Summary.Path != "heading.org" || n.Raw != "---\ndate: "+today+"\nmodified: "+today+"\nauthor: me\nkeywords: [x]\n---\n\n# Heading\n" ||
+		strings.Join(n.FrontMatterTags, ",") != "x" {
+		t.Errorf("note with settings %s\n%s", n.Summary.Path, n.Raw)
+	}
+	titled, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Content: "---\ntitle: From front\n---\n# Heading\n", Raw: true}))
+	if err != nil || titled.Msg.Note.Summary.Title != "From front" || titled.Msg.Note.Summary.Path != "heading_2.org" {
+		t.Errorf("title %v %v", titled, err)
+	}
+	if got := list("", false); len(got) != 2 {
+		t.Errorf("notes with .org: %v", got)
 	}
 }
 

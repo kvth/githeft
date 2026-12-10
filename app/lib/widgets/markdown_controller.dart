@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 /// A text controller that colours Markdown syntax while keeping the text
@@ -24,6 +26,17 @@ class MarkdownController extends TextEditingController {
   /// to show the image.
   void Function(String target, Offset position)? onImageEnter;
   VoidCallback? onImageExit;
+
+  /// Ranges to mark, sorted, like the matches of a search; the one at
+  /// [current] stands out.
+  List<TextRange> _highlights = const [];
+  int _current = -1;
+
+  void highlight(List<TextRange> ranges, int current) {
+    _highlights = ranges;
+    _current = current;
+    notifyListeners();
+  }
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
@@ -95,7 +108,41 @@ class MarkdownController extends TextEditingController {
       _inlineSpans(rest, lineStyle, mono, colors, spans);
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
-    return TextSpan(style: base, children: spans);
+    return TextSpan(style: base, children: _highlights.isEmpty ? spans : _marked(spans, base));
+  }
+
+  /// Splits [spans] (flat, with text only) at the highlights and gives
+  /// those parts a background.
+  List<InlineSpan> _marked(List<InlineSpan> spans, TextStyle base) {
+    final out = <InlineSpan>[];
+    var pos = 0, h = 0;
+    for (final span in spans.cast<TextSpan>()) {
+      final t = span.text ?? '';
+      final start = pos, end = pos + t.length;
+      TextSpan part(int from, int to, [Color? background]) => TextSpan(
+        text: t.substring(from - start, to - start),
+        style: background == null ? span.style : (span.style ?? base).copyWith(backgroundColor: background),
+        onEnter: span.onEnter,
+        onExit: span.onExit,
+      );
+      var cut = start;
+      while (h < _highlights.length && _highlights[h].start < end) {
+        final r = _highlights[h];
+        final a = max(r.start, cut), b = min(r.end, end);
+        if (a > cut) out.add(part(cut, a));
+        if (b > a) {
+          out.add(
+            part(a, b, h == _current ? Colors.orange.withValues(alpha: 0.8) : Colors.amber.withValues(alpha: 0.35)),
+          );
+        }
+        cut = max(cut, b);
+        if (r.end > end) break;
+        h++;
+      }
+      if (cut < end) out.add(part(cut, end));
+      pos = end;
+    }
+    return out;
   }
 
   void _inlineSpans(String s, TextStyle style, TextStyle mono, ColorScheme colors, List<InlineSpan> out) {

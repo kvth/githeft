@@ -141,11 +141,35 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$deleteNote, request, options: options);
   }
 
+  /// Moves notes (or other files) into a folder, in one commit.
+  $grpc.ResponseFuture<$0.MoveNotesResponse> moveNotes(
+    $0.MoveNotesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$moveNotes, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.CreateFolderResponse> createFolder(
     $0.CreateFolderRequest request, {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$createFolder, request, options: options);
+  }
+
+  /// Renames or moves a folder with everything in it.
+  $grpc.ResponseFuture<$0.RenameFolderResponse> renameFolder(
+    $0.RenameFolderRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$renameFolder, request, options: options);
+  }
+
+  /// Deletes a folder with everything in it.
+  $grpc.ResponseFuture<$0.DeleteFolderResponse> deleteFolder(
+    $0.DeleteFolderRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteFolder, request, options: options);
   }
 
   $grpc.ResponseFuture<$0.ListTagsResponse> listTags(
@@ -177,6 +201,14 @@ class GitheftClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$getFile, request, options: options);
+  }
+
+  /// The notebook's files as a ZIP archive, without the git history.
+  $grpc.ResponseFuture<$0.ExportZipResponse> exportZip(
+    $0.ExportZipRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$exportZip, request, options: options);
   }
 
   /// Links between notes: [[wiki links]] and relative Markdown links.
@@ -281,6 +313,50 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$importSettings, request, options: options);
   }
 
+  /// History: the commits of a notebook or of one file, what each changed
+  /// and the files as they were (GetFile with a commit).
+  $grpc.ResponseFuture<$0.ListCommitsResponse> listCommits(
+    $0.ListCommitsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listCommits, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.GetCommitResponse> getCommit(
+    $0.GetCommitRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getCommit, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.GetFileDiffResponse> getFileDiff(
+    $0.GetFileDiffRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getFileDiff, request, options: options);
+  }
+
+  /// Shows the whole notebook as it was at an older commit: its files become
+  /// that commit's (a detached HEAD), and it is read only and does not sync
+  /// until the latest version is checked out again. Uncommitted changes are
+  /// committed first, so nothing gets lost.
+  $grpc.ResponseFuture<$0.CheckoutResponse> checkout(
+    $0.CheckoutRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$checkout, request, options: options);
+  }
+
+  /// Brings back files, or the whole notebook, as they were at a commit, in
+  /// a new commit on top of the latest one. A checked out older commit is
+  /// left first.
+  $grpc.ResponseFuture<$0.RestoreResponse> restore(
+    $0.RestoreRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$restore, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listNotebooks =
@@ -350,11 +426,26 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/DeleteNote',
           ($0.DeleteNoteRequest value) => value.writeToBuffer(),
           $0.DeleteNoteResponse.fromBuffer);
+  static final _$moveNotes =
+      $grpc.ClientMethod<$0.MoveNotesRequest, $0.MoveNotesResponse>(
+          '/githeft.v1.Githeft/MoveNotes',
+          ($0.MoveNotesRequest value) => value.writeToBuffer(),
+          $0.MoveNotesResponse.fromBuffer);
   static final _$createFolder =
       $grpc.ClientMethod<$0.CreateFolderRequest, $0.CreateFolderResponse>(
           '/githeft.v1.Githeft/CreateFolder',
           ($0.CreateFolderRequest value) => value.writeToBuffer(),
           $0.CreateFolderResponse.fromBuffer);
+  static final _$renameFolder =
+      $grpc.ClientMethod<$0.RenameFolderRequest, $0.RenameFolderResponse>(
+          '/githeft.v1.Githeft/RenameFolder',
+          ($0.RenameFolderRequest value) => value.writeToBuffer(),
+          $0.RenameFolderResponse.fromBuffer);
+  static final _$deleteFolder =
+      $grpc.ClientMethod<$0.DeleteFolderRequest, $0.DeleteFolderResponse>(
+          '/githeft.v1.Githeft/DeleteFolder',
+          ($0.DeleteFolderRequest value) => value.writeToBuffer(),
+          $0.DeleteFolderResponse.fromBuffer);
   static final _$listTags =
       $grpc.ClientMethod<$0.ListTagsRequest, $0.ListTagsResponse>(
           '/githeft.v1.Githeft/ListTags',
@@ -375,6 +466,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetFile',
           ($0.GetFileRequest value) => value.writeToBuffer(),
           $0.GetFileResponse.fromBuffer);
+  static final _$exportZip =
+      $grpc.ClientMethod<$0.ExportZipRequest, $0.ExportZipResponse>(
+          '/githeft.v1.Githeft/ExportZip',
+          ($0.ExportZipRequest value) => value.writeToBuffer(),
+          $0.ExportZipResponse.fromBuffer);
   static final _$resolveLink =
       $grpc.ClientMethod<$0.ResolveLinkRequest, $0.ResolveLinkResponse>(
           '/githeft.v1.Githeft/ResolveLink',
@@ -439,6 +535,31 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ImportSettings',
           ($0.ImportSettingsRequest value) => value.writeToBuffer(),
           $0.ImportSettingsResponse.fromBuffer);
+  static final _$listCommits =
+      $grpc.ClientMethod<$0.ListCommitsRequest, $0.ListCommitsResponse>(
+          '/githeft.v1.Githeft/ListCommits',
+          ($0.ListCommitsRequest value) => value.writeToBuffer(),
+          $0.ListCommitsResponse.fromBuffer);
+  static final _$getCommit =
+      $grpc.ClientMethod<$0.GetCommitRequest, $0.GetCommitResponse>(
+          '/githeft.v1.Githeft/GetCommit',
+          ($0.GetCommitRequest value) => value.writeToBuffer(),
+          $0.GetCommitResponse.fromBuffer);
+  static final _$getFileDiff =
+      $grpc.ClientMethod<$0.GetFileDiffRequest, $0.GetFileDiffResponse>(
+          '/githeft.v1.Githeft/GetFileDiff',
+          ($0.GetFileDiffRequest value) => value.writeToBuffer(),
+          $0.GetFileDiffResponse.fromBuffer);
+  static final _$checkout =
+      $grpc.ClientMethod<$0.CheckoutRequest, $0.CheckoutResponse>(
+          '/githeft.v1.Githeft/Checkout',
+          ($0.CheckoutRequest value) => value.writeToBuffer(),
+          $0.CheckoutResponse.fromBuffer);
+  static final _$restore =
+      $grpc.ClientMethod<$0.RestoreRequest, $0.RestoreResponse>(
+          '/githeft.v1.Githeft/Restore',
+          ($0.RestoreRequest value) => value.writeToBuffer(),
+          $0.RestoreResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('githeft.v1.Githeft')
@@ -554,6 +675,13 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.DeleteNoteRequest.fromBuffer(value),
         ($0.DeleteNoteResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.MoveNotesRequest, $0.MoveNotesResponse>(
+        'MoveNotes',
+        moveNotes_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.MoveNotesRequest.fromBuffer(value),
+        ($0.MoveNotesResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.CreateFolderRequest, $0.CreateFolderResponse>(
             'CreateFolder',
@@ -563,6 +691,24 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.CreateFolderRequest.fromBuffer(value),
             ($0.CreateFolderResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.RenameFolderRequest, $0.RenameFolderResponse>(
+            'RenameFolder',
+            renameFolder_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.RenameFolderRequest.fromBuffer(value),
+            ($0.RenameFolderResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteFolderRequest, $0.DeleteFolderResponse>(
+            'DeleteFolder',
+            deleteFolder_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteFolderRequest.fromBuffer(value),
+            ($0.DeleteFolderResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListTagsRequest, $0.ListTagsResponse>(
         'ListTags',
         listTags_Pre,
@@ -594,6 +740,13 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.GetFileRequest.fromBuffer(value),
         ($0.GetFileResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ExportZipRequest, $0.ExportZipResponse>(
+        'ExportZip',
+        exportZip_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.ExportZipRequest.fromBuffer(value),
+        ($0.ExportZipResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.ResolveLinkRequest, $0.ResolveLinkResponse>(
             'ResolveLink',
@@ -703,6 +856,45 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.ImportSettingsRequest.fromBuffer(value),
         ($0.ImportSettingsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.ListCommitsRequest, $0.ListCommitsResponse>(
+            'ListCommits',
+            listCommits_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.ListCommitsRequest.fromBuffer(value),
+            ($0.ListCommitsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetCommitRequest, $0.GetCommitResponse>(
+        'GetCommit',
+        getCommit_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.GetCommitRequest.fromBuffer(value),
+        ($0.GetCommitResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.GetFileDiffRequest, $0.GetFileDiffResponse>(
+            'GetFileDiff',
+            getFileDiff_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.GetFileDiffRequest.fromBuffer(value),
+            ($0.GetFileDiffResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.CheckoutRequest, $0.CheckoutResponse>(
+        'Checkout',
+        checkout_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.CheckoutRequest.fromBuffer(value),
+        ($0.CheckoutResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RestoreRequest, $0.RestoreResponse>(
+        'Restore',
+        restore_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.RestoreRequest.fromBuffer(value),
+        ($0.RestoreResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListNotebooksResponse> listNotebooks_Pre(
@@ -820,6 +1012,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
   $async.Future<$0.DeleteNoteResponse> deleteNote(
       $grpc.ServiceCall call, $0.DeleteNoteRequest request);
 
+  $async.Future<$0.MoveNotesResponse> moveNotes_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.MoveNotesRequest> $request) async {
+    return moveNotes($call, await $request);
+  }
+
+  $async.Future<$0.MoveNotesResponse> moveNotes(
+      $grpc.ServiceCall call, $0.MoveNotesRequest request);
+
   $async.Future<$0.CreateFolderResponse> createFolder_Pre(
       $grpc.ServiceCall $call,
       $async.Future<$0.CreateFolderRequest> $request) async {
@@ -828,6 +1028,24 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.CreateFolderResponse> createFolder(
       $grpc.ServiceCall call, $0.CreateFolderRequest request);
+
+  $async.Future<$0.RenameFolderResponse> renameFolder_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RenameFolderRequest> $request) async {
+    return renameFolder($call, await $request);
+  }
+
+  $async.Future<$0.RenameFolderResponse> renameFolder(
+      $grpc.ServiceCall call, $0.RenameFolderRequest request);
+
+  $async.Future<$0.DeleteFolderResponse> deleteFolder_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteFolderRequest> $request) async {
+    return deleteFolder($call, await $request);
+  }
+
+  $async.Future<$0.DeleteFolderResponse> deleteFolder(
+      $grpc.ServiceCall call, $0.DeleteFolderRequest request);
 
   $async.Future<$0.ListTagsResponse> listTags_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ListTagsRequest> $request) async {
@@ -861,6 +1079,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.GetFileResponse> getFile(
       $grpc.ServiceCall call, $0.GetFileRequest request);
+
+  $async.Future<$0.ExportZipResponse> exportZip_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ExportZipRequest> $request) async {
+    return exportZip($call, await $request);
+  }
+
+  $async.Future<$0.ExportZipResponse> exportZip(
+      $grpc.ServiceCall call, $0.ExportZipRequest request);
 
   $async.Future<$0.ResolveLinkResponse> resolveLink_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ResolveLinkRequest> $request) async {
@@ -972,4 +1198,44 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.ImportSettingsResponse> importSettings(
       $grpc.ServiceCall call, $0.ImportSettingsRequest request);
+
+  $async.Future<$0.ListCommitsResponse> listCommits_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ListCommitsRequest> $request) async {
+    return listCommits($call, await $request);
+  }
+
+  $async.Future<$0.ListCommitsResponse> listCommits(
+      $grpc.ServiceCall call, $0.ListCommitsRequest request);
+
+  $async.Future<$0.GetCommitResponse> getCommit_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetCommitRequest> $request) async {
+    return getCommit($call, await $request);
+  }
+
+  $async.Future<$0.GetCommitResponse> getCommit(
+      $grpc.ServiceCall call, $0.GetCommitRequest request);
+
+  $async.Future<$0.GetFileDiffResponse> getFileDiff_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetFileDiffRequest> $request) async {
+    return getFileDiff($call, await $request);
+  }
+
+  $async.Future<$0.GetFileDiffResponse> getFileDiff(
+      $grpc.ServiceCall call, $0.GetFileDiffRequest request);
+
+  $async.Future<$0.CheckoutResponse> checkout_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.CheckoutRequest> $request) async {
+    return checkout($call, await $request);
+  }
+
+  $async.Future<$0.CheckoutResponse> checkout(
+      $grpc.ServiceCall call, $0.CheckoutRequest request);
+
+  $async.Future<$0.RestoreResponse> restore_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.RestoreRequest> $request) async {
+    return restore($call, await $request);
+  }
+
+  $async.Future<$0.RestoreResponse> restore(
+      $grpc.ServiceCall call, $0.RestoreRequest request);
 }

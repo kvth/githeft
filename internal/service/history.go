@@ -1,0 +1,193 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/kvth/githeft/gen/githeft/v1"
+	"github.com/kvth/githeft/internal/config"
+	"github.com/kvth/githeft/internal/gitsync"
+	"github.com/kvth/githeft/internal/hosting"
+)
+
+// writable is notebook for calls that change notes, which have to wait
+// while an older commit is checked out.
+func (s *Service) writable(id string) (config.Notebook, *book, error) {
+	nb, b, err := s.notebook(id)
+	if err == nil && b.repo.Detached() {
+		err = connect.NewError(connect.CodeFailedPrecondition, gitsync.ErrDetached)
+	}
+	return nb, b, err
+}
+
+// web returns the notebook's repository on its git host, if it is on one.
+func web(nb config.Notebook) (hosting.Web, bool) {
+	if nb.Remote == nil {
+		return hosting.Web{}, false
+	}
+	return hosting.WebOf(nb.Remote.URL)
+}
+
+func commitToProto(c gitsync.CommitInfo, nb config.Notebook) *v1.Commit {
+	p := &v1.Commit{
+		Hash:    c.Hash,
+		Subject: c.Subject,
+		Body:    c.Body,
+		Author:  &v1.Author{Name: c.Author.Name, Email: c.Author.Email},
+		Time:    c.When.Unix(),
+		Parents: c.Parents,
+		Local:   c.Local,
+	}
+	if w, ok := web(nb); ok && !c.Local {
+		p.WebUrl = w.Commit(c.Hash)
+	}
+	return p
+}
+
+var changeTypes = map[gitsync.ChangeKind]v1.ChangeType{
+	gitsync.Added:    v1.ChangeType_CHANGE_TYPE_ADDED,
+	gitsync.Modified: v1.ChangeType_CHANGE_TYPE_MODIFIED,
+	gitsync.Deleted:  v1.ChangeType_CHANGE_TYPE_DELETED,
+	gitsync.Renamed:  v1.ChangeType_CHANGE_TYPE_RENAMED,
+}
+
+func changeToProto(ch gitsync.Change, c *v1.Commit, nb config.Notebook) *v1.FileChange {
+	p := &v1.FileChange{
+		Path:      ch.Path,
+		OldPath:   ch.OldPath,
+		Type:      changeTypes[ch.Kind],
+		Additions: int32(ch.Additions),
+		Deletions: int32(ch.Deletions),
+		Binary:    ch.Binary,
+	}
+	if w, ok := web(nb); ok && c.WebUrl != "" && ch.Kind != gitsync.Deleted {
+		p.WebUrl = w.File(c.Hash, ch.Path)
+	}
+	return p
+}
+
+// historyError tells commits and files that are not there from other
+// errors.
+func historyError(err error) error {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, gitsync.ErrNoCommit) || errors.Is(err, gitsync.ErrNotChanged) {
+		return connect.NewError(connect.CodeNotFound, err)
+	}
+	return err
+}
+
+func (s *Service) ListCommits(ctx context.Context, req *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error) {
+	m := req.Msg
+	nb, b, err := s.notebook(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	file := ""
+	if m.Path != "" {
+		if file, err = cleanPath(m.Path, false); err != nil {
+			return nil, err
+		}
+	}
+	limit := int(m.Limit)
+	if limit <= 0 || limit > 500 {
+		limit = 50
+	}
+	commits, more, err := b.repo.Log(file, max(0, int(m.Offset)), limit)
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.ListCommitsResponse{More: more}
+	for _, c := range commits {
+		res.Commits = append(res.Commits, commitToProto(c, nb))
+	}
+	return ok(res)
+}
+
+func (s *Service) GetCommit(ctx context.Context, req *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	info, changes, err := b.repo.Show(req.Msg.Hash)
+	if err != nil {
+		return nil, historyError(err)
+	}
+	res := &v1.GetCommitResponse{Commit: commitToProto(info, nb)}
+	for _, ch := range changes {
+		res.Files = append(res.Files, changeToProto(ch, res.Commit, nb))
+	}
+	return ok(res)
+}
+
+var lineKinds = map[gitsync.LineKind]v1.DiffLineKind{
+	gitsync.Same:   v1.DiffLineKind_DIFF_LINE_KIND_SAME,
+	gitsync.Add:    v1.DiffLineKind_DIFF_LINE_KIND_ADDED,
+	gitsync.Remove: v1.DiffLineKind_DIFF_LINE_KIND_REMOVED,
+	gitsync.Skip:   v1.DiffLineKind_DIFF_LINE_KIND_SKIPPED,
+}
+
+func (s *Service) GetFileDiff(ctx context.Context, req *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error) {
+	m := req.Msg
+	nb, b, err := s.notebook(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	file, err := cleanPath(m.Path, false)
+	if err != nil {
+		return nil, err
+	}
+	info, _, err := b.repo.Show(m.Hash)
+	if err != nil {
+		return nil, historyError(err)
+	}
+	ch, lines, err := b.repo.FileDiff(m.Hash, file, m.WholeFile)
+	if err != nil {
+		return nil, historyError(err)
+	}
+	res := &v1.GetFileDiffResponse{Change: changeToProto(ch, commitToProto(info, nb), nb)}
+	for _, l := range lines {
+		res.Lines = append(res.Lines, &v1.DiffLine{
+			Kind:    lineKinds[l.Kind],
+			OldLine: int32(l.OldLine),
+			NewLine: int32(l.NewLine),
+			Text:    l.Text,
+			Skipped: int32(l.Skipped),
+		})
+	}
+	return ok(res)
+}
+
+func (s *Service) Checkout(ctx context.Context, req *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	if err := b.repo.Checkout(req.Msg.Hash, signature(nb)); err != nil {
+		return nil, historyError(err)
+	}
+	return ok(&v1.CheckoutResponse{Status: b.fill(b.currentStatus(), nb)})
+}
+
+func (s *Service) Restore(ctx context.Context, req *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {
+	m := req.Msg
+	nb, b, err := s.notebook(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, p := range m.Paths {
+		rel, err := cleanPath(p, false)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, rel)
+	}
+	changed, err := b.repo.Restore(m.Hash, paths, signature(nb))
+	if err != nil {
+		return nil, historyError(fmt.Errorf("restore: %w", err))
+	}
+	return ok(&v1.RestoreResponse{Paths: changed})
+}

@@ -24,11 +24,14 @@ IconData _fileIcon(String name) => switch (p.extension(name).toLowerCase()) {
 
 /// A file in a folder that is not a note, with a thumbnail for images.
 class FileTile extends StatelessWidget {
-  const FileTile({super.key, required this.notebookId, required this.file, required this.onTap});
+  const FileTile({super.key, required this.notebookId, required this.file, required this.onTap, this.commit = ''});
 
   final String notebookId;
   final FileInfo file;
   final VoidCallback onTap;
+
+  /// Shows the file as it was at this commit.
+  final String commit;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class FileTile extends StatelessWidget {
         child: isImageName(name)
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: _Thumbnail(notebookId: notebookId, path: file.path, icon: _fileIcon(name)),
+                child: _Thumbnail(notebookId: notebookId, path: file.path, commit: commit, icon: _fileIcon(name)),
               )
             : Icon(_fileIcon(name)),
       ),
@@ -51,17 +54,17 @@ class FileTile extends StatelessWidget {
 }
 
 class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.notebookId, required this.path, required this.icon});
+  const _Thumbnail({required this.notebookId, required this.path, required this.commit, required this.icon});
 
-  final String notebookId, path;
+  final String notebookId, path, commit;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<GetFileResponse>(
-      future: NoteImage.fetch(context, notebookId, path),
+      future: NoteImage.fetch(context, notebookId, path, commit: commit),
       builder: (context, snap) {
-        if (snap.hasError) NoteImage.forget(notebookId, path);
+        if (snap.hasError) NoteImage.forget(notebookId, path, commit: commit);
         final data = snap.data?.data;
         if (data == null) return Icon(icon);
         return BytesImage(
@@ -72,6 +75,80 @@ class _Thumbnail extends StatelessWidget {
           errorBuilder: (_, _, _) => Icon(icon),
         );
       },
+    );
+  }
+}
+
+/// Shows an image full screen, to zoom into and turn.
+Future<void> showImage(BuildContext context, {required String title, required Widget image}) {
+  return Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ImageScreen(title: title, image: image),
+    ),
+  );
+}
+
+class ImageScreen extends StatefulWidget {
+  const ImageScreen({super.key, required this.title, required this.image, this.actions = const []});
+
+  final String title;
+  final Widget image;
+  final List<Widget> actions;
+
+  @override
+  State<ImageScreen> createState() => _ImageScreenState();
+}
+
+class _ImageScreenState extends State<ImageScreen> {
+  int _quarterTurns = 0;
+  final _zoom = TransformationController();
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  void _turn(int by) => setState(() {
+    _quarterTurns = (_quarterTurns + by) % 4;
+    _zoom.value = Matrix4.identity();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(tooltip: 'Turn left', icon: const Icon(Icons.rotate_left), onPressed: () => _turn(3)),
+          IconButton(tooltip: 'Turn right', icon: const Icon(Icons.rotate_right), onPressed: () => _turn(1)),
+          ...widget.actions,
+        ],
+      ),
+      body: GestureDetector(
+        // Double tap zooms in and back out.
+        onDoubleTapDown: (d) => setState(() {
+          if (_zoom.value.getMaxScaleOnAxis() > 1.01) {
+            _zoom.value = Matrix4.identity();
+          } else {
+            final at = d.localPosition;
+            _zoom.value = Matrix4.identity()
+              ..translateByDouble(-at.dx * 2, -at.dy * 2, 0, 1)
+              ..scaleByDouble(3, 3, 1, 1);
+          }
+        }),
+        onDoubleTap: () {},
+        child: InteractiveViewer(
+          transformationController: _zoom,
+          maxScale: 8,
+          child: SizedBox.expand(
+            child: Center(
+              child: RotatedBox(quarterTurns: _quarterTurns, child: widget.image),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -135,34 +212,37 @@ class _FileScreen extends StatelessWidget {
         Text(formatSize(file.size.toInt()), style: theme.textTheme.bodyMedium),
       ],
     );
+    final delete = IconButton(
+      tooltip: 'Delete',
+      icon: const Icon(Icons.delete_outline),
+      onPressed: () => _delete(context),
+    );
+    if (isImageName(name)) {
+      return ImageScreen(
+        title: name,
+        actions: [delete],
+        image: FutureBuilder<GetFileResponse>(
+          future: NoteImage.fetch(context, notebookId, file.path),
+          builder: (context, snap) {
+            if (snap.hasError) {
+              NoteImage.forget(notebookId, file.path);
+              return Text(errorText(snap.error!));
+            }
+            final data = snap.data?.data;
+            if (data == null) return const CircularProgressIndicator();
+            return BytesImage(data, mimeType: snap.data!.mimeType, errorBuilder: (_, _, _) => info);
+          },
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context)),
-        ],
+        actions: [delete],
       ),
-      body: !isImageName(name)
-          ? Center(
-              child: Padding(padding: const EdgeInsets.all(24), child: info),
-            )
-          : FutureBuilder<GetFileResponse>(
-              future: NoteImage.fetch(context, notebookId, file.path),
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  NoteImage.forget(notebookId, file.path);
-                  return Center(child: Text(errorText(snap.error!)));
-                }
-                final data = snap.data?.data;
-                if (data == null) return const Center(child: CircularProgressIndicator());
-                return InteractiveViewer(
-                  maxScale: 8,
-                  child: Center(
-                    child: BytesImage(data, mimeType: snap.data!.mimeType, errorBuilder: (_, _, _) => info),
-                  ),
-                );
-              },
-            ),
+      body: Center(
+        child: Padding(padding: const EdgeInsets.all(24), child: info),
+      ),
     );
   }
 }

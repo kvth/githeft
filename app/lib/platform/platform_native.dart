@@ -126,4 +126,11 @@ WantedBy=timers.target
   }
 
   static Future<Uint8List> readFile(String path) => File(path).readAsBytes();
+
+  /// Opens the share sheet with [text]; false where there is none.
+  static Future<bool> shareText({required String subject, required String text}) async {
+    if (!isAndroid) return false;
+    await _channel.invokeMethod('shareText', {'subject': subject, 'text': text});
+    return true;
+  }
 }

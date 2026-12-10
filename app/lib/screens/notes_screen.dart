@@ -4,11 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/file_drop.dart';
+import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
 import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
 import 'editor_screen.dart';
+import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 
@@ -27,7 +29,11 @@ class _NotesScreenState extends State<NotesScreen> {
   String _folder = '';
   String _tag = '';
   SortOrder _sort = SortOrder.SORT_ORDER_MODIFIED_DESC;
+  bool _reverse = false;
   NotesView _view = NotesView.list;
+
+  /// Paths of the selected notes; selecting starts with a long press.
+  final _selected = <String>{};
   final _search = TextEditingController();
   bool _searching = false;
 
@@ -47,8 +53,13 @@ class _NotesScreenState extends State<NotesScreen> {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       final saved = SortOrder.valueOf(p.getInt('sort') ?? 0);
-      if (saved != null && saved != SortOrder.SORT_ORDER_UNSPECIFIED && mounted) {
-        setState(() => _sort = saved);
+      final reverse = p.getBool('sortReverse') ?? false;
+      if (!mounted) return;
+      if ((saved != null && saved != SortOrder.SORT_ORDER_UNSPECIFIED) || reverse) {
+        setState(() {
+          if (saved != null && saved != SortOrder.SORT_ORDER_UNSPECIFIED) _sort = saved;
+          _reverse = reverse;
+        });
         _reload();
       }
     });
@@ -62,6 +73,7 @@ class _NotesScreenState extends State<NotesScreen> {
     if (id != _loadedNotebook) {
       _mode = _Mode.all;
       _folder = _tag = '';
+      _selected.clear();
       _loadView(id);
     }
     if (state.notice case final notice?) {
@@ -116,11 +128,13 @@ class _NotesScreenState extends State<NotesScreen> {
           tag: _mode == _Mode.tag ? _tag : '',
           query: _searching ? _search.text : '',
           sort: _sort,
+          reverse: _reverse,
         ),
       );
       if (request != _request || !mounted) return;
       setState(() {
         _notes = res.notes;
+        _selected.retainAll(res.notes.map((n) => n.path));
         _folders = _mode == _Mode.folder ? res.folders : [];
         _files = _mode == _Mode.folder ? res.files : [];
         _loading = false;
@@ -137,6 +151,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   void _show(_Mode mode, {String folder = '', String tag = ''}) {
     setState(() {
+      _selected.clear();
       _mode = mode;
       _folder = folder;
       _tag = tag;
@@ -146,6 +161,16 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Future<void> _open(NoteSummary? note, {NoteType type = NoteType.NOTE_TYPE_MARKDOWN}) async {
     final state = AppScope.read(context);
+    if (state.checkedOut case final commit? when note != null) {
+      // An older version is read only.
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FileVersionScreen(path: note.path, commit: commit),
+        ),
+      );
+      return;
+    }
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -204,49 +229,98 @@ class _NotesScreenState extends State<NotesScreen> {
     if (type != null) await _open(null, type: type);
   }
 
-  Future<void> _noteActions(NoteSummary note) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text(note.title), subtitle: Text(note.path)),
-            ListTile(
-              leading: Icon(note.pinned ? Icons.push_pin : Icons.push_pin_outlined),
-              title: Text(note.pinned ? 'Unpin' : 'Pin to top'),
-              onTap: () => Navigator.pop(context, 'pin'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.drive_file_rename_outline),
-              title: const Text('Rename or move'),
-              onTap: () => Navigator.pop(context, 'rename'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete'),
-              onTap: () => Navigator.pop(context, 'delete'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
+  void _tap(NoteSummary note) => _selected.isEmpty ? _open(note) : _toggle(note);
+
+  void _toggle(NoteSummary note) => setState(() {
+    if (!_selected.remove(note.path)) _selected.add(note.path);
+  });
+
+  List<NoteSummary> get _selectedNotes => _notes.where((n) => _selected.contains(n.path)).toList();
+
+  Future<void> _selectionAction(String action) async {
+    final state = AppScope.read(context);
+    final notes = _selectedNotes;
+    if (notes.isEmpty) return;
     switch (action) {
+      case 'all':
+        setState(() => _selected.addAll(_notes.map((n) => n.path)));
       case 'pin':
-        final state = AppScope.read(context);
+        final pin = notes.any((n) => !n.pinned);
         try {
-          await state.api.updateNoteMeta(
-            UpdateNoteMetaRequest(notebookId: state.current!.id, path: note.path, pinned: !note.pinned),
-          );
-          state.changed();
+          for (final n in notes.where((n) => n.pinned != pin)) {
+            await state.api.updateNoteMeta(
+              UpdateNoteMetaRequest(notebookId: state.current!.id, path: n.path, pinned: pin),
+            );
+          }
         } catch (e) {
           if (mounted) showError(context, e);
         }
-      case 'rename':
-        await renameNote(context, note.path);
+        setState(_selected.clear);
+        state.changed();
+      case 'move':
+        if (await moveNotes(context, [for (final n in notes) n.path]) != null) setState(_selected.clear);
       case 'delete':
-        await deleteNote(context, note.path, note.title);
+        if (await deleteNotes(context, notes)) setState(_selected.clear);
+      case 'rename':
+        if (await renameFile(context, notes.single.path) != null) setState(_selected.clear);
+      case 'history':
+        final path = notes.single.path;
+        setState(_selected.clear);
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: path)));
+      case 'share':
+        try {
+          final note = await state.api.getNote(GetNoteRequest(notebookId: state.current!.id, path: notes.single.path));
+          if (mounted) await shareNote(context, title: note.summary.title, text: note.body.trim());
+        } catch (e) {
+          if (mounted) showError(context, e);
+        }
+    }
+  }
+
+  Future<void> _folderAction(Folder f, String action) async {
+    final state = AppScope.read(context);
+    final id = state.current!.id;
+    final name = f.path.split('/').last;
+    final parent = f.path.contains('/') ? f.path.substring(0, f.path.lastIndexOf('/')) : '';
+    String join(String dir, String name) => dir.isEmpty ? name : '$dir/$name';
+    try {
+      switch (action) {
+        case 'rename':
+          final newName = (await promptText(
+            context,
+            title: 'Rename folder',
+            label: 'Name',
+            action: 'Rename',
+            initial: name,
+          ))?.trim();
+          if (newName == null || newName.isEmpty || newName == name) return;
+          if (newName.contains('/')) {
+            if (mounted) showError(context, 'A folder name cannot contain /. Use “Move” to move it.');
+            return;
+          }
+          await state.api.renameFolder(
+            RenameFolderRequest(notebookId: id, path: f.path, newPath: join(parent, newName)),
+          );
+        case 'move':
+          final to = await pickFolder(context, title: 'Move “$name” to', exclude: f.path);
+          if (to == null || to == parent) return;
+          await state.api.renameFolder(RenameFolderRequest(notebookId: id, path: f.path, newPath: join(to, name)));
+        case 'delete':
+          final notes = f.noteCount == 1 ? '1 note' : '${f.noteCount} notes';
+          final yes = await confirm(
+            context,
+            title: 'Delete folder?',
+            text:
+                '“$name” with the $notes and other files in it is removed here and, after the next sync, '
+                'everywhere. Git history keeps them.',
+            action: 'Delete',
+          );
+          if (!yes) return;
+          await state.api.deleteFolder(DeleteFolderRequest(notebookId: id, path: f.path));
+      }
+      state.changed();
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -312,10 +386,12 @@ class _NotesScreenState extends State<NotesScreen> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     return PopScope(
-      canPop: _mode == _Mode.all && !_searching,
+      canPop: _mode == _Mode.all && !_searching && _selected.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_searching) {
+        if (_selected.isNotEmpty) {
+          setState(_selected.clear);
+        } else if (_searching) {
           setState(() {
             _searching = false;
             _search.clear();
@@ -328,93 +404,164 @@ class _NotesScreenState extends State<NotesScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: _searching
-              ? TextField(
-                  controller: _search,
-                  autofocus: true,
-                  decoration: const InputDecoration(hintText: 'Search notes', border: InputBorder.none),
-                  onChanged: (_) => _reload(),
-                )
-              : Text(_title),
-          actions: [
-            IconButton(
-              tooltip: _searching ? 'Close search' : 'Search',
-              icon: Icon(_searching ? Icons.close : Icons.search),
-              onPressed: () {
-                setState(() {
-                  _searching = !_searching;
-                  _search.clear();
-                });
-                _reload();
-              },
-            ),
-            const SyncButton(),
-            PopupMenuButton<Object>(
-              tooltip: 'View and sorting',
-              icon: Icon(_view.icon),
-              onSelected: (v) async {
-                if (v is NotesView) {
-                  await _setView(v);
-                } else if (v is SortOrder) {
-                  setState(() => _sort = v);
-                  (await SharedPreferences.getInstance()).setInt('sort', v.value);
-                  _reload();
-                }
-              },
-              itemBuilder: (_) => [
-                for (final v in NotesView.values)
-                  CheckedPopupMenuItem(value: v, checked: v == _view, child: Text(v.label)),
-                const PopupMenuDivider(),
-                for (final (order, label) in const [
-                  (SortOrder.SORT_ORDER_MODIFIED_DESC, 'Last modified'),
-                  (SortOrder.SORT_ORDER_CREATED_DESC, 'Created'),
-                  (SortOrder.SORT_ORDER_TITLE_ASC, 'Title'),
-                  (SortOrder.SORT_ORDER_PATH_ASC, 'File name'),
-                ])
-                  CheckedPopupMenuItem(value: order, checked: order == _sort, child: Text('Sort: $label')),
-              ],
-            ),
-          ],
-          bottom: _adding
-              ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
-              : null,
-        ),
+        appBar: _selected.isNotEmpty
+            ? _selectionBar()
+            : AppBar(
+                title: _searching
+                    ? TextField(
+                        controller: _search,
+                        autofocus: true,
+                        decoration: const InputDecoration(hintText: 'Search notes', border: InputBorder.none),
+                        onChanged: (_) => _reload(),
+                      )
+                    : Text(_title),
+                actions: [
+                  IconButton(
+                    tooltip: _searching ? 'Close search' : 'Search',
+                    icon: Icon(_searching ? Icons.close : Icons.search),
+                    onPressed: () {
+                      setState(() {
+                        _searching = !_searching;
+                        _search.clear();
+                      });
+                      _reload();
+                    },
+                  ),
+                  const SyncButton(),
+                  PopupMenuButton<Object>(
+                    tooltip: 'View and sorting',
+                    icon: Icon(_view.icon),
+                    onSelected: (v) async {
+                      if (v is NotesView) {
+                        await _setView(v);
+                      } else if (v is SortOrder) {
+                        setState(() => _sort = v);
+                        (await SharedPreferences.getInstance()).setInt('sort', v.value);
+                        _reload();
+                      } else if (v == 'reverse') {
+                        setState(() => _reverse = !_reverse);
+                        (await SharedPreferences.getInstance()).setBool('sortReverse', _reverse);
+                        _reload();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      for (final v in NotesView.values)
+                        CheckedPopupMenuItem(value: v, checked: v == _view, child: Text(v.label)),
+                      const PopupMenuDivider(),
+                      for (final (order, label) in const [
+                        (SortOrder.SORT_ORDER_MODIFIED_DESC, 'Last modified'),
+                        (SortOrder.SORT_ORDER_CREATED_DESC, 'Created'),
+                        (SortOrder.SORT_ORDER_TITLE_ASC, 'Title'),
+                        (SortOrder.SORT_ORDER_PATH_ASC, 'File name'),
+                      ])
+                        CheckedPopupMenuItem(value: order, checked: order == _sort, child: Text('Sort: $label')),
+                      CheckedPopupMenuItem(
+                        value: 'reverse',
+                        checked: _reverse,
+                        child: Text(switch (_sort) {
+                          SortOrder.SORT_ORDER_TITLE_ASC || SortOrder.SORT_ORDER_PATH_ASC => 'Reverse: Z to A',
+                          _ => 'Reverse: oldest first',
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
+                bottom: _adding
+                    ? const PreferredSize(
+                        preferredSize: Size.fromHeight(3),
+                        child: LinearProgressIndicator(minHeight: 3),
+                      )
+                    : null,
+              ),
         drawer: _Drawer(
           mode: _mode,
           onAll: () => _show(_Mode.all),
           onFolders: () => _show(_Mode.folder),
           onTag: (t) => _show(_Mode.tag, tag: t),
         ),
-        floatingActionButton: GestureDetector(
-          onLongPress: _newMenu,
-          child: FloatingActionButton(
-            tooltip: 'New note (hold for journal entry or checklist)',
-            onPressed: _new,
-            child: Icon(
-              _view == NotesView.journal || _view == NotesView.calendar ? Icons.edit_calendar_outlined : Icons.edit,
-            ),
-          ),
-        ),
+        floatingActionButton: _selected.isNotEmpty || state.checkedOut != null
+            ? null
+            : GestureDetector(
+                onLongPress: _newMenu,
+                child: FloatingActionButton(
+                  tooltip: 'New note (hold for journal entry or checklist)',
+                  onPressed: _new,
+                  child: Icon(
+                    _view == NotesView.journal || _view == NotesView.calendar
+                        ? Icons.edit_calendar_outlined
+                        : Icons.edit,
+                  ),
+                ),
+              ),
         body: FileDropTarget(
           label: 'Add to ${_folder.isEmpty ? state.current!.name : _folder}',
-          enabled: _mode == _Mode.folder && !_searching && !_loading,
+          enabled: _mode == _Mode.folder && !_searching && !_loading && state.checkedOut == null,
           onDrop: _dropFiles,
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await state.sync();
-              await _reload();
-            },
-            child: _body(theme),
+          child: Column(
+            children: [
+              if (state.checkedOut case final commit?) _CheckedOutBanner(commit: commit),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    await state.sync();
+                    await _reload();
+                  },
+                  child: _body(theme),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+  /// The app bar while notes are selected.
+  AppBar _selectionBar() {
+    final notes = _selectedNotes;
+    final one = notes.length == 1;
+    final pin = notes.any((n) => !n.pinned);
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Clear selection',
+        icon: const Icon(Icons.close),
+        onPressed: () => setState(_selected.clear),
+      ),
+      title: Text('${notes.length} selected'),
+      actions: [
+        IconButton(tooltip: 'Select all', icon: const Icon(Icons.select_all), onPressed: () => _selectionAction('all')),
+        IconButton(
+          tooltip: pin ? 'Pin to top' : 'Unpin',
+          icon: Icon(pin ? Icons.push_pin_outlined : Icons.push_pin),
+          onPressed: () => _selectionAction('pin'),
+        ),
+        IconButton(
+          tooltip: 'Move to folder',
+          icon: const Icon(Icons.drive_file_move_outline),
+          onPressed: () => _selectionAction('move'),
+        ),
+        IconButton(
+          tooltip: 'Delete',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => _selectionAction('delete'),
+        ),
+        if (one)
+          PopupMenuButton<String>(
+            onSelected: _selectionAction,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'rename', child: Text('Rename file')),
+              PopupMenuItem(value: 'share', child: Text('Share')),
+              PopupMenuItem(value: 'history', child: Text('History')),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _body(ThemeData theme) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    final actions = NoteActions(open: (n) => _open(n), more: _noteActions);
+    final checkedOut = AppScope.of(context).checkedOut;
+    final actions = NoteActions(open: _tap, select: checkedOut == null ? _toggle : (_) {}, selected: _selected);
     if (_view == NotesView.calendar && !_searching) {
       return CalendarView(
         notes: _notes,
@@ -442,14 +589,30 @@ class _NotesScreenState extends State<NotesScreen> {
           ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: Text(f.path.split('/').last),
-            trailing: Text('${f.noteCount}'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${f.noteCount}'),
+                if (checkedOut == null)
+                  PopupMenuButton<String>(
+                    tooltip: 'Folder actions',
+                    onSelected: (a) => _folderAction(f, a),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'rename', child: Text('Rename')),
+                      PopupMenuItem(value: 'move', child: Text('Move')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+                  ),
+              ],
+            ),
             onTap: () => _show(_Mode.folder, folder: f.path),
           ),
-        ListTile(
-          leading: const Icon(Icons.create_new_folder_outlined),
-          title: const Text('New folder'),
-          onTap: _newFolder,
-        ),
+        if (checkedOut == null)
+          ListTile(
+            leading: const Icon(Icons.create_new_folder_outlined),
+            title: const Text('New folder'),
+            onTap: _newFolder,
+          ),
         if (_notes.isNotEmpty || _folders.isNotEmpty || _files.isNotEmpty) const Divider(height: 1),
       ],
       if (_notes.isEmpty && _files.isEmpty && _error == null)
@@ -491,7 +654,15 @@ class _NotesScreenState extends State<NotesScreen> {
                 FileTile(
                   notebookId: AppScope.read(context).current!.id,
                   file: f,
-                  onTap: () => showNotebookFile(context, AppScope.read(context).current!.id, f),
+                  commit: checkedOut?.hash ?? '',
+                  onTap: () => checkedOut == null
+                      ? showNotebookFile(context, AppScope.read(context).current!.id, f)
+                      : Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FileVersionScreen(path: f.path, commit: checkedOut),
+                          ),
+                        ),
                 ),
             ],
           ),
@@ -568,6 +739,19 @@ class _Drawer extends StatelessWidget {
             if (tag != null) onTag(tag);
           },
         ),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          leading: const Icon(Icons.history),
+          title: const Text('History'),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+        ),
+        if (nb.webUrl.isNotEmpty)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+            leading: const Icon(Icons.open_in_new),
+            title: Text(openOnLabel(context)),
+            onTap: () => go(() => openWeb(nb.webUrl)),
+          ),
         const Divider(),
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 28),
@@ -627,82 +811,65 @@ class _TagsScreenState extends State<TagsScreen> {
   }
 }
 
-void showError(BuildContext context, Object e) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
-}
+/// Says that the notebook shows an older version, with the ways back.
+class _CheckedOutBanner extends StatelessWidget {
+  const _CheckedOutBanner({required this.commit});
 
-Future<String?> promptText(
-  BuildContext context, {
-  required String title,
-  required String label,
-  required String action,
-  String initial = '',
-}) {
-  final controller = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: InputDecoration(labelText: label),
-        onSubmitted: (v) => Navigator.pop(context, v),
+  final Commit commit;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    Future<void> back() async {
+      try {
+        await state.checkout(null);
+      } catch (e) {
+        if (context.mounted) showError(context, e);
+      }
+    }
+
+    return Material(
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.history, color: theme.colorScheme.onSecondaryContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'This is the notebook as of ${formatDateTime(fromUnix(commit.time))}'
+                    '${commit.subject.isEmpty ? '' : ' (“${commit.subject}”)'}. '
+                    'It is read only and does not sync until you go back.',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+                  ),
+                ),
+              ],
+            ),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => CommitScreen(hash: commit.hash))),
+                  child: const Text('Details'),
+                ),
+                TextButton(
+                  onPressed: () => restoreNotebook(context, commit),
+                  child: const Text('Restore this version'),
+                ),
+                FilledButton(onPressed: back, child: const Text('Back to latest')),
+              ],
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(action)),
-      ],
-    ),
-  ).whenComplete(controller.dispose);
-}
-
-/// Asks for a new path and renames; returns the renamed note.
-Future<Note?> renameNote(BuildContext context, String path) async {
-  final state = AppScope.read(context);
-  final newPath = await promptText(
-    context,
-    title: 'Rename or move',
-    label: 'Path in the notebook',
-    action: 'Rename',
-    initial: path,
-  );
-  if (newPath == null || newPath.trim().isEmpty || newPath.trim() == path) return null;
-  try {
-    final note = await state.api.renameNote(
-      RenameNoteRequest(notebookId: state.current!.id, path: path, newPath: newPath.trim()),
     );
-    state.changed();
-    return note;
-  } catch (e) {
-    if (context.mounted) showError(context, e);
-    return null;
-  }
-}
-
-/// Asks and deletes; returns whether the note is gone.
-Future<bool> deleteNote(BuildContext context, String path, String title) async {
-  final state = AppScope.read(context);
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete note?'),
-      content: Text(
-        '“$title” is removed here and, after the next sync, everywhere. Git history keeps the old version.',
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-      ],
-    ),
-  );
-  if (yes != true) return false;
-  try {
-    await state.api.deleteNote(DeleteNoteRequest(notebookId: state.current!.id, path: path));
-    state.changed();
-    return true;
-  } catch (e) {
-    if (context.mounted) showError(context, e);
-    return false;
   }
 }

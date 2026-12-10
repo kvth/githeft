@@ -23,19 +23,38 @@ editable with any other tool.
   note deleted on one device and edited on the other is kept. The same
   happens when a sync changes a note that is open in the editor.
 - **Editor** with Markdown highlighting, toolbar, list continuation, preview,
-  tags (front matter and inline `#tags`) and editing of the whole file
-  including front matter. Saving only touches the lines it changes, so diffs
-  stay small.
+  tags (front matter and inline `#tags`, completed while typing) and editing
+  of the whole file including front matter. Undo and redo, find in note,
+  zen mode, discard changes, renaming, moving and sharing the note. Saving
+  only touches the lines it changes, so diffs stay small.
+- **Notes as you like them** — titles from the first heading (the default),
+  the front matter or the file name; new notes are named after their
+  heading (`my_note.md`, `my_note_2.md`) or by date and time. Which file
+  extensions are notes, the front matter keys, the date format and extra
+  front matter for new notes are set per notebook.
 - **Browsing** — all notes, folders, tags and search; sort by modified,
-  created, title or file name. Folders also list their other files, with
-  previews of images.
+  created, title or file name, either way round. Select several notes to
+  pin, move or delete them at once; rename, move and delete folders.
+  Folders also list their other files, with previews of images.
+- **Images** — captions from the alt text or title, full screen with zoom
+  and turning, and optionally inverted in the dark theme (for drawings and
+  scans; `notheme` or `dotheme` in an image's title decides for it).
 - **Drag and drop** (Linux, web) — files dropped onto a note are stored in
   the note's folder and linked from it (images are shown in the preview);
   files dropped onto a folder are stored there under their own name.
+- **History** — every commit of the notebook or of one note, with the
+  files it changed, their changed lines and images before and after. Any
+  file can be read as it was then and brought back, or the whole notebook
+  restored to an older version, as a new commit. Browsing an older commit
+  checks it out: the notebook shows that version read only and stops
+  syncing until you go back to the latest. Notebooks on GitHub, GitLab,
+  Codeberg/Gitea/Forgejo, Bitbucket or SourceHut link to the repository,
+  commits and files there.
 - **Settings export and import** — notebooks with their remotes and
   options, SSH host keys and the app's preferences in one JSON file, with or
   without the SSH private keys and HTTPS passwords. Importing it on another
   device clones the notebooks and updates those that are already there.
+  The notes themselves can be exported as a ZIP file.
 
 ## How it is built
 

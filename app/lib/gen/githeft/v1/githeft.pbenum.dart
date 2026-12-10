@@ -39,6 +39,79 @@ class AuthType extends $pb.ProtobufEnum {
   const AuthType._(super.value, super.name);
 }
 
+class TitleFrom extends $pb.ProtobufEnum {
+  static const TitleFrom TITLE_FROM_UNSPECIFIED =
+      TitleFrom._(0, _omitEnumNames ? '' : 'TITLE_FROM_UNSPECIFIED');
+
+  /// The first "# Heading", else the front matter title, else the file name.
+  static const TitleFrom TITLE_FROM_HEADING =
+      TitleFrom._(1, _omitEnumNames ? '' : 'TITLE_FROM_HEADING');
+
+  /// The front matter title, else the first heading, else the file name.
+  static const TitleFrom TITLE_FROM_FRONT_MATTER =
+      TitleFrom._(2, _omitEnumNames ? '' : 'TITLE_FROM_FRONT_MATTER');
+  static const TitleFrom TITLE_FROM_FILE_NAME =
+      TitleFrom._(3, _omitEnumNames ? '' : 'TITLE_FROM_FILE_NAME');
+
+  static const $core.List<TitleFrom> values = <TitleFrom>[
+    TITLE_FROM_UNSPECIFIED,
+    TITLE_FROM_HEADING,
+    TITLE_FROM_FRONT_MATTER,
+    TITLE_FROM_FILE_NAME,
+  ];
+
+  static final $core.List<TitleFrom?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static TitleFrom? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TitleFrom._(super.value, super.name);
+}
+
+class DateFormat extends $pb.ProtobufEnum {
+  static const DateFormat DATE_FORMAT_UNSPECIFIED =
+      DateFormat._(0, _omitEnumNames ? '' : 'DATE_FORMAT_UNSPECIFIED');
+
+  /// 2026-08-26T19:27:20
+  static const DateFormat DATE_FORMAT_ISO8601 =
+      DateFormat._(1, _omitEnumNames ? '' : 'DATE_FORMAT_ISO8601');
+
+  /// 2026-08-26T19:27:20+02:00
+  static const DateFormat DATE_FORMAT_ISO8601_ZONE =
+      DateFormat._(2, _omitEnumNames ? '' : 'DATE_FORMAT_ISO8601_ZONE');
+
+  /// Seconds since 1970.
+  static const DateFormat DATE_FORMAT_UNIX =
+      DateFormat._(3, _omitEnumNames ? '' : 'DATE_FORMAT_UNIX');
+  static const DateFormat DATE_FORMAT_UNIX_MS =
+      DateFormat._(4, _omitEnumNames ? '' : 'DATE_FORMAT_UNIX_MS');
+
+  /// 2026-08-26
+  static const DateFormat DATE_FORMAT_DATE =
+      DateFormat._(5, _omitEnumNames ? '' : 'DATE_FORMAT_DATE');
+
+  /// No dates; the file's modification time stands in.
+  static const DateFormat DATE_FORMAT_NONE =
+      DateFormat._(6, _omitEnumNames ? '' : 'DATE_FORMAT_NONE');
+
+  static const $core.List<DateFormat> values = <DateFormat>[
+    DATE_FORMAT_UNSPECIFIED,
+    DATE_FORMAT_ISO8601,
+    DATE_FORMAT_ISO8601_ZONE,
+    DATE_FORMAT_UNIX,
+    DATE_FORMAT_UNIX_MS,
+    DATE_FORMAT_DATE,
+    DATE_FORMAT_NONE,
+  ];
+
+  static final $core.List<DateFormat?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static DateFormat? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DateFormat._(super.value, super.name);
+}
+
 class NewNoteName extends $pb.ProtobufEnum {
   static const NewNoteName NEW_NOTE_NAME_UNSPECIFIED =
       NewNoteName._(0, _omitEnumNames ? '' : 'NEW_NOTE_NAME_UNSPECIFIED');
@@ -236,6 +309,64 @@ class ImportResult extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ImportResult._(super.value, super.name);
+}
+
+class ChangeType extends $pb.ProtobufEnum {
+  static const ChangeType CHANGE_TYPE_UNSPECIFIED =
+      ChangeType._(0, _omitEnumNames ? '' : 'CHANGE_TYPE_UNSPECIFIED');
+  static const ChangeType CHANGE_TYPE_ADDED =
+      ChangeType._(1, _omitEnumNames ? '' : 'CHANGE_TYPE_ADDED');
+  static const ChangeType CHANGE_TYPE_MODIFIED =
+      ChangeType._(2, _omitEnumNames ? '' : 'CHANGE_TYPE_MODIFIED');
+  static const ChangeType CHANGE_TYPE_DELETED =
+      ChangeType._(3, _omitEnumNames ? '' : 'CHANGE_TYPE_DELETED');
+  static const ChangeType CHANGE_TYPE_RENAMED =
+      ChangeType._(4, _omitEnumNames ? '' : 'CHANGE_TYPE_RENAMED');
+
+  static const $core.List<ChangeType> values = <ChangeType>[
+    CHANGE_TYPE_UNSPECIFIED,
+    CHANGE_TYPE_ADDED,
+    CHANGE_TYPE_MODIFIED,
+    CHANGE_TYPE_DELETED,
+    CHANGE_TYPE_RENAMED,
+  ];
+
+  static final $core.List<ChangeType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static ChangeType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ChangeType._(super.value, super.name);
+}
+
+class DiffLineKind extends $pb.ProtobufEnum {
+  static const DiffLineKind DIFF_LINE_KIND_UNSPECIFIED =
+      DiffLineKind._(0, _omitEnumNames ? '' : 'DIFF_LINE_KIND_UNSPECIFIED');
+  static const DiffLineKind DIFF_LINE_KIND_SAME =
+      DiffLineKind._(1, _omitEnumNames ? '' : 'DIFF_LINE_KIND_SAME');
+  static const DiffLineKind DIFF_LINE_KIND_ADDED =
+      DiffLineKind._(2, _omitEnumNames ? '' : 'DIFF_LINE_KIND_ADDED');
+  static const DiffLineKind DIFF_LINE_KIND_REMOVED =
+      DiffLineKind._(3, _omitEnumNames ? '' : 'DIFF_LINE_KIND_REMOVED');
+
+  /// Unchanged lines left out; skipped says how many.
+  static const DiffLineKind DIFF_LINE_KIND_SKIPPED =
+      DiffLineKind._(4, _omitEnumNames ? '' : 'DIFF_LINE_KIND_SKIPPED');
+
+  static const $core.List<DiffLineKind> values = <DiffLineKind>[
+    DIFF_LINE_KIND_UNSPECIFIED,
+    DIFF_LINE_KIND_SAME,
+    DIFF_LINE_KIND_ADDED,
+    DIFF_LINE_KIND_REMOVED,
+    DIFF_LINE_KIND_SKIPPED,
+  ];
+
+  static final $core.List<DiffLineKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static DiffLineKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DiffLineKind._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

@@ -40,6 +40,10 @@ func (b *book) fill(st *v1.SyncStatus, nb config.Notebook) *v1.SyncStatus {
 	if nb.Remote == nil && st.State != v1.SyncState_SYNC_STATE_SYNCING {
 		st.State = v1.SyncState_SYNC_STATE_LOCAL_ONLY
 	}
+	st.CheckedOut = nil
+	if c, ok := b.repo.CheckedOut(); ok {
+		st.CheckedOut = commitToProto(c, nb)
+	}
 	if pending, err := b.repo.Pending(); err == nil {
 		st.PendingChanges = int32(len(pending))
 	}
@@ -53,6 +57,10 @@ func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]
 	nb, b, err := s.notebook(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
+	}
+	if b.repo.Detached() {
+		// Waits until the latest version is checked out again.
+		return ok(b.fill(b.currentStatus(), nb))
 	}
 	if nb.Remote == nil {
 		if _, err := b.repo.CommitAll("", signature(nb)); err != nil {

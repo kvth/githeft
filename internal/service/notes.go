@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
+	"github.com/kvth/githeft/internal/config"
 	"github.com/kvth/githeft/internal/notes"
 )
 
@@ -31,28 +33,64 @@ type noteCache struct {
 type cacheEntry struct {
 	modTime time.Time
 	size    int64
+	opts    notes.Options
 	info    notes.Info
 }
 
-func (c *noteCache) get(rel, full string, fi fs.FileInfo) (notes.Info, error) {
+func (c *noteCache) get(rel, full string, fi fs.FileInfo, o notes.Options) (notes.Info, error) {
 	c.mu.Lock()
 	e, ok := c.entries[rel]
 	c.mu.Unlock()
-	if ok && e.modTime.Equal(fi.ModTime()) && e.size == fi.Size() {
+	if ok && e.modTime.Equal(fi.ModTime()) && e.size == fi.Size() && e.opts == o {
 		return e.info, nil
 	}
 	data, err := os.ReadFile(full)
 	if err != nil {
 		return notes.Info{}, err
 	}
-	info := notes.Describe(rel, string(data), fi.ModTime())
+	info := notes.Describe(rel, string(data), fi.ModTime(), o)
 	c.mu.Lock()
 	if c.entries == nil {
 		c.entries = map[string]cacheEntry{}
 	}
-	c.entries[rel] = cacheEntry{fi.ModTime(), fi.Size(), info}
+	c.entries[rel] = cacheEntry{fi.ModTime(), fi.Size(), o, info}
 	c.mu.Unlock()
 	return info, nil
+}
+
+// noteOptions is how the notes of a notebook are read and written.
+func noteOptions(nb config.Notebook) notes.Options {
+	fm := nb.FrontMatter
+	return notes.Options{
+		TitleFrom:     nb.TitleFrom,
+		CreatedKey:    fm.CreatedKey,
+		ModifiedKey:   fm.ModifiedKey,
+		TagsKey:       fm.TagsKey,
+		DateLayout:    dateLayouts[fm.DateFormat],
+		NoFrontMatter: fm.Disabled,
+		Extra:         fm.Extra,
+	}
+}
+
+// dateLayouts maps the date formats of the config to notes.FormatTime
+// layouts.
+var dateLayouts = map[string]string{
+	"":            "",
+	"iso8601":     "",
+	"iso8601zone": time.RFC3339,
+	"unix":        "unix",
+	"unixms":      "unixms",
+	"date":        "2006-01-02",
+	"none":        notes.DateNone,
+}
+
+// extensions are the extensions of a notebook's notes, the first being the
+// one new notes get.
+func extensions(nb config.Notebook) []string {
+	if len(nb.NoteExtensions) == 0 {
+		return notes.Extensions
+	}
+	return nb.NoteExtensions
 }
 
 // cleanPath checks a path from the app: relative, inside the notebook, not
@@ -116,8 +154,9 @@ func typeFromProto(t v1.NoteType) string {
 	return ""
 }
 
-// walk calls fn for every note, skipping hidden files and folders.
-func walk(root string, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
+// walk calls fn for every note (a file with one of the extensions exts),
+// skipping hidden files and folders.
+func walk(root string, exts []string, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
 	return filepath.WalkDir(root, func(full string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if full == root {
@@ -142,7 +181,7 @@ func walk(root string, fn func(rel, full string, fi fs.FileInfo), dir func(rel s
 			}
 			return nil
 		}
-		if !notes.IsNote(d.Name()) {
+		if !notes.IsNote(d.Name(), exts) {
 			return nil
 		}
 		fi, err := d.Info()
@@ -178,7 +217,8 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		}
 		return dir == folder
 	}
-	err = walk(nb.Path, func(rel, full string, fi fs.FileInfo) {
+	exts, opts := extensions(nb), noteOptions(nb)
+	err = walk(nb.Path, exts, func(rel, full string, fi fs.FileInfo) {
 		// Count notes for every folder they are in, for the folder list.
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
 			if f := folders[dir]; f != nil {
@@ -188,7 +228,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		if !inFolder(rel) {
 			return
 		}
-		info, err := b.cache.get(rel, full, fi)
+		info, err := b.cache.get(rel, full, fi, opts)
 		if err != nil {
 			return
 		}
@@ -215,21 +255,21 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		}
 	}
 	sort.Slice(res.Folders, func(i, j int) bool { return res.Folders[i].Path < res.Folders[j].Path })
-	sortNotes(res.Notes, m.Sort)
+	sortNotes(res.Notes, m.Sort, m.Reverse)
 	if !m.Recursive && query == "" && tag == "" {
-		res.Files = listFiles(nb.Path, folder)
+		res.Files = listFiles(nb.Path, folder, exts)
 	}
 	return ok(res)
 }
 
 // listFiles returns the files in one folder that are not notes, sorted by
 // name.
-func listFiles(root, folder string) []*v1.FileInfo {
+func listFiles(root, folder string, exts []string) []*v1.FileInfo {
 	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
 	var files []*v1.FileInfo
 	for _, e := range entries {
 		name := e.Name()
-		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name) {
+		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name, exts) {
 			continue
 		}
 		fi, err := e.Info()
@@ -258,9 +298,12 @@ func matches(rel, full string, info notes.Info, query string) bool {
 	return err == nil && strings.Contains(strings.ToLower(string(data)), query)
 }
 
-func sortNotes(list []*v1.NoteSummary, order v1.SortOrder) {
+func sortNotes(list []*v1.NoteSummary, order v1.SortOrder, reverse bool) {
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
+		if reverse {
+			a, b = b, a
+		}
 		switch order {
 		case v1.SortOrder_SORT_ORDER_CREATED_DESC:
 			if a.Created != b.Created {
@@ -280,8 +323,8 @@ func sortNotes(list []*v1.NoteSummary, order v1.SortOrder) {
 	})
 }
 
-func (s *Service) readNote(nbPath, rel string) (*v1.Note, []byte, error) {
-	full := filepath.Join(nbPath, filepath.FromSlash(rel))
+func (s *Service) readNote(nb config.Notebook, rel string) (*v1.Note, []byte, error) {
+	full := filepath.Join(nb.Path, filepath.FromSlash(rel))
 	fi, err := os.Stat(full)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no note %s", rel))
@@ -293,16 +336,19 @@ func (s *Service) readNote(nbPath, rel string) (*v1.Note, []byte, error) {
 		return nil, nil, err
 	}
 	raw := string(data)
+	opts := noteOptions(nb)
+	doc := notes.Parse(raw)
 	return &v1.Note{
-		Summary:  summary(rel, notes.Describe(rel, raw, fi.ModTime())),
-		Body:     notes.Parse(raw).Body,
-		Raw:      raw,
-		Revision: revision(data),
+		Summary:         summary(rel, notes.Describe(rel, raw, fi.ModTime(), opts)),
+		Body:            doc.Body,
+		Raw:             raw,
+		Revision:        revision(data),
+		FrontMatterTags: doc.Tags(opts.Tags()),
 	}, data, nil
 }
 
 func (s *Service) GetNote(ctx context.Context, req *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error) {
-	nb, _, err := s.notebook(req.Msg.NotebookId)
+	nb, b, err := s.notebook(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
 	}
@@ -310,22 +356,26 @@ func (s *Service) GetNote(ctx context.Context, req *connect.Request[v1.GetNoteRe
 	if err != nil {
 		return nil, err
 	}
-	note, _, err := s.readNote(nb.Path, rel)
+	note, _, err := s.readNote(nb, rel)
 	if err != nil {
 		return nil, err
+	}
+	if w, ok := web(nb); ok && !b.repo.Detached() {
+		note.WebUrl = w.File(cmp.Or(nb.Remote.Branch, b.repo.Branch()), rel)
 	}
 	return ok(note)
 }
 
 func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNoteRequest]) (*connect.Response[v1.SaveNoteResponse], error) {
 	m := req.Msg
-	nb, b, err := s.notebook(m.NotebookId)
+	nb, b, err := s.writable(m.NotebookId)
 	if err != nil {
 		return nil, err
 	}
 	author := signature(nb)
 	now := time.Now()
 	res := &v1.SaveNoteResponse{}
+	opts := noteOptions(nb)
 
 	if m.Path == "" {
 		folder := m.Folder
@@ -336,18 +386,19 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 			return nil, err
 		}
 		byTitle := nb.NewNoteName != "datetime" && m.Type != v1.NoteType_NOTE_TYPE_JOURNAL
-		name := notes.FileName(m.Content, byTitle, now)
+		body := m.Content
 		if m.Raw {
-			name = notes.FileName(notes.Parse(m.Content).Body, byTitle, now)
+			body = notes.Parse(m.Content).Body
 		}
-		rel := unique(nb.Path, path.Join(folder, name))
+		name := notes.FileName(body, byTitle, now, extensions(nb)[0])
+		rel := unique(nb.Path, path.Join(folder, name), "_")
 		text := m.Content
 		if !m.Raw {
 			var tags []string
 			if m.Tags != nil {
 				tags = m.Tags.Tags
 			}
-			text = notes.New(m.Content, tags, now)
+			text = notes.New(m.Content, tags, now, opts)
 			if t := typeFromProto(m.Type); t != "" {
 				doc := notes.Parse(text)
 				doc.Set("type", t)
@@ -360,7 +411,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 		if err := b.repo.Commit("Added Note "+rel, author, rel); err != nil {
 			return nil, err
 		}
-		if res.Note, _, err = s.readNote(nb.Path, rel); err != nil {
+		if res.Note, _, err = s.readNote(nb, rel); err != nil {
 			return nil, err
 		}
 		return ok(res)
@@ -370,7 +421,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 	if err != nil {
 		return nil, err
 	}
-	current, data, err := s.readNote(nb.Path, rel)
+	current, data, err := s.readNote(nb, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +437,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 			content = merged
 		} else {
 			ext := path.Ext(rel)
-			copyRel := unique(nb.Path, strings.TrimSuffix(rel, ext)+notes.ConflictMarker+now.Format("20060102-150405")+ext)
+			copyRel := unique(nb.Path, strings.TrimSuffix(rel, ext)+notes.ConflictMarker+now.Format("20060102-150405")+ext, " ")
 			if err := writeFile(nb.Path, copyRel, data); err != nil {
 				return nil, err
 			}
@@ -404,10 +455,10 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 		doc := notes.Parse(current.Raw)
 		doc.Body = content
 		if m.Tags != nil {
-			doc.SetTags(m.Tags.Tags)
+			doc.SetTags(opts.Tags(), m.Tags.Tags)
 		}
 		if doc.String() != current.Raw {
-			doc.Touch(now)
+			doc.Touch(now, opts)
 		}
 		text = doc.String()
 	}
@@ -419,21 +470,21 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 			return nil, err
 		}
 	}
-	if res.Note, _, err = s.readNote(nb.Path, rel); err != nil {
+	if res.Note, _, err = s.readNote(nb, rel); err != nil {
 		return nil, err
 	}
 	return ok(res)
 }
 
-// unique appends " 2", " 3", … to the name until no file has it.
-func unique(root, rel string) string {
+// unique appends sep and 2, 3, … to the name until no file has it.
+func unique(root, rel, sep string) string {
 	ext := path.Ext(rel)
 	stem := strings.TrimSuffix(rel, ext)
 	for i := 2; ; i++ {
 		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); errors.Is(err, os.ErrNotExist) {
 			return rel
 		}
-		rel = fmt.Sprintf("%s %d%s", stem, i, ext)
+		rel = fmt.Sprintf("%s%s%d%s", stem, sep, i, ext)
 	}
 }
 
@@ -453,7 +504,7 @@ func writeFile(root, rel string, data []byte) error {
 }
 
 func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error) {
-	nb, b, err := s.notebook(req.Msg.NotebookId)
+	nb, b, err := s.writable(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
 	}
@@ -465,11 +516,11 @@ func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.Rename
 	if err != nil {
 		return nil, err
 	}
-	if !notes.IsNote(to) {
+	if !notes.IsNote(to, extensions(nb)) {
 		to += path.Ext(from)
 	}
 	if from == to {
-		note, _, err := s.readNote(nb.Path, from)
+		note, _, err := s.readNote(nb, from)
 		if err != nil {
 			return nil, err
 		}
@@ -496,7 +547,7 @@ func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.Rename
 	if err := b.repo.Commit(msg, signature(nb), from, to); err != nil {
 		return nil, err
 	}
-	note, _, err := s.readNote(nb.Path, to)
+	note, _, err := s.readNote(nb, to)
 	if err != nil {
 		return nil, err
 	}
@@ -504,32 +555,49 @@ func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.Rename
 }
 
 func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error) {
-	nb, b, err := s.notebook(req.Msg.NotebookId)
+	nb, b, err := s.writable(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
 	}
-	rel, err := cleanPath(req.Msg.Path, false)
-	if err != nil {
-		return nil, err
+	paths := req.Msg.Paths
+	if len(paths) == 0 {
+		paths = []string{req.Msg.Path}
 	}
-	if err := os.Remove(filepath.Join(nb.Path, filepath.FromSlash(rel))); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no note %s", rel))
+	var removed []string
+	for _, p := range paths {
+		rel, err := cleanPath(p, false)
+		if err != nil {
+			return nil, err
 		}
-		return nil, err
+		if fi, err := os.Lstat(filepath.Join(nb.Path, filepath.FromSlash(rel))); err == nil && fi.IsDir() {
+			return nil, invalid("%s is a folder", rel)
+		}
+		if err := os.Remove(filepath.Join(nb.Path, filepath.FromSlash(rel))); err != nil {
+			if errors.Is(err, os.ErrNotExist) && len(paths) == 1 {
+				return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no note %s", rel))
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return nil, err
+			}
+		}
+		removed = append(removed, rel)
 	}
-	msg := "Removed Note " + rel
-	if !notes.IsNote(rel) {
-		msg = "Removed " + rel
+	var msg string
+	switch {
+	case len(removed) > 1:
+		msg = fmt.Sprintf("Removed %d Notes", len(removed))
+	case notes.IsNote(removed[0], extensions(nb)):
+		msg = "Removed Note " + removed[0]
+	default:
+		msg = "Removed " + removed[0]
 	}
-	if err := b.repo.Commit(msg, signature(nb), rel); err != nil {
+	if err := b.repo.Commit(msg, signature(nb), removed...); err != nil {
 		return nil, err
 	}
 	return ok(&v1.DeleteNoteResponse{})
 }
 
 func (s *Service) CreateFolder(ctx context.Context, req *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {
-	nb, b, err := s.notebook(req.Msg.NotebookId)
+	nb, b, err := s.writable(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
 	}
@@ -556,8 +624,9 @@ func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTags
 	}
 	counts := map[string]int32{}
 	names := map[string]string{}
-	err = walk(nb.Path, func(rel, full string, fi fs.FileInfo) {
-		info, err := b.cache.get(rel, full, fi)
+	opts := noteOptions(nb)
+	err = walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
+		info, err := b.cache.get(rel, full, fi, opts)
 		if err != nil {
 			return
 		}
@@ -584,7 +653,7 @@ func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTags
 
 func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error) {
 	m := req.Msg
-	nb, b, err := s.notebook(m.NotebookId)
+	nb, b, err := s.writable(m.NotebookId)
 	if err != nil {
 		return nil, err
 	}
@@ -592,7 +661,7 @@ func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.Up
 	if err != nil {
 		return nil, err
 	}
-	current, _, err := s.readNote(nb.Path, rel)
+	current, _, err := s.readNote(nb, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -624,7 +693,7 @@ func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.Up
 			return nil, err
 		}
 	}
-	note, _, err := s.readNote(nb.Path, rel)
+	note, _, err := s.readNote(nb, rel)
 	if err != nil {
 		return nil, err
 	}

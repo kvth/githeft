@@ -186,13 +186,22 @@ func (r *Repo) RemoteURL() string {
 	return rem.Config().URLs[0]
 }
 
-// Branch returns the branch HEAD points to.
+// Branch returns the branch HEAD points to, or while an older commit is
+// checked out the branch to go back to.
 func (r *Repo) Branch() string {
 	head, err := r.repo.Reference(plumbing.HEAD, false)
-	if err != nil || head.Type() != plumbing.SymbolicReference {
-		return DefaultBranch
+	if err == nil && head.Type() == plumbing.SymbolicReference {
+		return head.Target().Short()
 	}
-	return head.Target().Short()
+	if ref, err := r.repo.Reference(returnRef, false); err == nil && ref.Type() == plumbing.SymbolicReference {
+		return ref.Target().Short()
+	}
+	for _, b := range []string{DefaultBranch, "master"} {
+		if _, err := r.repo.Reference(plumbing.NewBranchReferenceName(b), false); err == nil {
+			return b
+		}
+	}
+	return DefaultBranch
 }
 
 // lock serializes git operations on the repository, within the process and
@@ -223,10 +232,21 @@ func (s Signature) object() *object.Signature {
 // removed from the index) and commits them. Nothing staged means no commit.
 func (r *Repo) Commit(msg string, author Signature, paths ...string) error {
 	defer r.lock()()
+	if _, detached := r.detached(); detached {
+		return ErrDetached
+	}
 	wt, err := r.repo.Worktree()
 	if err != nil {
 		return err
 	}
+	if err := r.stage(wt, paths); err != nil {
+		return err
+	}
+	return r.commit(wt, msg, author, nil)
+}
+
+// stage adds paths to the index, or removes them when they are gone.
+func (r *Repo) stage(wt *git.Worktree, paths []string) error {
 	for _, p := range paths {
 		if _, err := os.Lstat(filepath.Join(r.Path, filepath.FromSlash(p))); errors.Is(err, os.ErrNotExist) {
 			if _, err := wt.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) && !strings.Contains(err.Error(), "entry not found") {
@@ -238,7 +258,7 @@ func (r *Repo) Commit(msg string, author Signature, paths ...string) error {
 			return fmt.Errorf("stage %s: %w", p, err)
 		}
 	}
-	return r.commit(wt, msg, author, nil)
+	return nil
 }
 
 func (r *Repo) commit(wt *git.Worktree, msg string, author Signature, parents []plumbing.Hash) error {
@@ -279,6 +299,9 @@ func (r *Repo) pending() ([]string, error) {
 // the app included.
 func (r *Repo) CommitAll(msg string, author Signature) (bool, error) {
 	defer r.lock()()
+	if _, detached := r.detached(); detached {
+		return false, ErrDetached
+	}
 	return r.commitAll(msg, author)
 }
 
@@ -306,7 +329,7 @@ func (r *Repo) commitAll(msg string, author Signature) (bool, error) {
 // Ahead counts local commits that are not on the remote branch yet.
 func (r *Repo) Ahead() int {
 	defer r.lock()()
-	head, err := r.repo.Head()
+	head, err := r.repo.Reference(plumbing.NewBranchReferenceName(r.Branch()), true)
 	if err != nil {
 		return 0
 	}
@@ -356,6 +379,9 @@ type SyncResult struct {
 func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncResult, error) {
 	defer r.lock()()
 	var res SyncResult
+	if _, detached := r.detached(); detached {
+		return res, ErrDetached
+	}
 	if _, err := r.commitAll("", author); err != nil {
 		return res, fmt.Errorf("commit: %w", err)
 	}

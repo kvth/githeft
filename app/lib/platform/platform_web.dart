@@ -1,4 +1,8 @@
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
+
+import 'package:web/web.dart' as web;
 
 import 'shared_content.dart';
 
@@ -26,4 +30,18 @@ class Device {
   static String? treeUriToPath(Uri uri, String storageDir) => null;
 
   static Future<Uint8List> readFile(String path) => throw UnsupportedError('no files on the web');
+
+  /// The browser's share sheet, where it has one (phones, Safari).
+  static Future<bool> shareText({required String subject, required String text}) async {
+    final navigator = web.window.navigator;
+    if (!(navigator as JSObject).has('share')) return false;
+    try {
+      await navigator.share(web.ShareData(title: subject, text: text)).toDart;
+    } catch (e) {
+      // Closing the sheet is no failure.
+      if (e.toString().contains('AbortError')) return true;
+      rethrow;
+    }
+    return true;
+  }
 }

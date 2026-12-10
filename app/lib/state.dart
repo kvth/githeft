@@ -14,6 +14,14 @@ String errorText(Object e) {
   return e.toString();
 }
 
+/// What image captions in the preview show: the alt text ![alt](…), the
+/// title ![…](… "title") or both.
+enum ImageCaptions { none, alt, title, both }
+
+/// How images look in the dark theme: as they are, or with inverted
+/// brightness (keeping their colours), which suits drawings and scans.
+enum ImageTheming { off, invert }
+
 /// App-wide state: the notebooks, the open one and its sync status. Screens
 /// listen to it and reload their notes when [notesVersion] changes.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
@@ -24,6 +32,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       orElse: () => ThemeMode.system,
     );
     backgroundSync = _prefs.getInt('backgroundSync') ?? 0;
+    imageCaptions = ImageCaptions.values.asNameMap()[_prefs.getString('imageCaptions')] ?? ImageCaptions.both;
+    imageTheming = ImageTheming.values.asNameMap()[_prefs.getString('imageTheming')] ?? ImageTheming.off;
   }
 
   final GitheftClient api;
@@ -37,6 +47,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Minutes between syncs while the app is closed; 0 is off.
   late int backgroundSync;
+
+  late ImageCaptions imageCaptions;
+  late ImageTheming imageTheming;
 
   /// Bumped whenever notes may have changed on disk.
   int notesVersion = 0;
@@ -117,6 +130,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// The older commit the open notebook shows, read only; null while it
+  /// shows the latest version.
+  Commit? get checkedOut => status?.hasCheckedOut() == true ? status!.checkedOut : null;
+
+  /// Shows the open notebook as it was at the commit [hash], or with null
+  /// the latest version again.
+  Future<void> checkout(String? hash) async {
+    final nb = current;
+    if (nb == null) return;
+    final res = await api.checkout(
+      CheckoutRequest(notebookId: nb.id, hash: hash ?? ''),
+      options: long,
+    );
+    if (current?.id != nb.id) return;
+    status = res.status;
+    notesVersion++;
+    notifyListeners();
+    if (hash == null) _autoSync();
+  }
+
+  /// Brings back [paths], or the whole notebook, as they were at the commit
+  /// [hash], in a new commit. Returns the files that changed.
+  Future<List<String>> restore(String hash, [List<String> paths = const []]) async {
+    final res = await api.restore(
+      RestoreRequest(notebookId: current!.id, hash: hash, paths: paths),
+      options: long,
+    );
+    await refreshStatus();
+    changed();
+    return res.paths;
+  }
+
   /// Something changed locally: sync a moment later, so several quick
   /// changes go out together.
   void changed() {
@@ -178,10 +223,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setImageCaptions(ImageCaptions v) async {
+    imageCaptions = v;
+    await _prefs.setString('imageCaptions', v.name);
+    notifyListeners();
+  }
+
+  Future<void> setImageTheming(ImageTheming v) async {
+    imageTheming = v;
+    await _prefs.setString('imageTheming', v.name);
+    notifyListeners();
+  }
+
   /// The app's own preferences for a settings export.
   Map<String, String> appSettings() => {
     'themeMode': themeMode.name,
     'backgroundSync': '$backgroundSync',
+    'imageCaptions': imageCaptions.name,
+    'imageTheming': imageTheming.name,
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
 
@@ -190,6 +249,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> applyAppSettings(Map<String, String> app) async {
     final mode = ThemeMode.values.where((m) => m.name == app['themeMode']).firstOrNull;
     if (mode != null) await setThemeMode(mode);
+    if (ImageCaptions.values.asNameMap()[app['imageCaptions']] case final v?) await setImageCaptions(v);
+    if (ImageTheming.values.asNameMap()[app['imageTheming']] case final v?) await setImageTheming(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);
     }

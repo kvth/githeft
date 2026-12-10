@@ -11,6 +11,7 @@ class BytesImage extends StatelessWidget {
     this.cacheWidth,
     this.semanticLabel,
     this.errorBuilder,
+    this.filterable = false,
   });
 
   final List<int> data;
@@ -19,6 +20,10 @@ class BytesImage extends StatelessWidget {
   final int? cacheWidth;
   final String? semanticLabel;
   final ImageErrorWidgetBuilder? errorBuilder;
+
+  /// Drawn by Flutter on the web too instead of as an <img>, so that a
+  /// ColorFiltered around it applies. That needs WebGL.
+  final bool filterable;
 
   @override
   Widget build(BuildContext context) {

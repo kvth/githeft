@@ -27,6 +27,28 @@ type Notebook struct {
 	AutoSync      bool   `json:"autoSync"`
 	NewNoteName   string `json:"newNoteName"` // "title" or "datetime"
 	DefaultFolder string `json:"defaultFolder,omitempty"`
+	NoteSettings
+}
+
+// NoteSettings say which files are notes and how they are read and
+// written. Empty fields mean the defaults.
+type NoteSettings struct {
+	NoteExtensions []string `json:"noteExtensions,omitempty"`
+	// "heading" (the default), "frontmatter" or "filename".
+	TitleFrom   string      `json:"titleFrom,omitempty"`
+	FrontMatter FrontMatter `json:"frontMatter"`
+}
+
+type FrontMatter struct {
+	Disabled    bool   `json:"disabled,omitempty"`
+	CreatedKey  string `json:"createdKey,omitempty"`
+	ModifiedKey string `json:"modifiedKey,omitempty"`
+	TagsKey     string `json:"tagsKey,omitempty"`
+	// "iso8601" (the default), "iso8601zone", "unix", "unixms", "date" or
+	// "none".
+	DateFormat string `json:"dateFormat,omitempty"`
+	// YAML lines new notes get.
+	Extra string `json:"extra,omitempty"`
 }
 
 type Remote struct {

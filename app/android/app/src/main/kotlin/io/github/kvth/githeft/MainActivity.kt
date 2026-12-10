@@ -16,8 +16,8 @@ import java.io.File
 
 /**
  * The Flutter activity plus what Flutter has no API for: text and images
- * shared from other apps, the background sync job and access to shared
- * storage. Dart reaches it over the "githeft/platform" channel.
+ * shared from and to other apps, the background sync job and access to
+ * shared storage. Dart reaches it over the "githeft/platform" channel.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -55,6 +55,15 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "sharedStorageDir" -> result.success(Environment.getExternalStorageDirectory().path)
+                "shareText" -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("subject"))
+                        putExtra(Intent.EXTRA_TEXT, call.argument<String>("text"))
+                    }
+                    startActivity(Intent.createChooser(send, null))
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

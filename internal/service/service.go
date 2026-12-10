@@ -3,6 +3,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -12,17 +13,21 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
+	"gopkg.in/yaml.v3"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
 	"github.com/kvth/githeft/gen/githeft/v1/githeftv1connect"
 	"github.com/kvth/githeft/internal/config"
 	"github.com/kvth/githeft/internal/gitsync"
 	"github.com/kvth/githeft/internal/keys"
+	"github.com/kvth/githeft/internal/notes"
 )
 
 // Service keeps the notebooks of one data directory:
@@ -141,6 +146,10 @@ func toProto(nb config.Notebook) *v1.Notebook {
 	}
 	if nb.NewNoteName == "datetime" {
 		p.NewNoteName = v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME
+	}
+	noteSettingsToProto(nb.NoteSettings, p)
+	if w, ok := web(nb); ok {
+		p.WebUrl, p.WebName = w.URL, w.Name
 	}
 	if r := nb.Remote; r != nil {
 		p.Remote = &v1.Remote{
@@ -374,6 +383,10 @@ func (s *Service) UpdateNotebook(ctx context.Context, req *connect.Request[v1.Up
 	if err != nil {
 		return nil, err
 	}
+	noteSettings, err := noteSettingsFromProto(p)
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	nb, _ := s.cfg.Find(p.Id)
@@ -405,6 +418,7 @@ func (s *Service) UpdateNotebook(ctx context.Context, req *connect.Request[v1.Up
 		return nil, err
 	}
 	nb.DefaultFolder = folder
+	nb.NoteSettings = noteSettings
 	if err := s.saveConfig(); err != nil {
 		return nil, err
 	}
@@ -509,4 +523,102 @@ func (s *Service) ForgetHostKey(ctx context.Context, req *connect.Request[v1.For
 		return nil, err
 	}
 	return ok(&v1.ForgetHostKeyResponse{})
+}
+
+var (
+	titleFromNames = map[v1.TitleFrom]string{
+		v1.TitleFrom_TITLE_FROM_FRONT_MATTER: notes.TitleFrontMatter,
+		v1.TitleFrom_TITLE_FROM_FILE_NAME:    notes.TitleFileName,
+	}
+	dateFormatNames = map[v1.DateFormat]string{
+		v1.DateFormat_DATE_FORMAT_ISO8601_ZONE: "iso8601zone",
+		v1.DateFormat_DATE_FORMAT_UNIX:         "unix",
+		v1.DateFormat_DATE_FORMAT_UNIX_MS:      "unixms",
+		v1.DateFormat_DATE_FORMAT_DATE:         "date",
+		v1.DateFormat_DATE_FORMAT_NONE:         "none",
+	}
+)
+
+// noteSettingsToProto fills in p's note settings, defaults included.
+func noteSettingsToProto(n config.NoteSettings, p *v1.Notebook) {
+	p.NoteExtensions = extensions(config.Notebook{NoteSettings: n})
+	p.TitleFrom = v1.TitleFrom_TITLE_FROM_HEADING
+	for k, v := range titleFromNames {
+		if v == n.TitleFrom {
+			p.TitleFrom = k
+		}
+	}
+	fm := n.FrontMatter
+	p.FrontMatter = &v1.FrontMatter{
+		Disabled:    fm.Disabled,
+		CreatedKey:  cmp.Or(fm.CreatedKey, "created"),
+		ModifiedKey: cmp.Or(fm.ModifiedKey, "modified"),
+		TagsKey:     cmp.Or(fm.TagsKey, "tags"),
+		DateFormat:  v1.DateFormat_DATE_FORMAT_ISO8601,
+		Extra:       fm.Extra,
+	}
+	for k, v := range dateFormatNames {
+		if v == fm.DateFormat {
+			p.FrontMatter.DateFormat = k
+		}
+	}
+}
+
+var frontMatterKey = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
+
+// noteSettingsFromProto checks the note settings of p; defaults are stored
+// as empty values.
+func noteSettingsFromProto(p *v1.Notebook) (config.NoteSettings, error) {
+	var n config.NoteSettings
+	seen := map[string]bool{}
+	for _, e := range p.NoteExtensions {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if e == "" {
+			continue
+		}
+		if !strings.HasPrefix(e, ".") {
+			e = "." + e
+		}
+		if e == "." || strings.ContainsAny(e[1:], `./\ `) {
+			return n, invalid("%q is no file extension", e)
+		}
+		if !seen[e] {
+			seen[e] = true
+			n.NoteExtensions = append(n.NoteExtensions, e)
+		}
+	}
+	if slices.Equal(n.NoteExtensions, notes.Extensions) {
+		n.NoteExtensions = nil
+	}
+	n.TitleFrom = titleFromNames[p.TitleFrom]
+	fm := p.FrontMatter
+	if fm == nil {
+		return n, nil
+	}
+	n.FrontMatter.Disabled = fm.Disabled
+	n.FrontMatter.DateFormat = dateFormatNames[fm.DateFormat]
+	for _, k := range []struct {
+		dst      *string
+		val, def string
+	}{
+		{&n.FrontMatter.CreatedKey, fm.CreatedKey, "created"},
+		{&n.FrontMatter.ModifiedKey, fm.ModifiedKey, "modified"},
+		{&n.FrontMatter.TagsKey, fm.TagsKey, "tags"},
+	} {
+		v := strings.TrimSpace(k.val)
+		if v != "" && !frontMatterKey.MatchString(v) {
+			return n, invalid("%q cannot be a front matter key", v)
+		}
+		if v != k.def {
+			*k.dst = v
+		}
+	}
+	if extra := strings.TrimSpace(fm.Extra); extra != "" {
+		var m map[string]any
+		if err := yaml.Unmarshal([]byte(extra), &m); err != nil || m == nil {
+			return n, invalid("the extra front matter is no YAML like \"author: me\"")
+		}
+		n.FrontMatter.Extra = extra
+	}
+	return n, nil
 }

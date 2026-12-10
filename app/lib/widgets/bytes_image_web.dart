@@ -13,6 +13,7 @@ class BytesImage extends StatefulWidget {
     this.cacheWidth,
     this.semanticLabel,
     this.errorBuilder,
+    this.filterable = false,
   });
 
   final List<int> data;
@@ -23,6 +24,10 @@ class BytesImage extends StatefulWidget {
   final int? cacheWidth;
   final String? semanticLabel;
   final ImageErrorWidgetBuilder? errorBuilder;
+
+  /// Drawn by Flutter on the web too instead of as an <img>, so that a
+  /// ColorFiltered around it applies. That needs WebGL.
+  final bool filterable;
 
   @override
   State<BytesImage> createState() => _BytesImageState();
@@ -61,7 +66,7 @@ class _BytesImageState extends State<BytesImage> {
   Widget build(BuildContext context) {
     return Image.network(
       _url,
-      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      webHtmlElementStrategy: widget.filterable ? WebHtmlElementStrategy.never : WebHtmlElementStrategy.prefer,
       fit: widget.fit,
       semanticLabel: widget.semanticLabel,
       errorBuilder: widget.errorBuilder,

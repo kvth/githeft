@@ -31,6 +31,44 @@ final $typed_data.Uint8List authTypeDescriptor = $convert.base64Decode(
     'CghBdXRoVHlwZRIZChVBVVRIX1RZUEVfVU5TUEVDSUZJRUQQABISCg5BVVRIX1RZUEVfTk9ORR'
     'ABEhEKDUFVVEhfVFlQRV9TU0gQAhITCg9BVVRIX1RZUEVfSFRUUFMQAw==');
 
+@$core.Deprecated('Use titleFromDescriptor instead')
+const TitleFrom$json = {
+  '1': 'TitleFrom',
+  '2': [
+    {'1': 'TITLE_FROM_UNSPECIFIED', '2': 0},
+    {'1': 'TITLE_FROM_HEADING', '2': 1},
+    {'1': 'TITLE_FROM_FRONT_MATTER', '2': 2},
+    {'1': 'TITLE_FROM_FILE_NAME', '2': 3},
+  ],
+};
+
+/// Descriptor for `TitleFrom`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List titleFromDescriptor = $convert.base64Decode(
+    'CglUaXRsZUZyb20SGgoWVElUTEVfRlJPTV9VTlNQRUNJRklFRBAAEhYKElRJVExFX0ZST01fSE'
+    'VBRElORxABEhsKF1RJVExFX0ZST01fRlJPTlRfTUFUVEVSEAISGAoUVElUTEVfRlJPTV9GSUxF'
+    'X05BTUUQAw==');
+
+@$core.Deprecated('Use dateFormatDescriptor instead')
+const DateFormat$json = {
+  '1': 'DateFormat',
+  '2': [
+    {'1': 'DATE_FORMAT_UNSPECIFIED', '2': 0},
+    {'1': 'DATE_FORMAT_ISO8601', '2': 1},
+    {'1': 'DATE_FORMAT_ISO8601_ZONE', '2': 2},
+    {'1': 'DATE_FORMAT_UNIX', '2': 3},
+    {'1': 'DATE_FORMAT_UNIX_MS', '2': 4},
+    {'1': 'DATE_FORMAT_DATE', '2': 5},
+    {'1': 'DATE_FORMAT_NONE', '2': 6},
+  ],
+};
+
+/// Descriptor for `DateFormat`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List dateFormatDescriptor = $convert.base64Decode(
+    'CgpEYXRlRm9ybWF0EhsKF0RBVEVfRk9STUFUX1VOU1BFQ0lGSUVEEAASFwoTREFURV9GT1JNQV'
+    'RfSVNPODYwMRABEhwKGERBVEVfRk9STUFUX0lTTzg2MDFfWk9ORRACEhQKEERBVEVfRk9STUFU'
+    'X1VOSVgQAxIXChNEQVRFX0ZPUk1BVF9VTklYX01TEAQSFAoQREFURV9GT1JNQVRfREFURRAFEh'
+    'QKEERBVEVfRk9STUFUX05PTkUQBg==');
+
 @$core.Deprecated('Use newNoteNameDescriptor instead')
 const NewNoteName$json = {
   '1': 'NewNoteName',
@@ -149,6 +187,42 @@ final $typed_data.Uint8List importResultDescriptor = $convert.base64Decode(
     'U1VMVF9PUEVORUQQAxIZChVJTVBPUlRfUkVTVUxUX1NLSVBQRUQQBBIYChRJTVBPUlRfUkVTVU'
     'xUX0ZBSUxFRBAF');
 
+@$core.Deprecated('Use changeTypeDescriptor instead')
+const ChangeType$json = {
+  '1': 'ChangeType',
+  '2': [
+    {'1': 'CHANGE_TYPE_UNSPECIFIED', '2': 0},
+    {'1': 'CHANGE_TYPE_ADDED', '2': 1},
+    {'1': 'CHANGE_TYPE_MODIFIED', '2': 2},
+    {'1': 'CHANGE_TYPE_DELETED', '2': 3},
+    {'1': 'CHANGE_TYPE_RENAMED', '2': 4},
+  ],
+};
+
+/// Descriptor for `ChangeType`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List changeTypeDescriptor = $convert.base64Decode(
+    'CgpDaGFuZ2VUeXBlEhsKF0NIQU5HRV9UWVBFX1VOU1BFQ0lGSUVEEAASFQoRQ0hBTkdFX1RZUE'
+    'VfQURERUQQARIYChRDSEFOR0VfVFlQRV9NT0RJRklFRBACEhcKE0NIQU5HRV9UWVBFX0RFTEVU'
+    'RUQQAxIXChNDSEFOR0VfVFlQRV9SRU5BTUVEEAQ=');
+
+@$core.Deprecated('Use diffLineKindDescriptor instead')
+const DiffLineKind$json = {
+  '1': 'DiffLineKind',
+  '2': [
+    {'1': 'DIFF_LINE_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'DIFF_LINE_KIND_SAME', '2': 1},
+    {'1': 'DIFF_LINE_KIND_ADDED', '2': 2},
+    {'1': 'DIFF_LINE_KIND_REMOVED', '2': 3},
+    {'1': 'DIFF_LINE_KIND_SKIPPED', '2': 4},
+  ],
+};
+
+/// Descriptor for `DiffLineKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List diffLineKindDescriptor = $convert.base64Decode(
+    'CgxEaWZmTGluZUtpbmQSHgoaRElGRl9MSU5FX0tJTkRfVU5TUEVDSUZJRUQQABIXChNESUZGX0'
+    'xJTkVfS0lORF9TQU1FEAESGAoURElGRl9MSU5FX0tJTkRfQURERUQQAhIaChZESUZGX0xJTkVf'
+    'S0lORF9SRU1PVkVEEAMSGgoWRElGRl9MSU5FX0tJTkRfU0tJUFBFRBAE');
+
 @$core.Deprecated('Use remoteDescriptor instead')
 const Remote$json = {
   '1': 'Remote',
@@ -224,6 +298,25 @@ const Notebook$json = {
       '10': 'newNoteName'
     },
     {'1': 'default_folder', '3': 8, '4': 1, '5': 9, '10': 'defaultFolder'},
+    {'1': 'note_extensions', '3': 9, '4': 3, '5': 9, '10': 'noteExtensions'},
+    {
+      '1': 'title_from',
+      '3': 10,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.TitleFrom',
+      '10': 'titleFrom'
+    },
+    {
+      '1': 'front_matter',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.FrontMatter',
+      '10': 'frontMatter'
+    },
+    {'1': 'web_url', '3': 12, '4': 1, '5': 9, '10': 'webUrl'},
+    {'1': 'web_name', '3': 13, '4': 1, '5': 9, '10': 'webName'},
   ],
 };
 
@@ -234,7 +327,37 @@ final $typed_data.Uint8List notebookDescriptor = $convert.base64Decode(
     'KgoGYXV0aG9yGAUgASgLMhIuZ2l0aGVmdC52MS5BdXRob3JSBmF1dGhvchIbCglhdXRvX3N5bm'
     'MYBiABKAhSCGF1dG9TeW5jEjsKDW5ld19ub3RlX25hbWUYByABKA4yFy5naXRoZWZ0LnYxLk5l'
     'd05vdGVOYW1lUgtuZXdOb3RlTmFtZRIlCg5kZWZhdWx0X2ZvbGRlchgIIAEoCVINZGVmYXVsdE'
-    'ZvbGRlcg==');
+    'ZvbGRlchInCg9ub3RlX2V4dGVuc2lvbnMYCSADKAlSDm5vdGVFeHRlbnNpb25zEjQKCnRpdGxl'
+    'X2Zyb20YCiABKA4yFS5naXRoZWZ0LnYxLlRpdGxlRnJvbVIJdGl0bGVGcm9tEjoKDGZyb250X2'
+    '1hdHRlchgLIAEoCzIXLmdpdGhlZnQudjEuRnJvbnRNYXR0ZXJSC2Zyb250TWF0dGVyEhcKB3dl'
+    'Yl91cmwYDCABKAlSBndlYlVybBIZCgh3ZWJfbmFtZRgNIAEoCVIHd2ViTmFtZQ==');
+
+@$core.Deprecated('Use frontMatterDescriptor instead')
+const FrontMatter$json = {
+  '1': 'FrontMatter',
+  '2': [
+    {'1': 'disabled', '3': 1, '4': 1, '5': 8, '10': 'disabled'},
+    {'1': 'created_key', '3': 2, '4': 1, '5': 9, '10': 'createdKey'},
+    {'1': 'modified_key', '3': 3, '4': 1, '5': 9, '10': 'modifiedKey'},
+    {'1': 'tags_key', '3': 4, '4': 1, '5': 9, '10': 'tagsKey'},
+    {
+      '1': 'date_format',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.DateFormat',
+      '10': 'dateFormat'
+    },
+    {'1': 'extra', '3': 6, '4': 1, '5': 9, '10': 'extra'},
+  ],
+};
+
+/// Descriptor for `FrontMatter`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List frontMatterDescriptor = $convert.base64Decode(
+    'CgtGcm9udE1hdHRlchIaCghkaXNhYmxlZBgBIAEoCFIIZGlzYWJsZWQSHwoLY3JlYXRlZF9rZX'
+    'kYAiABKAlSCmNyZWF0ZWRLZXkSIQoMbW9kaWZpZWRfa2V5GAMgASgJUgttb2RpZmllZEtleRIZ'
+    'Cgh0YWdzX2tleRgEIAEoCVIHdGFnc0tleRI3CgtkYXRlX2Zvcm1hdBgFIAEoDjIWLmdpdGhlZn'
+    'QudjEuRGF0ZUZvcm1hdFIKZGF0ZUZvcm1hdBIUCgVleHRyYRgGIAEoCVIFZXh0cmE=');
 
 @$core.Deprecated('Use listNotebooksRequestDescriptor instead')
 const ListNotebooksRequest$json = {
@@ -552,6 +675,7 @@ const ListNotesRequest$json = {
       '6': '.githeft.v1.SortOrder',
       '10': 'sort'
     },
+    {'1': 'reverse', '3': 7, '4': 1, '5': 8, '10': 'reverse'},
   ],
 };
 
@@ -560,7 +684,7 @@ final $typed_data.Uint8List listNotesRequestDescriptor = $convert.base64Decode(
     'ChBMaXN0Tm90ZXNSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEhYKBm'
     'ZvbGRlchgCIAEoCVIGZm9sZGVyEhwKCXJlY3Vyc2l2ZRgDIAEoCFIJcmVjdXJzaXZlEhQKBXF1'
     'ZXJ5GAQgASgJUgVxdWVyeRIQCgN0YWcYBSABKAlSA3RhZxIpCgRzb3J0GAYgASgOMhUuZ2l0aG'
-    'VmdC52MS5Tb3J0T3JkZXJSBHNvcnQ=');
+    'VmdC52MS5Tb3J0T3JkZXJSBHNvcnQSGAoHcmV2ZXJzZRgHIAEoCFIHcmV2ZXJzZQ==');
 
 @$core.Deprecated('Use listNotesResponseDescriptor instead')
 const ListNotesResponse$json = {
@@ -627,6 +751,8 @@ const Note$json = {
     {'1': 'body', '3': 2, '4': 1, '5': 9, '10': 'body'},
     {'1': 'raw', '3': 3, '4': 1, '5': 9, '10': 'raw'},
     {'1': 'revision', '3': 4, '4': 1, '5': 9, '10': 'revision'},
+    {'1': 'front_matter_tags', '3': 5, '4': 3, '5': 9, '10': 'frontMatterTags'},
+    {'1': 'web_url', '3': 6, '4': 1, '5': 9, '10': 'webUrl'},
   ],
 };
 
@@ -634,7 +760,8 @@ const Note$json = {
 final $typed_data.Uint8List noteDescriptor = $convert.base64Decode(
     'CgROb3RlEjEKB3N1bW1hcnkYASABKAsyFy5naXRoZWZ0LnYxLk5vdGVTdW1tYXJ5UgdzdW1tYX'
     'J5EhIKBGJvZHkYAiABKAlSBGJvZHkSEAoDcmF3GAMgASgJUgNyYXcSGgoIcmV2aXNpb24YBCAB'
-    'KAlSCHJldmlzaW9u');
+    'KAlSCHJldmlzaW9uEioKEWZyb250X21hdHRlcl90YWdzGAUgAygJUg9mcm9udE1hdHRlclRhZ3'
+    'MSFwoHd2ViX3VybBgGIAEoCVIGd2ViVXJs');
 
 @$core.Deprecated('Use getNoteRequestDescriptor instead')
 const GetNoteRequest$json = {
@@ -760,13 +887,14 @@ const GetFileRequest$json = {
   '2': [
     {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
     {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'commit', '3': 3, '4': 1, '5': 9, '10': 'commit'},
   ],
 };
 
 /// Descriptor for `GetFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getFileRequestDescriptor = $convert.base64Decode(
     'Cg5HZXRGaWxlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCgRwYX'
-    'RoGAIgASgJUgRwYXRo');
+    'RoGAIgASgJUgRwYXRoEhYKBmNvbW1pdBgDIAEoCVIGY29tbWl0');
 
 @$core.Deprecated('Use getFileResponseDescriptor instead')
 const GetFileResponse$json = {
@@ -1151,13 +1279,14 @@ const DeleteNoteRequest$json = {
   '2': [
     {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
     {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'paths', '3': 3, '4': 3, '5': 9, '10': 'paths'},
   ],
 };
 
 /// Descriptor for `DeleteNoteRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deleteNoteRequestDescriptor = $convert.base64Decode(
     'ChFEZWxldGVOb3RlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCg'
-    'RwYXRoGAIgASgJUgRwYXRo');
+    'RwYXRoGAIgASgJUgRwYXRoEhQKBXBhdGhzGAMgAygJUgVwYXRocw==');
 
 @$core.Deprecated('Use deleteNoteResponseDescriptor instead')
 const DeleteNoteResponse$json = {
@@ -1167,6 +1296,106 @@ const DeleteNoteResponse$json = {
 /// Descriptor for `DeleteNoteResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deleteNoteResponseDescriptor =
     $convert.base64Decode('ChJEZWxldGVOb3RlUmVzcG9uc2U=');
+
+@$core.Deprecated('Use moveNotesRequestDescriptor instead')
+const MoveNotesRequest$json = {
+  '1': 'MoveNotesRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'paths', '3': 2, '4': 3, '5': 9, '10': 'paths'},
+    {'1': 'folder', '3': 3, '4': 1, '5': 9, '10': 'folder'},
+  ],
+};
+
+/// Descriptor for `MoveNotesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List moveNotesRequestDescriptor = $convert.base64Decode(
+    'ChBNb3ZlTm90ZXNSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEhQKBX'
+    'BhdGhzGAIgAygJUgVwYXRocxIWCgZmb2xkZXIYAyABKAlSBmZvbGRlcg==');
+
+@$core.Deprecated('Use moveNotesResponseDescriptor instead')
+const MoveNotesResponse$json = {
+  '1': 'MoveNotesResponse',
+  '2': [
+    {'1': 'paths', '3': 1, '4': 3, '5': 9, '10': 'paths'},
+  ],
+};
+
+/// Descriptor for `MoveNotesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List moveNotesResponseDescriptor = $convert
+    .base64Decode('ChFNb3ZlTm90ZXNSZXNwb25zZRIUCgVwYXRocxgBIAMoCVIFcGF0aHM=');
+
+@$core.Deprecated('Use renameFolderRequestDescriptor instead')
+const RenameFolderRequest$json = {
+  '1': 'RenameFolderRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'new_path', '3': 3, '4': 1, '5': 9, '10': 'newPath'},
+  ],
+};
+
+/// Descriptor for `RenameFolderRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameFolderRequestDescriptor = $convert.base64Decode(
+    'ChNSZW5hbWVGb2xkZXJSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBHBhdGgYAiABKAlSBHBhdGgSGQoIbmV3X3BhdGgYAyABKAlSB25ld1BhdGg=');
+
+@$core.Deprecated('Use renameFolderResponseDescriptor instead')
+const RenameFolderResponse$json = {
+  '1': 'RenameFolderResponse',
+};
+
+/// Descriptor for `RenameFolderResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameFolderResponseDescriptor =
+    $convert.base64Decode('ChRSZW5hbWVGb2xkZXJSZXNwb25zZQ==');
+
+@$core.Deprecated('Use deleteFolderRequestDescriptor instead')
+const DeleteFolderRequest$json = {
+  '1': 'DeleteFolderRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+  ],
+};
+
+/// Descriptor for `DeleteFolderRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteFolderRequestDescriptor = $convert.base64Decode(
+    'ChNEZWxldGVGb2xkZXJSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBHBhdGgYAiABKAlSBHBhdGg=');
+
+@$core.Deprecated('Use deleteFolderResponseDescriptor instead')
+const DeleteFolderResponse$json = {
+  '1': 'DeleteFolderResponse',
+};
+
+/// Descriptor for `DeleteFolderResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteFolderResponseDescriptor =
+    $convert.base64Decode('ChREZWxldGVGb2xkZXJSZXNwb25zZQ==');
+
+@$core.Deprecated('Use exportZipRequestDescriptor instead')
+const ExportZipRequest$json = {
+  '1': 'ExportZipRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `ExportZipRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exportZipRequestDescriptor = $convert.base64Decode(
+    'ChBFeHBvcnRaaXBSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lk');
+
+@$core.Deprecated('Use exportZipResponseDescriptor instead')
+const ExportZipResponse$json = {
+  '1': 'ExportZipResponse',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+    {'1': 'file_name', '3': 2, '4': 1, '5': 9, '10': 'fileName'},
+  ],
+};
+
+/// Descriptor for `ExportZipResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exportZipResponseDescriptor = $convert.base64Decode(
+    'ChFFeHBvcnRaaXBSZXNwb25zZRISCgRkYXRhGAEgASgMUgRkYXRhEhsKCWZpbGVfbmFtZRgCIA'
+    'EoCVIIZmlsZU5hbWU=');
 
 @$core.Deprecated('Use createFolderRequestDescriptor instead')
 const CreateFolderRequest$json = {
@@ -1329,6 +1558,14 @@ const SyncStatus$json = {
     {'1': 'pending_changes', '3': 5, '4': 1, '5': 5, '10': 'pendingChanges'},
     {'1': 'changed_paths', '3': 6, '4': 3, '5': 9, '10': 'changedPaths'},
     {'1': 'conflicts', '3': 7, '4': 3, '5': 9, '10': 'conflicts'},
+    {
+      '1': 'checked_out',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'checkedOut'
+    },
   ],
 };
 
@@ -1338,7 +1575,8 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'RlEhsKCWxhc3Rfc3luYxgCIAEoA1IIbGFzdFN5bmMSFAoFZXJyb3IYAyABKAlSBWVycm9yEhQK'
     'BWFoZWFkGAQgASgFUgVhaGVhZBInCg9wZW5kaW5nX2NoYW5nZXMYBSABKAVSDnBlbmRpbmdDaG'
     'FuZ2VzEiMKDWNoYW5nZWRfcGF0aHMYBiADKAlSDGNoYW5nZWRQYXRocxIcCgljb25mbGljdHMY'
-    'ByADKAlSCWNvbmZsaWN0cw==');
+    'ByADKAlSCWNvbmZsaWN0cxIzCgtjaGVja2VkX291dBgIIAEoCzISLmdpdGhlZnQudjEuQ29tbW'
+    'l0UgpjaGVja2VkT3V0');
 
 @$core.Deprecated('Use exportSettingsRequestDescriptor instead')
 const ExportSettingsRequest$json = {
@@ -1469,3 +1707,272 @@ final $typed_data.Uint8List importSettingsResponseDescriptor = $convert.base64De
     'ZGRlZBIfCgtoYWRfc2VjcmV0cxgDIAEoCFIKaGFkU2VjcmV0cxI9CgNhcHAYBCADKAsyKy5naX'
     'RoZWZ0LnYxLkltcG9ydFNldHRpbmdzUmVzcG9uc2UuQXBwRW50cnlSA2FwcBo2CghBcHBFbnRy'
     'eRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgB');
+
+@$core.Deprecated('Use commitDescriptor instead')
+const Commit$json = {
+  '1': 'Commit',
+  '2': [
+    {'1': 'hash', '3': 1, '4': 1, '5': 9, '10': 'hash'},
+    {'1': 'subject', '3': 2, '4': 1, '5': 9, '10': 'subject'},
+    {'1': 'body', '3': 3, '4': 1, '5': 9, '10': 'body'},
+    {
+      '1': 'author',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Author',
+      '10': 'author'
+    },
+    {'1': 'time', '3': 5, '4': 1, '5': 3, '10': 'time'},
+    {'1': 'parents', '3': 6, '4': 3, '5': 9, '10': 'parents'},
+    {'1': 'local', '3': 7, '4': 1, '5': 8, '10': 'local'},
+    {'1': 'web_url', '3': 8, '4': 1, '5': 9, '10': 'webUrl'},
+  ],
+};
+
+/// Descriptor for `Commit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commitDescriptor = $convert.base64Decode(
+    'CgZDb21taXQSEgoEaGFzaBgBIAEoCVIEaGFzaBIYCgdzdWJqZWN0GAIgASgJUgdzdWJqZWN0Eh'
+    'IKBGJvZHkYAyABKAlSBGJvZHkSKgoGYXV0aG9yGAQgASgLMhIuZ2l0aGVmdC52MS5BdXRob3JS'
+    'BmF1dGhvchISCgR0aW1lGAUgASgDUgR0aW1lEhgKB3BhcmVudHMYBiADKAlSB3BhcmVudHMSFA'
+    'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybA==');
+
+@$core.Deprecated('Use listCommitsRequestDescriptor instead')
+const ListCommitsRequest$json = {
+  '1': 'ListCommitsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'offset', '3': 3, '4': 1, '5': 5, '10': 'offset'},
+    {'1': 'limit', '3': 4, '4': 1, '5': 5, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListCommitsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCommitsRequestDescriptor = $convert.base64Decode(
+    'ChJMaXN0Q29tbWl0c1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEg'
+    'oEcGF0aBgCIAEoCVIEcGF0aBIWCgZvZmZzZXQYAyABKAVSBm9mZnNldBIUCgVsaW1pdBgEIAEo'
+    'BVIFbGltaXQ=');
+
+@$core.Deprecated('Use listCommitsResponseDescriptor instead')
+const ListCommitsResponse$json = {
+  '1': 'ListCommitsResponse',
+  '2': [
+    {
+      '1': 'commits',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'commits'
+    },
+    {'1': 'more', '3': 2, '4': 1, '5': 8, '10': 'more'},
+  ],
+};
+
+/// Descriptor for `ListCommitsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCommitsResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0Q29tbWl0c1Jlc3BvbnNlEiwKB2NvbW1pdHMYASADKAsyEi5naXRoZWZ0LnYxLkNvbW'
+    '1pdFIHY29tbWl0cxISCgRtb3JlGAIgASgIUgRtb3Jl');
+
+@$core.Deprecated('Use fileChangeDescriptor instead')
+const FileChange$json = {
+  '1': 'FileChange',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'old_path', '3': 2, '4': 1, '5': 9, '10': 'oldPath'},
+    {
+      '1': 'type',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.ChangeType',
+      '10': 'type'
+    },
+    {'1': 'additions', '3': 4, '4': 1, '5': 5, '10': 'additions'},
+    {'1': 'deletions', '3': 5, '4': 1, '5': 5, '10': 'deletions'},
+    {'1': 'binary', '3': 6, '4': 1, '5': 8, '10': 'binary'},
+    {'1': 'web_url', '3': 7, '4': 1, '5': 9, '10': 'webUrl'},
+  ],
+};
+
+/// Descriptor for `FileChange`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List fileChangeDescriptor = $convert.base64Decode(
+    'CgpGaWxlQ2hhbmdlEhIKBHBhdGgYASABKAlSBHBhdGgSGQoIb2xkX3BhdGgYAiABKAlSB29sZF'
+    'BhdGgSKgoEdHlwZRgDIAEoDjIWLmdpdGhlZnQudjEuQ2hhbmdlVHlwZVIEdHlwZRIcCglhZGRp'
+    'dGlvbnMYBCABKAVSCWFkZGl0aW9ucxIcCglkZWxldGlvbnMYBSABKAVSCWRlbGV0aW9ucxIWCg'
+    'ZiaW5hcnkYBiABKAhSBmJpbmFyeRIXCgd3ZWJfdXJsGAcgASgJUgZ3ZWJVcmw=');
+
+@$core.Deprecated('Use getCommitRequestDescriptor instead')
+const GetCommitRequest$json = {
+  '1': 'GetCommitRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
+  ],
+};
+
+/// Descriptor for `GetCommitRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getCommitRequestDescriptor = $convert.base64Decode(
+    'ChBHZXRDb21taXRSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEhIKBG'
+    'hhc2gYAiABKAlSBGhhc2g=');
+
+@$core.Deprecated('Use getCommitResponseDescriptor instead')
+const GetCommitResponse$json = {
+  '1': 'GetCommitResponse',
+  '2': [
+    {
+      '1': 'commit',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'commit'
+    },
+    {
+      '1': 'files',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.FileChange',
+      '10': 'files'
+    },
+  ],
+};
+
+/// Descriptor for `GetCommitResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getCommitResponseDescriptor = $convert.base64Decode(
+    'ChFHZXRDb21taXRSZXNwb25zZRIqCgZjb21taXQYASABKAsyEi5naXRoZWZ0LnYxLkNvbW1pdF'
+    'IGY29tbWl0EiwKBWZpbGVzGAIgAygLMhYuZ2l0aGVmdC52MS5GaWxlQ2hhbmdlUgVmaWxlcw==');
+
+@$core.Deprecated('Use getFileDiffRequestDescriptor instead')
+const GetFileDiffRequest$json = {
+  '1': 'GetFileDiffRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
+    {'1': 'path', '3': 3, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'whole_file', '3': 4, '4': 1, '5': 8, '10': 'wholeFile'},
+  ],
+};
+
+/// Descriptor for `GetFileDiffRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getFileDiffRequestDescriptor = $convert.base64Decode(
+    'ChJHZXRGaWxlRGlmZlJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEg'
+    'oEaGFzaBgCIAEoCVIEaGFzaBISCgRwYXRoGAMgASgJUgRwYXRoEh0KCndob2xlX2ZpbGUYBCAB'
+    'KAhSCXdob2xlRmlsZQ==');
+
+@$core.Deprecated('Use diffLineDescriptor instead')
+const DiffLine$json = {
+  '1': 'DiffLine',
+  '2': [
+    {
+      '1': 'kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.DiffLineKind',
+      '10': 'kind'
+    },
+    {'1': 'old_line', '3': 2, '4': 1, '5': 5, '10': 'oldLine'},
+    {'1': 'new_line', '3': 3, '4': 1, '5': 5, '10': 'newLine'},
+    {'1': 'text', '3': 4, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'skipped', '3': 5, '4': 1, '5': 5, '10': 'skipped'},
+  ],
+};
+
+/// Descriptor for `DiffLine`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List diffLineDescriptor = $convert.base64Decode(
+    'CghEaWZmTGluZRIsCgRraW5kGAEgASgOMhguZ2l0aGVmdC52MS5EaWZmTGluZUtpbmRSBGtpbm'
+    'QSGQoIb2xkX2xpbmUYAiABKAVSB29sZExpbmUSGQoIbmV3X2xpbmUYAyABKAVSB25ld0xpbmUS'
+    'EgoEdGV4dBgEIAEoCVIEdGV4dBIYCgdza2lwcGVkGAUgASgFUgdza2lwcGVk');
+
+@$core.Deprecated('Use getFileDiffResponseDescriptor instead')
+const GetFileDiffResponse$json = {
+  '1': 'GetFileDiffResponse',
+  '2': [
+    {
+      '1': 'change',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.FileChange',
+      '10': 'change'
+    },
+    {
+      '1': 'lines',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.DiffLine',
+      '10': 'lines'
+    },
+  ],
+};
+
+/// Descriptor for `GetFileDiffResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getFileDiffResponseDescriptor = $convert.base64Decode(
+    'ChNHZXRGaWxlRGlmZlJlc3BvbnNlEi4KBmNoYW5nZRgBIAEoCzIWLmdpdGhlZnQudjEuRmlsZU'
+    'NoYW5nZVIGY2hhbmdlEioKBWxpbmVzGAIgAygLMhQuZ2l0aGVmdC52MS5EaWZmTGluZVIFbGlu'
+    'ZXM=');
+
+@$core.Deprecated('Use checkoutRequestDescriptor instead')
+const CheckoutRequest$json = {
+  '1': 'CheckoutRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
+  ],
+};
+
+/// Descriptor for `CheckoutRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkoutRequestDescriptor = $convert.base64Decode(
+    'Cg9DaGVja291dFJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEgoEaG'
+    'FzaBgCIAEoCVIEaGFzaA==');
+
+@$core.Deprecated('Use checkoutResponseDescriptor instead')
+const CheckoutResponse$json = {
+  '1': 'CheckoutResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.SyncStatus',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `CheckoutResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkoutResponseDescriptor = $convert.base64Decode(
+    'ChBDaGVja291dFJlc3BvbnNlEi4KBnN0YXR1cxgBIAEoCzIWLmdpdGhlZnQudjEuU3luY1N0YX'
+    'R1c1IGc3RhdHVz');
+
+@$core.Deprecated('Use restoreRequestDescriptor instead')
+const RestoreRequest$json = {
+  '1': 'RestoreRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
+    {'1': 'paths', '3': 3, '4': 3, '5': 9, '10': 'paths'},
+  ],
+};
+
+/// Descriptor for `RestoreRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List restoreRequestDescriptor = $convert.base64Decode(
+    'Cg5SZXN0b3JlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCgRoYX'
+    'NoGAIgASgJUgRoYXNoEhQKBXBhdGhzGAMgAygJUgVwYXRocw==');
+
+@$core.Deprecated('Use restoreResponseDescriptor instead')
+const RestoreResponse$json = {
+  '1': 'RestoreResponse',
+  '2': [
+    {'1': 'paths', '3': 1, '4': 3, '5': 9, '10': 'paths'},
+  ],
+};
+
+/// Descriptor for `RestoreResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List restoreResponseDescriptor = $convert
+    .base64Decode('Cg9SZXN0b3JlUmVzcG9uc2USFAoFcGF0aHMYASADKAlSBXBhdGhz');

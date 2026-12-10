@@ -232,6 +232,11 @@ class Notebook extends $pb.GeneratedMessage {
     $core.bool? autoSync,
     NewNoteName? newNoteName,
     $core.String? defaultFolder,
+    $core.Iterable<$core.String>? noteExtensions,
+    TitleFrom? titleFrom,
+    FrontMatter? frontMatter,
+    $core.String? webUrl,
+    $core.String? webName,
   }) {
     final result = Notebook._();
     if (id != null) result.id = id;
@@ -242,6 +247,11 @@ class Notebook extends $pb.GeneratedMessage {
     if (autoSync != null) result.autoSync = autoSync;
     if (newNoteName != null) result.newNoteName = newNoteName;
     if (defaultFolder != null) result.defaultFolder = defaultFolder;
+    if (noteExtensions != null) result.noteExtensions.addAll(noteExtensions);
+    if (titleFrom != null) result.titleFrom = titleFrom;
+    if (frontMatter != null) result.frontMatter = frontMatter;
+    if (webUrl != null) result.webUrl = webUrl;
+    if (webName != null) result.webName = webName;
     return result;
   }
 
@@ -269,6 +279,13 @@ class Notebook extends $pb.GeneratedMessage {
     ..aE<NewNoteName>(7, _omitFieldNames ? '' : 'newNoteName',
         enumValues: NewNoteName.values)
     ..aOS(8, _omitFieldNames ? '' : 'defaultFolder')
+    ..pPS(9, _omitFieldNames ? '' : 'noteExtensions')
+    ..aE<TitleFrom>(10, _omitFieldNames ? '' : 'titleFrom',
+        enumValues: TitleFrom.values)
+    ..aOM<FrontMatter>(11, _omitFieldNames ? '' : 'frontMatter',
+        subBuilder: FrontMatter.$_createMessage)
+    ..aOS(12, _omitFieldNames ? '' : 'webUrl')
+    ..aOS(13, _omitFieldNames ? '' : 'webName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -371,6 +388,177 @@ class Notebook extends $pb.GeneratedMessage {
   $core.bool hasDefaultFolder() => $_has(7);
   @$pb.TagNumber(8)
   void clearDefaultFolder() => $_clearField(8);
+
+  /// Extensions of the files that are notes, like ".md". Responses always
+  /// have them; empty in a request means .md, .markdown and .txt. New notes
+  /// get the first one.
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.String> get noteExtensions => $_getList(8);
+
+  /// Where a note's title comes from.
+  @$pb.TagNumber(10)
+  TitleFrom get titleFrom => $_getN(9);
+  @$pb.TagNumber(10)
+  set titleFrom(TitleFrom value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTitleFrom() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTitleFrom() => $_clearField(10);
+
+  /// How the front matter of notes is written.
+  @$pb.TagNumber(11)
+  FrontMatter get frontMatter => $_getN(10);
+  @$pb.TagNumber(11)
+  set frontMatter(FrontMatter value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasFrontMatter() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearFrontMatter() => $_clearField(11);
+  @$pb.TagNumber(11)
+  FrontMatter ensureFrontMatter() => $_ensure(10);
+
+  /// The repository's page on its git host (GitHub, GitLab, Codeberg, …) and
+  /// the host's name; empty when the remote is not on a known web host.
+  @$pb.TagNumber(12)
+  $core.String get webUrl => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set webUrl($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasWebUrl() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearWebUrl() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.String get webName => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set webName($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasWebName() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearWebName() => $_clearField(13);
+}
+
+class FrontMatter extends $pb.GeneratedMessage {
+  factory FrontMatter({
+    $core.bool? disabled,
+    $core.String? createdKey,
+    $core.String? modifiedKey,
+    $core.String? tagsKey,
+    DateFormat? dateFormat,
+    $core.String? extra,
+  }) {
+    final result = FrontMatter._();
+    if (disabled != null) result.disabled = disabled;
+    if (createdKey != null) result.createdKey = createdKey;
+    if (modifiedKey != null) result.modifiedKey = modifiedKey;
+    if (tagsKey != null) result.tagsKey = tagsKey;
+    if (dateFormat != null) result.dateFormat = dateFormat;
+    if (extra != null) result.extra = extra;
+    return result;
+  }
+
+  FrontMatter._();
+
+  factory FrontMatter.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FrontMatter()..mergeFromBuffer(data, registry);
+  factory FrontMatter.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FrontMatter()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FrontMatter',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FrontMatter.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'disabled')
+    ..aOS(2, _omitFieldNames ? '' : 'createdKey')
+    ..aOS(3, _omitFieldNames ? '' : 'modifiedKey')
+    ..aOS(4, _omitFieldNames ? '' : 'tagsKey')
+    ..aE<DateFormat>(5, _omitFieldNames ? '' : 'dateFormat',
+        enumValues: DateFormat.values)
+    ..aOS(6, _omitFieldNames ? '' : 'extra')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FrontMatter clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FrontMatter copyWith(void Function(FrontMatter) updates) =>
+      super.copyWith((message) => updates(message as FrontMatter))
+          as FrontMatter;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FrontMatter() / FrontMatter.new instead')
+  static FrontMatter create() => FrontMatter._();
+  static $pb.GeneratedMessage $_createMessage() => FrontMatter._();
+  @$core.override
+  FrontMatter createEmptyInstance() => FrontMatter._();
+  @$core.pragma('dart2js:noInline')
+  static FrontMatter getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<FrontMatter>(
+          FrontMatter.$_createMessage);
+  static FrontMatter? _defaultInstance;
+
+  /// New notes get no front matter unless they have tags or a type.
+  @$pb.TagNumber(1)
+  $core.bool get disabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set disabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDisabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDisabled() => $_clearField(1);
+
+  /// Keys of the dates and tags; responses fill in the defaults created,
+  /// modified and tags.
+  @$pb.TagNumber(2)
+  $core.String get createdKey => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set createdKey($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreatedKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreatedKey() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get modifiedKey => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set modifiedKey($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasModifiedKey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearModifiedKey() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get tagsKey => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set tagsKey($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTagsKey() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTagsKey() => $_clearField(4);
+
+  /// How new notes get their dates. Notes keep the format they already use.
+  @$pb.TagNumber(5)
+  DateFormat get dateFormat => $_getN(4);
+  @$pb.TagNumber(5)
+  set dateFormat(DateFormat value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDateFormat() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDateFormat() => $_clearField(5);
+
+  /// YAML lines every new note gets, like "author: me".
+  @$pb.TagNumber(6)
+  $core.String get extra => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set extra($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExtra() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExtra() => $_clearField(6);
 }
 
 class ListNotebooksRequest extends $pb.GeneratedMessage {
@@ -1577,6 +1765,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     $core.String? query,
     $core.String? tag,
     SortOrder? sort,
+    $core.bool? reverse,
   }) {
     final result = ListNotesRequest._();
     if (notebookId != null) result.notebookId = notebookId;
@@ -1585,6 +1774,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     if (query != null) result.query = query;
     if (tag != null) result.tag = tag;
     if (sort != null) result.sort = sort;
+    if (reverse != null) result.reverse = reverse;
     return result;
   }
 
@@ -1608,6 +1798,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'tag')
     ..aE<SortOrder>(6, _omitFieldNames ? '' : 'sort',
         enumValues: SortOrder.values)
+    ..aOB(7, _omitFieldNames ? '' : 'reverse')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1689,6 +1880,16 @@ class ListNotesRequest extends $pb.GeneratedMessage {
   $core.bool hasSort() => $_has(5);
   @$pb.TagNumber(6)
   void clearSort() => $_clearField(6);
+
+  /// The other way round: oldest first, Z to A.
+  @$pb.TagNumber(7)
+  $core.bool get reverse => $_getBF(6);
+  @$pb.TagNumber(7)
+  set reverse($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasReverse() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearReverse() => $_clearField(7);
 }
 
 class ListNotesResponse extends $pb.GeneratedMessage {
@@ -1833,12 +2034,16 @@ class Note extends $pb.GeneratedMessage {
     $core.String? body,
     $core.String? raw,
     $core.String? revision,
+    $core.Iterable<$core.String>? frontMatterTags,
+    $core.String? webUrl,
   }) {
     final result = Note._();
     if (summary != null) result.summary = summary;
     if (body != null) result.body = body;
     if (raw != null) result.raw = raw;
     if (revision != null) result.revision = revision;
+    if (frontMatterTags != null) result.frontMatterTags.addAll(frontMatterTags);
+    if (webUrl != null) result.webUrl = webUrl;
     return result;
   }
 
@@ -1860,6 +2065,8 @@ class Note extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'body')
     ..aOS(3, _omitFieldNames ? '' : 'raw')
     ..aOS(4, _omitFieldNames ? '' : 'revision')
+    ..pPS(5, _omitFieldNames ? '' : 'frontMatterTags')
+    ..aOS(6, _omitFieldNames ? '' : 'webUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1923,6 +2130,20 @@ class Note extends $pb.GeneratedMessage {
   $core.bool hasRevision() => $_has(3);
   @$pb.TagNumber(4)
   void clearRevision() => $_clearField(4);
+
+  /// The tags in the front matter, without the #tags in the text.
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get frontMatterTags => $_getList(4);
+
+  /// The file on the git host's web site, as last synced; empty without one.
+  @$pb.TagNumber(6)
+  $core.String get webUrl => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set webUrl($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWebUrl() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWebUrl() => $_clearField(6);
 }
 
 class GetNoteRequest extends $pb.GeneratedMessage {
@@ -2456,10 +2677,12 @@ class GetFileRequest extends $pb.GeneratedMessage {
   factory GetFileRequest({
     $core.String? notebookId,
     $core.String? path,
+    $core.String? commit,
   }) {
     final result = GetFileRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (path != null) result.path = path;
+    if (commit != null) result.commit = commit;
     return result;
   }
 
@@ -2478,6 +2701,7 @@ class GetFileRequest extends $pb.GeneratedMessage {
       createEmptyInstance: GetFileRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'notebookId')
     ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'commit')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2519,6 +2743,16 @@ class GetFileRequest extends $pb.GeneratedMessage {
   $core.bool hasPath() => $_has(1);
   @$pb.TagNumber(2)
   void clearPath() => $_clearField(2);
+
+  /// The file as it was at this commit instead of now.
+  @$pb.TagNumber(3)
+  $core.String get commit => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set commit($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCommit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCommit() => $_clearField(3);
 }
 
 class GetFileResponse extends $pb.GeneratedMessage {
@@ -4126,10 +4360,12 @@ class DeleteNoteRequest extends $pb.GeneratedMessage {
   factory DeleteNoteRequest({
     $core.String? notebookId,
     $core.String? path,
+    $core.Iterable<$core.String>? paths,
   }) {
     final result = DeleteNoteRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (path != null) result.path = path;
+    if (paths != null) result.paths.addAll(paths);
     return result;
   }
 
@@ -4148,6 +4384,7 @@ class DeleteNoteRequest extends $pb.GeneratedMessage {
       createEmptyInstance: DeleteNoteRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'notebookId')
     ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..pPS(3, _omitFieldNames ? '' : 'paths')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4189,6 +4426,10 @@ class DeleteNoteRequest extends $pb.GeneratedMessage {
   $core.bool hasPath() => $_has(1);
   @$pb.TagNumber(2)
   void clearPath() => $_clearField(2);
+
+  /// Several at once, in one commit, instead of path.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get paths => $_getList(2);
 }
 
 class DeleteNoteResponse extends $pb.GeneratedMessage {
@@ -4230,6 +4471,498 @@ class DeleteNoteResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<DeleteNoteResponse>(
           DeleteNoteResponse.$_createMessage);
   static DeleteNoteResponse? _defaultInstance;
+}
+
+class MoveNotesRequest extends $pb.GeneratedMessage {
+  factory MoveNotesRequest({
+    $core.String? notebookId,
+    $core.Iterable<$core.String>? paths,
+    $core.String? folder,
+  }) {
+    final result = MoveNotesRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (paths != null) result.paths.addAll(paths);
+    if (folder != null) result.folder = folder;
+    return result;
+  }
+
+  MoveNotesRequest._();
+
+  factory MoveNotesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveNotesRequest()..mergeFromBuffer(data, registry);
+  factory MoveNotesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveNotesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MoveNotesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MoveNotesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..pPS(2, _omitFieldNames ? '' : 'paths')
+    ..aOS(3, _omitFieldNames ? '' : 'folder')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveNotesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveNotesRequest copyWith(void Function(MoveNotesRequest) updates) =>
+      super.copyWith((message) => updates(message as MoveNotesRequest))
+          as MoveNotesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MoveNotesRequest() / MoveNotesRequest.new instead')
+  static MoveNotesRequest create() => MoveNotesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MoveNotesRequest._();
+  @$core.override
+  MoveNotesRequest createEmptyInstance() => MoveNotesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MoveNotesRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MoveNotesRequest>(
+          MoveNotesRequest.$_createMessage);
+  static MoveNotesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get paths => $_getList(1);
+
+  /// Target folder, "" being the root.
+  @$pb.TagNumber(3)
+  $core.String get folder => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set folder($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFolder() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFolder() => $_clearField(3);
+}
+
+class MoveNotesResponse extends $pb.GeneratedMessage {
+  factory MoveNotesResponse({
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = MoveNotesResponse._();
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  MoveNotesResponse._();
+
+  factory MoveNotesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveNotesResponse()..mergeFromBuffer(data, registry);
+  factory MoveNotesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveNotesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MoveNotesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MoveNotesResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveNotesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveNotesResponse copyWith(void Function(MoveNotesResponse) updates) =>
+      super.copyWith((message) => updates(message as MoveNotesResponse))
+          as MoveNotesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MoveNotesResponse() / MoveNotesResponse.new instead')
+  static MoveNotesResponse create() => MoveNotesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MoveNotesResponse._();
+  @$core.override
+  MoveNotesResponse createEmptyInstance() => MoveNotesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MoveNotesResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MoveNotesResponse>(
+          MoveNotesResponse.$_createMessage);
+  static MoveNotesResponse? _defaultInstance;
+
+  /// The new paths, in the order of the request.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get paths => $_getList(0);
+}
+
+class RenameFolderRequest extends $pb.GeneratedMessage {
+  factory RenameFolderRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? newPath,
+  }) {
+    final result = RenameFolderRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (newPath != null) result.newPath = newPath;
+    return result;
+  }
+
+  RenameFolderRequest._();
+
+  factory RenameFolderRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameFolderRequest()..mergeFromBuffer(data, registry);
+  factory RenameFolderRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameFolderRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameFolderRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameFolderRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'newPath')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameFolderRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameFolderRequest copyWith(void Function(RenameFolderRequest) updates) =>
+      super.copyWith((message) => updates(message as RenameFolderRequest))
+          as RenameFolderRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RenameFolderRequest() / RenameFolderRequest.new instead')
+  static RenameFolderRequest create() => RenameFolderRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RenameFolderRequest._();
+  @$core.override
+  RenameFolderRequest createEmptyInstance() => RenameFolderRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RenameFolderRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameFolderRequest>(
+          RenameFolderRequest.$_createMessage);
+  static RenameFolderRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// New path relative to the notebook root; it must not exist yet.
+  @$pb.TagNumber(3)
+  $core.String get newPath => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set newPath($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNewPath() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNewPath() => $_clearField(3);
+}
+
+class RenameFolderResponse extends $pb.GeneratedMessage {
+  factory RenameFolderResponse() => RenameFolderResponse._();
+
+  RenameFolderResponse._();
+
+  factory RenameFolderResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameFolderResponse()..mergeFromBuffer(data, registry);
+  factory RenameFolderResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameFolderResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameFolderResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameFolderResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameFolderResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameFolderResponse copyWith(void Function(RenameFolderResponse) updates) =>
+      super.copyWith((message) => updates(message as RenameFolderResponse))
+          as RenameFolderResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RenameFolderResponse() / RenameFolderResponse.new instead')
+  static RenameFolderResponse create() => RenameFolderResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RenameFolderResponse._();
+  @$core.override
+  RenameFolderResponse createEmptyInstance() => RenameFolderResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RenameFolderResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameFolderResponse>(
+          RenameFolderResponse.$_createMessage);
+  static RenameFolderResponse? _defaultInstance;
+}
+
+class DeleteFolderRequest extends $pb.GeneratedMessage {
+  factory DeleteFolderRequest({
+    $core.String? notebookId,
+    $core.String? path,
+  }) {
+    final result = DeleteFolderRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    return result;
+  }
+
+  DeleteFolderRequest._();
+
+  factory DeleteFolderRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteFolderRequest()..mergeFromBuffer(data, registry);
+  factory DeleteFolderRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteFolderRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteFolderRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteFolderRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteFolderRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteFolderRequest copyWith(void Function(DeleteFolderRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteFolderRequest))
+          as DeleteFolderRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use DeleteFolderRequest() / DeleteFolderRequest.new instead')
+  static DeleteFolderRequest create() => DeleteFolderRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteFolderRequest._();
+  @$core.override
+  DeleteFolderRequest createEmptyInstance() => DeleteFolderRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteFolderRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteFolderRequest>(
+          DeleteFolderRequest.$_createMessage);
+  static DeleteFolderRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+}
+
+class DeleteFolderResponse extends $pb.GeneratedMessage {
+  factory DeleteFolderResponse() => DeleteFolderResponse._();
+
+  DeleteFolderResponse._();
+
+  factory DeleteFolderResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteFolderResponse()..mergeFromBuffer(data, registry);
+  factory DeleteFolderResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteFolderResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteFolderResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteFolderResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteFolderResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteFolderResponse copyWith(void Function(DeleteFolderResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteFolderResponse))
+          as DeleteFolderResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteFolderResponse() / DeleteFolderResponse.new instead')
+  static DeleteFolderResponse create() => DeleteFolderResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteFolderResponse._();
+  @$core.override
+  DeleteFolderResponse createEmptyInstance() => DeleteFolderResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteFolderResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteFolderResponse>(
+          DeleteFolderResponse.$_createMessage);
+  static DeleteFolderResponse? _defaultInstance;
+}
+
+class ExportZipRequest extends $pb.GeneratedMessage {
+  factory ExportZipRequest({
+    $core.String? notebookId,
+  }) {
+    final result = ExportZipRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  ExportZipRequest._();
+
+  factory ExportZipRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportZipRequest()..mergeFromBuffer(data, registry);
+  factory ExportZipRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportZipRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExportZipRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ExportZipRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportZipRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportZipRequest copyWith(void Function(ExportZipRequest) updates) =>
+      super.copyWith((message) => updates(message as ExportZipRequest))
+          as ExportZipRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExportZipRequest() / ExportZipRequest.new instead')
+  static ExportZipRequest create() => ExportZipRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ExportZipRequest._();
+  @$core.override
+  ExportZipRequest createEmptyInstance() => ExportZipRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ExportZipRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExportZipRequest>(
+          ExportZipRequest.$_createMessage);
+  static ExportZipRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+class ExportZipResponse extends $pb.GeneratedMessage {
+  factory ExportZipResponse({
+    $core.List<$core.int>? data,
+    $core.String? fileName,
+  }) {
+    final result = ExportZipResponse._();
+    if (data != null) result.data = data;
+    if (fileName != null) result.fileName = fileName;
+    return result;
+  }
+
+  ExportZipResponse._();
+
+  factory ExportZipResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportZipResponse()..mergeFromBuffer(data, registry);
+  factory ExportZipResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExportZipResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExportZipResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ExportZipResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..aOS(2, _omitFieldNames ? '' : 'fileName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportZipResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExportZipResponse copyWith(void Function(ExportZipResponse) updates) =>
+      super.copyWith((message) => updates(message as ExportZipResponse))
+          as ExportZipResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExportZipResponse() / ExportZipResponse.new instead')
+  static ExportZipResponse create() => ExportZipResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ExportZipResponse._();
+  @$core.override
+  ExportZipResponse createEmptyInstance() => ExportZipResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ExportZipResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExportZipResponse>(
+          ExportZipResponse.$_createMessage);
+  static ExportZipResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get fileName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fileName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFileName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFileName() => $_clearField(2);
 }
 
 class CreateFolderRequest extends $pb.GeneratedMessage {
@@ -4743,6 +5476,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     $core.int? pendingChanges,
     $core.Iterable<$core.String>? changedPaths,
     $core.Iterable<$core.String>? conflicts,
+    Commit? checkedOut,
   }) {
     final result = SyncStatus._();
     if (state != null) result.state = state;
@@ -4752,6 +5486,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     if (pendingChanges != null) result.pendingChanges = pendingChanges;
     if (changedPaths != null) result.changedPaths.addAll(changedPaths);
     if (conflicts != null) result.conflicts.addAll(conflicts);
+    if (checkedOut != null) result.checkedOut = checkedOut;
     return result;
   }
 
@@ -4776,6 +5511,8 @@ class SyncStatus extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'pendingChanges')
     ..pPS(6, _omitFieldNames ? '' : 'changedPaths')
     ..pPS(7, _omitFieldNames ? '' : 'conflicts')
+    ..aOM<Commit>(8, _omitFieldNames ? '' : 'checkedOut',
+        subBuilder: Commit.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4853,6 +5590,19 @@ class SyncStatus extends $pb.GeneratedMessage {
   /// Conflict copies the last sync created.
   @$pb.TagNumber(7)
   $pb.PbList<$core.String> get conflicts => $_getList(6);
+
+  /// Set while an older commit is checked out (Checkout): the notebook shows
+  /// that version, read only, and does not sync.
+  @$pb.TagNumber(8)
+  Commit get checkedOut => $_getN(7);
+  @$pb.TagNumber(8)
+  set checkedOut(Commit value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCheckedOut() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCheckedOut() => $_clearField(8);
+  @$pb.TagNumber(8)
+  Commit ensureCheckedOut() => $_ensure(7);
 }
 
 class ExportSettingsRequest extends $pb.GeneratedMessage {
@@ -5247,6 +5997,1110 @@ class ImportSettingsResponse extends $pb.GeneratedMessage {
   /// The app's preferences from the file, for the app to apply.
   @$pb.TagNumber(4)
   $pb.PbMap<$core.String, $core.String> get app => $_getMap(3);
+}
+
+class Commit extends $pb.GeneratedMessage {
+  factory Commit({
+    $core.String? hash,
+    $core.String? subject,
+    $core.String? body,
+    Author? author,
+    $fixnum.Int64? time,
+    $core.Iterable<$core.String>? parents,
+    $core.bool? local,
+    $core.String? webUrl,
+  }) {
+    final result = Commit._();
+    if (hash != null) result.hash = hash;
+    if (subject != null) result.subject = subject;
+    if (body != null) result.body = body;
+    if (author != null) result.author = author;
+    if (time != null) result.time = time;
+    if (parents != null) result.parents.addAll(parents);
+    if (local != null) result.local = local;
+    if (webUrl != null) result.webUrl = webUrl;
+    return result;
+  }
+
+  Commit._();
+
+  factory Commit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Commit()..mergeFromBuffer(data, registry);
+  factory Commit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Commit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Commit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: Commit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'hash')
+    ..aOS(2, _omitFieldNames ? '' : 'subject')
+    ..aOS(3, _omitFieldNames ? '' : 'body')
+    ..aOM<Author>(4, _omitFieldNames ? '' : 'author',
+        subBuilder: Author.$_createMessage)
+    ..aInt64(5, _omitFieldNames ? '' : 'time')
+    ..pPS(6, _omitFieldNames ? '' : 'parents')
+    ..aOB(7, _omitFieldNames ? '' : 'local')
+    ..aOS(8, _omitFieldNames ? '' : 'webUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Commit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Commit copyWith(void Function(Commit) updates) =>
+      super.copyWith((message) => updates(message as Commit)) as Commit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Commit() / Commit.new instead')
+  static Commit create() => Commit._();
+  static $pb.GeneratedMessage $_createMessage() => Commit._();
+  @$core.override
+  Commit createEmptyInstance() => Commit._();
+  @$core.pragma('dart2js:noInline')
+  static Commit getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Commit>(Commit.$_createMessage);
+  static Commit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get hash => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set hash($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHash() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHash() => $_clearField(1);
+
+  /// First line of the message, and the rest.
+  @$pb.TagNumber(2)
+  $core.String get subject => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set subject($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSubject() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSubject() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get body => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set body($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBody() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBody() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  Author get author => $_getN(3);
+  @$pb.TagNumber(4)
+  set author(Author value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAuthor() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAuthor() => $_clearField(4);
+  @$pb.TagNumber(4)
+  Author ensureAuthor() => $_ensure(3);
+
+  /// Unix seconds, when the author made it.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get time => $_getI64(4);
+  @$pb.TagNumber(5)
+  set time($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTime() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTime() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get parents => $_getList(5);
+
+  /// Made here and not synced yet.
+  @$pb.TagNumber(7)
+  $core.bool get local => $_getBF(6);
+  @$pb.TagNumber(7)
+  set local($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLocal() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLocal() => $_clearField(7);
+
+  /// The commit on the git host's web site; empty without one, or when it is
+  /// not synced yet.
+  @$pb.TagNumber(8)
+  $core.String get webUrl => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set webUrl($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasWebUrl() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearWebUrl() => $_clearField(8);
+}
+
+class ListCommitsRequest extends $pb.GeneratedMessage {
+  factory ListCommitsRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.int? offset,
+    $core.int? limit,
+  }) {
+    final result = ListCommitsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (offset != null) result.offset = offset;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  ListCommitsRequest._();
+
+  factory ListCommitsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommitsRequest()..mergeFromBuffer(data, registry);
+  factory ListCommitsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommitsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCommitsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListCommitsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aI(3, _omitFieldNames ? '' : 'offset')
+    ..aI(4, _omitFieldNames ? '' : 'limit')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommitsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommitsRequest copyWith(void Function(ListCommitsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListCommitsRequest))
+          as ListCommitsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListCommitsRequest() / ListCommitsRequest.new instead')
+  static ListCommitsRequest create() => ListCommitsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListCommitsRequest._();
+  @$core.override
+  ListCommitsRequest createEmptyInstance() => ListCommitsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCommitsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCommitsRequest>(
+          ListCommitsRequest.$_createMessage);
+  static ListCommitsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Only the commits that changed this file.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// Skips that many, for the next page.
+  @$pb.TagNumber(3)
+  $core.int get offset => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set offset($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOffset() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOffset() => $_clearField(3);
+
+  /// At most that many; 0 means 50.
+  @$pb.TagNumber(4)
+  $core.int get limit => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set limit($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLimit() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLimit() => $_clearField(4);
+}
+
+class ListCommitsResponse extends $pb.GeneratedMessage {
+  factory ListCommitsResponse({
+    $core.Iterable<Commit>? commits,
+    $core.bool? more,
+  }) {
+    final result = ListCommitsResponse._();
+    if (commits != null) result.commits.addAll(commits);
+    if (more != null) result.more = more;
+    return result;
+  }
+
+  ListCommitsResponse._();
+
+  factory ListCommitsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommitsResponse()..mergeFromBuffer(data, registry);
+  factory ListCommitsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommitsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCommitsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListCommitsResponse.$_createMessage)
+    ..pPM<Commit>(1, _omitFieldNames ? '' : 'commits',
+        subBuilder: Commit.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'more')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommitsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommitsResponse copyWith(void Function(ListCommitsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListCommitsResponse))
+          as ListCommitsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListCommitsResponse() / ListCommitsResponse.new instead')
+  static ListCommitsResponse create() => ListCommitsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListCommitsResponse._();
+  @$core.override
+  ListCommitsResponse createEmptyInstance() => ListCommitsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCommitsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCommitsResponse>(
+          ListCommitsResponse.$_createMessage);
+  static ListCommitsResponse? _defaultInstance;
+
+  /// Newest first.
+  @$pb.TagNumber(1)
+  $pb.PbList<Commit> get commits => $_getList(0);
+
+  /// There are older ones.
+  @$pb.TagNumber(2)
+  $core.bool get more => $_getBF(1);
+  @$pb.TagNumber(2)
+  set more($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMore() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMore() => $_clearField(2);
+}
+
+/// A file a commit changed, compared with its first parent.
+class FileChange extends $pb.GeneratedMessage {
+  factory FileChange({
+    $core.String? path,
+    $core.String? oldPath,
+    ChangeType? type,
+    $core.int? additions,
+    $core.int? deletions,
+    $core.bool? binary,
+    $core.String? webUrl,
+  }) {
+    final result = FileChange._();
+    if (path != null) result.path = path;
+    if (oldPath != null) result.oldPath = oldPath;
+    if (type != null) result.type = type;
+    if (additions != null) result.additions = additions;
+    if (deletions != null) result.deletions = deletions;
+    if (binary != null) result.binary = binary;
+    if (webUrl != null) result.webUrl = webUrl;
+    return result;
+  }
+
+  FileChange._();
+
+  factory FileChange.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FileChange()..mergeFromBuffer(data, registry);
+  factory FileChange.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FileChange()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FileChange',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FileChange.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'oldPath')
+    ..aE<ChangeType>(3, _omitFieldNames ? '' : 'type',
+        enumValues: ChangeType.values)
+    ..aI(4, _omitFieldNames ? '' : 'additions')
+    ..aI(5, _omitFieldNames ? '' : 'deletions')
+    ..aOB(6, _omitFieldNames ? '' : 'binary')
+    ..aOS(7, _omitFieldNames ? '' : 'webUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FileChange clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FileChange copyWith(void Function(FileChange) updates) =>
+      super.copyWith((message) => updates(message as FileChange)) as FileChange;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FileChange() / FileChange.new instead')
+  static FileChange create() => FileChange._();
+  static $pb.GeneratedMessage $_createMessage() => FileChange._();
+  @$core.override
+  FileChange createEmptyInstance() => FileChange._();
+  @$core.pragma('dart2js:noInline')
+  static FileChange getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FileChange>(FileChange.$_createMessage);
+  static FileChange? _defaultInstance;
+
+  /// The path after the commit; for a deleted file the path it had.
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// The path before a rename.
+  @$pb.TagNumber(2)
+  $core.String get oldPath => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set oldPath($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOldPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOldPath() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  ChangeType get type => $_getN(2);
+  @$pb.TagNumber(3)
+  set type(ChangeType value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasType() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearType() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get additions => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set additions($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAdditions() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAdditions() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get deletions => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set deletions($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDeletions() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDeletions() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get binary => $_getBF(5);
+  @$pb.TagNumber(6)
+  set binary($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBinary() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBinary() => $_clearField(6);
+
+  /// The file at that commit on the git host; empty for deleted files and
+  /// without a host.
+  @$pb.TagNumber(7)
+  $core.String get webUrl => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set webUrl($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWebUrl() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWebUrl() => $_clearField(7);
+}
+
+class GetCommitRequest extends $pb.GeneratedMessage {
+  factory GetCommitRequest({
+    $core.String? notebookId,
+    $core.String? hash,
+  }) {
+    final result = GetCommitRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (hash != null) result.hash = hash;
+    return result;
+  }
+
+  GetCommitRequest._();
+
+  factory GetCommitRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetCommitRequest()..mergeFromBuffer(data, registry);
+  factory GetCommitRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetCommitRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetCommitRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetCommitRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetCommitRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetCommitRequest copyWith(void Function(GetCommitRequest) updates) =>
+      super.copyWith((message) => updates(message as GetCommitRequest))
+          as GetCommitRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetCommitRequest() / GetCommitRequest.new instead')
+  static GetCommitRequest create() => GetCommitRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetCommitRequest._();
+  @$core.override
+  GetCommitRequest createEmptyInstance() => GetCommitRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetCommitRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetCommitRequest>(
+          GetCommitRequest.$_createMessage);
+  static GetCommitRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+}
+
+class GetCommitResponse extends $pb.GeneratedMessage {
+  factory GetCommitResponse({
+    Commit? commit,
+    $core.Iterable<FileChange>? files,
+  }) {
+    final result = GetCommitResponse._();
+    if (commit != null) result.commit = commit;
+    if (files != null) result.files.addAll(files);
+    return result;
+  }
+
+  GetCommitResponse._();
+
+  factory GetCommitResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetCommitResponse()..mergeFromBuffer(data, registry);
+  factory GetCommitResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetCommitResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetCommitResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetCommitResponse.$_createMessage)
+    ..aOM<Commit>(1, _omitFieldNames ? '' : 'commit',
+        subBuilder: Commit.$_createMessage)
+    ..pPM<FileChange>(2, _omitFieldNames ? '' : 'files',
+        subBuilder: FileChange.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetCommitResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetCommitResponse copyWith(void Function(GetCommitResponse) updates) =>
+      super.copyWith((message) => updates(message as GetCommitResponse))
+          as GetCommitResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetCommitResponse() / GetCommitResponse.new instead')
+  static GetCommitResponse create() => GetCommitResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetCommitResponse._();
+  @$core.override
+  GetCommitResponse createEmptyInstance() => GetCommitResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetCommitResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetCommitResponse>(
+          GetCommitResponse.$_createMessage);
+  static GetCommitResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Commit get commit => $_getN(0);
+  @$pb.TagNumber(1)
+  set commit(Commit value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommit() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommit() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Commit ensureCommit() => $_ensure(0);
+
+  /// Sorted by path.
+  @$pb.TagNumber(2)
+  $pb.PbList<FileChange> get files => $_getList(1);
+}
+
+class GetFileDiffRequest extends $pb.GeneratedMessage {
+  factory GetFileDiffRequest({
+    $core.String? notebookId,
+    $core.String? hash,
+    $core.String? path,
+    $core.bool? wholeFile,
+  }) {
+    final result = GetFileDiffRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (hash != null) result.hash = hash;
+    if (path != null) result.path = path;
+    if (wholeFile != null) result.wholeFile = wholeFile;
+    return result;
+  }
+
+  GetFileDiffRequest._();
+
+  factory GetFileDiffRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFileDiffRequest()..mergeFromBuffer(data, registry);
+  factory GetFileDiffRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFileDiffRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetFileDiffRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetFileDiffRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..aOS(3, _omitFieldNames ? '' : 'path')
+    ..aOB(4, _omitFieldNames ? '' : 'wholeFile')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFileDiffRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFileDiffRequest copyWith(void Function(GetFileDiffRequest) updates) =>
+      super.copyWith((message) => updates(message as GetFileDiffRequest))
+          as GetFileDiffRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetFileDiffRequest() / GetFileDiffRequest.new instead')
+  static GetFileDiffRequest create() => GetFileDiffRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetFileDiffRequest._();
+  @$core.override
+  GetFileDiffRequest createEmptyInstance() => GetFileDiffRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetFileDiffRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetFileDiffRequest>(
+          GetFileDiffRequest.$_createMessage);
+  static GetFileDiffRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+
+  /// The path after the commit, as in FileChange.
+  @$pb.TagNumber(3)
+  $core.String get path => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set path($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPath() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPath() => $_clearField(3);
+
+  /// All lines instead of the changes with three lines around them.
+  @$pb.TagNumber(4)
+  $core.bool get wholeFile => $_getBF(3);
+  @$pb.TagNumber(4)
+  set wholeFile($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWholeFile() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWholeFile() => $_clearField(4);
+}
+
+class DiffLine extends $pb.GeneratedMessage {
+  factory DiffLine({
+    DiffLineKind? kind,
+    $core.int? oldLine,
+    $core.int? newLine,
+    $core.String? text,
+    $core.int? skipped,
+  }) {
+    final result = DiffLine._();
+    if (kind != null) result.kind = kind;
+    if (oldLine != null) result.oldLine = oldLine;
+    if (newLine != null) result.newLine = newLine;
+    if (text != null) result.text = text;
+    if (skipped != null) result.skipped = skipped;
+    return result;
+  }
+
+  DiffLine._();
+
+  factory DiffLine.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DiffLine()..mergeFromBuffer(data, registry);
+  factory DiffLine.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DiffLine()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DiffLine',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DiffLine.$_createMessage)
+    ..aE<DiffLineKind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: DiffLineKind.values)
+    ..aI(2, _omitFieldNames ? '' : 'oldLine')
+    ..aI(3, _omitFieldNames ? '' : 'newLine')
+    ..aOS(4, _omitFieldNames ? '' : 'text')
+    ..aI(5, _omitFieldNames ? '' : 'skipped')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DiffLine clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DiffLine copyWith(void Function(DiffLine) updates) =>
+      super.copyWith((message) => updates(message as DiffLine)) as DiffLine;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DiffLine() / DiffLine.new instead')
+  static DiffLine create() => DiffLine._();
+  static $pb.GeneratedMessage $_createMessage() => DiffLine._();
+  @$core.override
+  DiffLine createEmptyInstance() => DiffLine._();
+  @$core.pragma('dart2js:noInline')
+  static DiffLine getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DiffLine>(DiffLine.$_createMessage);
+  static DiffLine? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DiffLineKind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(DiffLineKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// Line numbers from 1 before and after the commit; 0 for the side the
+  /// line is not on.
+  @$pb.TagNumber(2)
+  $core.int get oldLine => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set oldLine($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOldLine() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOldLine() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get newLine => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set newLine($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNewLine() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNewLine() => $_clearField(3);
+
+  /// Without the line break.
+  @$pb.TagNumber(4)
+  $core.String get text => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set text($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasText() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearText() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get skipped => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set skipped($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSkipped() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSkipped() => $_clearField(5);
+}
+
+class GetFileDiffResponse extends $pb.GeneratedMessage {
+  factory GetFileDiffResponse({
+    FileChange? change,
+    $core.Iterable<DiffLine>? lines,
+  }) {
+    final result = GetFileDiffResponse._();
+    if (change != null) result.change = change;
+    if (lines != null) result.lines.addAll(lines);
+    return result;
+  }
+
+  GetFileDiffResponse._();
+
+  factory GetFileDiffResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFileDiffResponse()..mergeFromBuffer(data, registry);
+  factory GetFileDiffResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFileDiffResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetFileDiffResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetFileDiffResponse.$_createMessage)
+    ..aOM<FileChange>(1, _omitFieldNames ? '' : 'change',
+        subBuilder: FileChange.$_createMessage)
+    ..pPM<DiffLine>(2, _omitFieldNames ? '' : 'lines',
+        subBuilder: DiffLine.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFileDiffResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFileDiffResponse copyWith(void Function(GetFileDiffResponse) updates) =>
+      super.copyWith((message) => updates(message as GetFileDiffResponse))
+          as GetFileDiffResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use GetFileDiffResponse() / GetFileDiffResponse.new instead')
+  static GetFileDiffResponse create() => GetFileDiffResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetFileDiffResponse._();
+  @$core.override
+  GetFileDiffResponse createEmptyInstance() => GetFileDiffResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetFileDiffResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetFileDiffResponse>(
+          GetFileDiffResponse.$_createMessage);
+  static GetFileDiffResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  FileChange get change => $_getN(0);
+  @$pb.TagNumber(1)
+  set change(FileChange value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChange() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChange() => $_clearField(1);
+  @$pb.TagNumber(1)
+  FileChange ensureChange() => $_ensure(0);
+
+  /// Empty for binary files and when nothing changed in the text.
+  @$pb.TagNumber(2)
+  $pb.PbList<DiffLine> get lines => $_getList(1);
+}
+
+class CheckoutRequest extends $pb.GeneratedMessage {
+  factory CheckoutRequest({
+    $core.String? notebookId,
+    $core.String? hash,
+  }) {
+    final result = CheckoutRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (hash != null) result.hash = hash;
+    return result;
+  }
+
+  CheckoutRequest._();
+
+  factory CheckoutRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckoutRequest()..mergeFromBuffer(data, registry);
+  factory CheckoutRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckoutRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckoutRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CheckoutRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckoutRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckoutRequest copyWith(void Function(CheckoutRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckoutRequest))
+          as CheckoutRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckoutRequest() / CheckoutRequest.new instead')
+  static CheckoutRequest create() => CheckoutRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckoutRequest._();
+  @$core.override
+  CheckoutRequest createEmptyInstance() => CheckoutRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckoutRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CheckoutRequest>(
+          CheckoutRequest.$_createMessage);
+  static CheckoutRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// The commit to show; empty to go back to the latest version.
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+}
+
+class CheckoutResponse extends $pb.GeneratedMessage {
+  factory CheckoutResponse({
+    SyncStatus? status,
+  }) {
+    final result = CheckoutResponse._();
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  CheckoutResponse._();
+
+  factory CheckoutResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckoutResponse()..mergeFromBuffer(data, registry);
+  factory CheckoutResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckoutResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckoutResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CheckoutResponse.$_createMessage)
+    ..aOM<SyncStatus>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: SyncStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckoutResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckoutResponse copyWith(void Function(CheckoutResponse) updates) =>
+      super.copyWith((message) => updates(message as CheckoutResponse))
+          as CheckoutResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckoutResponse() / CheckoutResponse.new instead')
+  static CheckoutResponse create() => CheckoutResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CheckoutResponse._();
+  @$core.override
+  CheckoutResponse createEmptyInstance() => CheckoutResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CheckoutResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CheckoutResponse>(
+          CheckoutResponse.$_createMessage);
+  static CheckoutResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SyncStatus get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(SyncStatus value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SyncStatus ensureStatus() => $_ensure(0);
+}
+
+class RestoreRequest extends $pb.GeneratedMessage {
+  factory RestoreRequest({
+    $core.String? notebookId,
+    $core.String? hash,
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = RestoreRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (hash != null) result.hash = hash;
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  RestoreRequest._();
+
+  factory RestoreRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreRequest()..mergeFromBuffer(data, registry);
+  factory RestoreRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RestoreRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RestoreRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..pPS(3, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreRequest copyWith(void Function(RestoreRequest) updates) =>
+      super.copyWith((message) => updates(message as RestoreRequest))
+          as RestoreRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RestoreRequest() / RestoreRequest.new instead')
+  static RestoreRequest create() => RestoreRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreRequest._();
+  @$core.override
+  RestoreRequest createEmptyInstance() => RestoreRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RestoreRequest>(
+          RestoreRequest.$_createMessage);
+  static RestoreRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+
+  /// The files to bring back; empty for the whole notebook. A file that did
+  /// not exist at the commit is deleted.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get paths => $_getList(2);
+}
+
+class RestoreResponse extends $pb.GeneratedMessage {
+  factory RestoreResponse({
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = RestoreResponse._();
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  RestoreResponse._();
+
+  factory RestoreResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreResponse()..mergeFromBuffer(data, registry);
+  factory RestoreResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RestoreResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RestoreResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreResponse copyWith(void Function(RestoreResponse) updates) =>
+      super.copyWith((message) => updates(message as RestoreResponse))
+          as RestoreResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RestoreResponse() / RestoreResponse.new instead')
+  static RestoreResponse create() => RestoreResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreResponse._();
+  @$core.override
+  RestoreResponse createEmptyInstance() => RestoreResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RestoreResponse>(
+          RestoreResponse.$_createMessage);
+  static RestoreResponse? _defaultInstance;
+
+  /// The files that changed; empty when they already were like that.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get paths => $_getList(0);
 }
 
 const $core.bool _omitFieldNames =

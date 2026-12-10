@@ -32,7 +32,13 @@ service Githeft {
   rpc RenameNote(RenameNoteRequest) returns (Note);
   // Deletes a note, or any other file such as an attachment.
   rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
+  // Moves notes (or other files) into a folder, in one commit.
+  rpc MoveNotes(MoveNotesRequest) returns (MoveNotesResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  // Renames or moves a folder with everything in it.
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  // Deletes a folder with everything in it.
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
   // Pins a note or changes its editor type, stored in the front matter like
   // GitJournal does (pinned: true, type: Checklist).
@@ -41,6 +47,8 @@ service Githeft {
   // Images and other files next to the notes.
   rpc AddAttachment(AddAttachmentRequest) returns (AddAttachmentResponse);
   rpc GetFile(GetFileRequest) returns (GetFileResponse);
+  // The notebook's files as a ZIP archive, without the git history.
+  rpc ExportZip(ExportZipRequest) returns (ExportZipResponse);
 
   // Links between notes: [[wiki links]] and relative Markdown links.
   rpc ResolveLink(ResolveLinkRequest) returns (ResolveLinkResponse);
@@ -69,6 +77,21 @@ service Githeft {
   // Applies an export: notebooks that exist here (same remote or folder) get
   // the exported settings, the others are cloned or opened.
   rpc ImportSettings(ImportSettingsRequest) returns (ImportSettingsResponse);
+
+  // History: the commits of a notebook or of one file, what each changed
+  // and the files as they were (GetFile with a commit).
+  rpc ListCommits(ListCommitsRequest) returns (ListCommitsResponse);
+  rpc GetCommit(GetCommitRequest) returns (GetCommitResponse);
+  rpc GetFileDiff(GetFileDiffRequest) returns (GetFileDiffResponse);
+  // Shows the whole notebook as it was at an older commit: its files become
+  // that commit's (a detached HEAD), and it is read only and does not sync
+  // until the latest version is checked out again. Uncommitted changes are
+  // committed first, so nothing gets lost.
+  rpc Checkout(CheckoutRequest) returns (CheckoutResponse);
+  // Brings back files, or the whole notebook, as they were at a commit, in
+  // a new commit on top of the latest one. A checked out older commit is
+  // left first.
+  rpc Restore(RestoreRequest) returns (RestoreResponse);
 }
 
 enum AuthType {
@@ -113,6 +136,56 @@ message Notebook {
   NewNoteName new_note_name = 7;
   // Folder new notes go into, relative to the notebook root.
   string default_folder = 8;
+  // Extensions of the files that are notes, like ".md". Responses always
+  // have them; empty in a request means .md, .markdown and .txt. New notes
+  // get the first one.
+  repeated string note_extensions = 9;
+  // Where a note's title comes from.
+  TitleFrom title_from = 10;
+  // How the front matter of notes is written.
+  FrontMatter front_matter = 11;
+  // The repository's page on its git host (GitHub, GitLab, Codeberg, …) and
+  // the host's name; empty when the remote is not on a known web host.
+  string web_url = 12;
+  string web_name = 13;
+}
+
+enum TitleFrom {
+  TITLE_FROM_UNSPECIFIED = 0;
+  // The first "# Heading", else the front matter title, else the file name.
+  TITLE_FROM_HEADING = 1;
+  // The front matter title, else the first heading, else the file name.
+  TITLE_FROM_FRONT_MATTER = 2;
+  TITLE_FROM_FILE_NAME = 3;
+}
+
+message FrontMatter {
+  // New notes get no front matter unless they have tags or a type.
+  bool disabled = 1;
+  // Keys of the dates and tags; responses fill in the defaults created,
+  // modified and tags.
+  string created_key = 2;
+  string modified_key = 3;
+  string tags_key = 4;
+  // How new notes get their dates. Notes keep the format they already use.
+  DateFormat date_format = 5;
+  // YAML lines every new note gets, like "author: me".
+  string extra = 6;
+}
+
+enum DateFormat {
+  DATE_FORMAT_UNSPECIFIED = 0;
+  // 2026-08-26T19:27:20
+  DATE_FORMAT_ISO8601 = 1;
+  // 2026-08-26T19:27:20+02:00
+  DATE_FORMAT_ISO8601_ZONE = 2;
+  // Seconds since 1970.
+  DATE_FORMAT_UNIX = 3;
+  DATE_FORMAT_UNIX_MS = 4;
+  // 2026-08-26
+  DATE_FORMAT_DATE = 5;
+  // No dates; the file's modification time stands in.
+  DATE_FORMAT_NONE = 6;
 }
 
 enum NewNoteName {
@@ -263,6 +336,8 @@ message ListNotesRequest {
   // Only notes with this tag.
   string tag = 5;
   SortOrder sort = 6;
+  // The other way round: oldest first, Z to A.
+  bool reverse = 7;
 }
 
 message ListNotesResponse {
@@ -288,6 +363,10 @@ message Note {
   // Changes whenever the file changes, to detect edits from a sync while
   // the note was open.
   string revision = 4;
+  // The tags in the front matter, without the #tags in the text.
+  repeated string front_matter_tags = 5;
+  // The file on the git host's web site, as last synced; empty without one.
+  string web_url = 6;
 }
 
 message GetNoteRequest {
@@ -346,6 +425,8 @@ message AddAttachmentResponse {
 message GetFileRequest {
   string notebook_id = 1;
   string path = 2;
+  // The file as it was at this commit instead of now.
+  string commit = 3;
 }
 
 message GetFileResponse {
@@ -492,9 +573,48 @@ message RenameNoteRequest {
 message DeleteNoteRequest {
   string notebook_id = 1;
   string path = 2;
+  // Several at once, in one commit, instead of path.
+  repeated string paths = 3;
 }
 
 message DeleteNoteResponse {}
+
+message MoveNotesRequest {
+  string notebook_id = 1;
+  repeated string paths = 2;
+  // Target folder, "" being the root.
+  string folder = 3;
+}
+
+message MoveNotesResponse {
+  // The new paths, in the order of the request.
+  repeated string paths = 1;
+}
+
+message RenameFolderRequest {
+  string notebook_id = 1;
+  string path = 2;
+  // New path relative to the notebook root; it must not exist yet.
+  string new_path = 3;
+}
+
+message RenameFolderResponse {}
+
+message DeleteFolderRequest {
+  string notebook_id = 1;
+  string path = 2;
+}
+
+message DeleteFolderResponse {}
+
+message ExportZipRequest {
+  string notebook_id = 1;
+}
+
+message ExportZipResponse {
+  bytes data = 1;
+  string file_name = 2;
+}
 
 message CreateFolderRequest {
   string notebook_id = 1;
@@ -553,6 +673,9 @@ message SyncStatus {
   repeated string changed_paths = 6;
   // Conflict copies the last sync created.
   repeated string conflicts = 7;
+  // Set while an older commit is checked out (Checkout): the notebook shows
+  // that version, read only, and does not sync.
+  Commit checked_out = 8;
 }
 
 message ExportSettingsRequest {
@@ -604,4 +727,129 @@ message ImportSettingsResponse {
   bool had_secrets = 3;
   // The app's preferences from the file, for the app to apply.
   map<string, string> app = 4;
+}
+
+message Commit {
+  string hash = 1;
+  // First line of the message, and the rest.
+  string subject = 2;
+  string body = 3;
+  Author author = 4;
+  // Unix seconds, when the author made it.
+  int64 time = 5;
+  repeated string parents = 6;
+  // Made here and not synced yet.
+  bool local = 7;
+  // The commit on the git host's web site; empty without one, or when it is
+  // not synced yet.
+  string web_url = 8;
+}
+
+message ListCommitsRequest {
+  string notebook_id = 1;
+  // Only the commits that changed this file.
+  string path = 2;
+  // Skips that many, for the next page.
+  int32 offset = 3;
+  // At most that many; 0 means 50.
+  int32 limit = 4;
+}
+
+message ListCommitsResponse {
+  // Newest first.
+  repeated Commit commits = 1;
+  // There are older ones.
+  bool more = 2;
+}
+
+enum ChangeType {
+  CHANGE_TYPE_UNSPECIFIED = 0;
+  CHANGE_TYPE_ADDED = 1;
+  CHANGE_TYPE_MODIFIED = 2;
+  CHANGE_TYPE_DELETED = 3;
+  CHANGE_TYPE_RENAMED = 4;
+}
+
+// A file a commit changed, compared with its first parent.
+message FileChange {
+  // The path after the commit; for a deleted file the path it had.
+  string path = 1;
+  // The path before a rename.
+  string old_path = 2;
+  ChangeType type = 3;
+  int32 additions = 4;
+  int32 deletions = 5;
+  bool binary = 6;
+  // The file at that commit on the git host; empty for deleted files and
+  // without a host.
+  string web_url = 7;
+}
+
+message GetCommitRequest {
+  string notebook_id = 1;
+  string hash = 2;
+}
+
+message GetCommitResponse {
+  Commit commit = 1;
+  // Sorted by path.
+  repeated FileChange files = 2;
+}
+
+message GetFileDiffRequest {
+  string notebook_id = 1;
+  string hash = 2;
+  // The path after the commit, as in FileChange.
+  string path = 3;
+  // All lines instead of the changes with three lines around them.
+  bool whole_file = 4;
+}
+
+enum DiffLineKind {
+  DIFF_LINE_KIND_UNSPECIFIED = 0;
+  DIFF_LINE_KIND_SAME = 1;
+  DIFF_LINE_KIND_ADDED = 2;
+  DIFF_LINE_KIND_REMOVED = 3;
+  // Unchanged lines left out; skipped says how many.
+  DIFF_LINE_KIND_SKIPPED = 4;
+}
+
+message DiffLine {
+  DiffLineKind kind = 1;
+  // Line numbers from 1 before and after the commit; 0 for the side the
+  // line is not on.
+  int32 old_line = 2;
+  int32 new_line = 3;
+  // Without the line break.
+  string text = 4;
+  int32 skipped = 5;
+}
+
+message GetFileDiffResponse {
+  FileChange change = 1;
+  // Empty for binary files and when nothing changed in the text.
+  repeated DiffLine lines = 2;
+}
+
+message CheckoutRequest {
+  string notebook_id = 1;
+  // The commit to show; empty to go back to the latest version.
+  string hash = 2;
+}
+
+message CheckoutResponse {
+  SyncStatus status = 1;
+}
+
+message RestoreRequest {
+  string notebook_id = 1;
+  string hash = 2;
+  // The files to bring back; empty for the whole notebook. A file that did
+  // not exist at the commit is deleted.
+  repeated string paths = 3;
+}
+
+message RestoreResponse {
+  // The files that changed; empty when they already were like that.
+  repeated string paths = 1;
 }

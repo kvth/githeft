@@ -47,12 +47,20 @@ String formatDay(DateTime d) {
   return '${long[d.weekday - 1]}, ${d.day} ${_monthNames[d.month - 1]} ${d.year}';
 }
 
-/// The callbacks every view needs.
+/// The callbacks every view needs, and which notes are selected.
 class NoteActions {
-  const NoteActions({required this.open, required this.more});
+  const NoteActions({required this.open, required this.select, this.selected = const {}});
 
+  /// A tap.
   final ValueChanged<NoteSummary> open;
-  final ValueChanged<NoteSummary> more;
+
+  /// A long press.
+  final ValueChanged<NoteSummary> select;
+
+  /// Paths of the selected notes.
+  final Set<String> selected;
+
+  bool isSelected(NoteSummary n) => selected.contains(n.path);
 }
 
 /// The slivers for [notes] in [view] (all views but the calendar): pinned
@@ -140,8 +148,9 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-Widget _typeIcon(BuildContext context, NoteSummary n) {
+Widget _typeIcon(BuildContext context, NoteSummary n, {bool selected = false}) {
   final colors = Theme.of(context).colorScheme;
+  if (selected) return Icon(Icons.check_circle, size: 18, color: colors.primary);
   if (n.conflict) return Icon(Icons.call_split, size: 18, color: colors.error);
   return switch (n.type) {
     NoteType.NOTE_TYPE_CHECKLIST => Icon(Icons.checklist, size: 18, color: colors.primary),
@@ -167,7 +176,8 @@ class NoteTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final icon = _typeIcon(context, note);
+    final selected = actions.isSelected(note);
+    final icon = _typeIcon(context, note, selected: selected);
     final when = journal
         ? () {
             final d = fromUnix(note.type == NoteType.NOTE_TYPE_JOURNAL ? note.created : note.modified);
@@ -176,53 +186,56 @@ class NoteTile extends StatelessWidget {
         : formatDate(note.modified.toInt());
     final showTitle = !(journal && note.type == NoteType.NOTE_TYPE_JOURNAL);
     final meta = _meta(note);
-    return InkWell(
-      onTap: () => actions.open(note),
-      onLongPress: () => actions.more(note),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (icon is! SizedBox) Padding(padding: const EdgeInsets.only(right: 6), child: icon),
-                Expanded(
-                  child: showTitle
-                      ? Text(
-                          note.title,
-                          style: theme.textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Text(
-                          note.excerpt,
-                          style: theme.textTheme.bodyLarge,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                ),
-                const SizedBox(width: 8),
-                if (note.pinned) Icon(Icons.push_pin, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                Text(when, style: muted),
-              ],
-            ),
-            if (showTitle && note.excerpt.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  note.excerpt,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
+    return Material(
+      color: selected ? theme.colorScheme.secondaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: () => actions.open(note),
+        onLongPress: () => actions.select(note),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (icon is! SizedBox) Padding(padding: const EdgeInsets.only(right: 6), child: icon),
+                  Expanded(
+                    child: showTitle
+                        ? Text(
+                            note.title,
+                            style: theme.textTheme.titleMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : Text(
+                            note.excerpt,
+                            style: theme.textTheme.bodyLarge,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (note.pinned) Icon(Icons.push_pin, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                  Text(when, style: muted),
+                ],
               ),
-            if (meta.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(meta, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-          ],
+              if (showTitle && note.excerpt.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    note.excerpt,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              if (meta.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(meta, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -239,12 +252,14 @@ class NoteGridTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final icon = _typeIcon(context, note);
+    final selected = actions.isSelected(note);
+    final icon = _typeIcon(context, note, selected: selected);
     return Card.outlined(
       clipBehavior: Clip.antiAlias,
+      color: selected ? theme.colorScheme.secondaryContainer : null,
       child: InkWell(
         onTap: () => actions.open(note),
-        onLongPress: () => actions.more(note),
+        onLongPress: () => actions.select(note),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -291,13 +306,15 @@ class NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final icon = _typeIcon(context, note);
+    final selected = actions.isSelected(note);
+    final icon = _typeIcon(context, note, selected: selected);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      color: selected ? theme.colorScheme.secondaryContainer : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => actions.open(note),
-        onLongPress: () => actions.more(note),
+        onLongPress: () => actions.select(note),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

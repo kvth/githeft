@@ -9,19 +9,60 @@ import (
 	"unicode"
 )
 
-// Extensions of the files that count as notes.
+// Extensions of the files that count as notes unless a notebook says
+// otherwise.
 var Extensions = []string{".md", ".markdown", ".txt"}
 
-// IsNote reports whether a file name has a note extension.
-func IsNote(name string) bool {
+// IsNote reports whether a file name has one of the note extensions exts.
+func IsNote(name string, exts []string) bool {
 	ext := strings.ToLower(path.Ext(name))
-	for _, e := range Extensions {
+	for _, e := range exts {
 		if ext == e {
 			return true
 		}
 	}
 	return false
 }
+
+// Options say how notes are read and written. The zero value gives the
+// defaults.
+type Options struct {
+	// TitleFrom is TitleHeading (also ""), TitleFrontMatter or
+	// TitleFileName.
+	TitleFrom string
+	// Front matter keys; empty means created, modified and tags.
+	CreatedKey, ModifiedKey, TagsKey string
+	// DateLayout is how new notes get their dates: a layout for
+	// FormatTime, "" for the default or DateNone for no dates.
+	DateLayout string
+	// NoFrontMatter: new notes only get one for tags or a type.
+	NoFrontMatter bool
+	// Extra holds YAML lines every new note gets.
+	Extra string
+}
+
+// Where titles come from.
+const (
+	TitleHeading     = "heading"
+	TitleFrontMatter = "frontmatter"
+	TitleFileName    = "filename"
+)
+
+// DateNone as DateLayout writes no dates.
+const DateNone = "none"
+
+func or(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+func (o Options) created() string  { return or(o.CreatedKey, "created") }
+func (o Options) modified() string { return or(o.ModifiedKey, "modified") }
+
+// Tags is the front matter key of the tags.
+func (o Options) Tags() string { return or(o.TagsKey, "tags") }
 
 // Info is what the note list shows.
 type Info struct {
@@ -66,31 +107,45 @@ var inlineTag = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/
 // Describe extracts title, tags, dates and an excerpt from a note's text.
 // name is the file name, the title of last resort; fileTime stands in for
 // missing dates.
-func Describe(name, raw string, fileTime time.Time) Info {
+func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	doc := Parse(raw)
 	info := Info{Created: fileTime, Modified: fileTime}
-	if v, ok := doc.Get("created"); ok {
+	if v, ok := doc.Get(o.created()); ok {
 		if t, _, ok := ParseTime(v); ok {
 			info.Created = t
 		}
 	}
-	if v, ok := doc.Get("modified"); ok {
+	if v, ok := doc.Get(o.modified()); ok {
 		if t, _, ok := ParseTime(v); ok {
 			info.Modified = t
 		}
 	}
 
-	headingLine := -1
 	lines := strings.Split(doc.Body, "\n")
-	if v, ok := doc.Get("title"); ok && strings.TrimSpace(v) != "" {
-		info.Title = strings.TrimSpace(v)
-	} else {
-		for i, l := range lines {
-			if strings.HasPrefix(l, "# ") {
-				info.Title = strings.TrimSpace(strings.TrimRight(l[2:], "# \r"))
-				headingLine = i
-				break
-			}
+	headingLine, heading := -1, ""
+	for i, l := range lines {
+		if strings.HasPrefix(l, "# ") {
+			heading = strings.TrimSpace(strings.TrimRight(l[2:], "# \r"))
+			headingLine = i
+			break
+		}
+	}
+	frontTitle, _ := doc.Get("title")
+	frontTitle = strings.TrimSpace(frontTitle)
+	switch o.TitleFrom {
+	case TitleFileName:
+		headingLine = -1
+	case TitleFrontMatter:
+		info.Title = frontTitle
+		if info.Title != "" {
+			headingLine = -1
+		} else {
+			info.Title = heading
+		}
+	default:
+		info.Title = heading
+		if info.Title == "" {
+			info.Title = frontTitle
 		}
 	}
 	if v, ok := doc.Get("pinned"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
@@ -106,7 +161,7 @@ func Describe(name, raw string, fileTime time.Time) Info {
 			}
 		}
 	}
-	if info.Title == "" && info.Type == TypeJournal {
+	if info.Title == "" && info.Type == TypeJournal && o.TitleFrom != TitleFileName {
 		info.Title = info.Created.Format("Mon 2 Jan 2006, 15:04")
 	}
 	if info.Title == "" {
@@ -138,7 +193,7 @@ func Describe(name, raw string, fileTime time.Time) Info {
 			info.Tags = append(info.Tags, t)
 		}
 	}
-	for _, t := range doc.Tags() {
+	for _, t := range doc.Tags(o.Tags()) {
 		add(t)
 	}
 	inCode := false
@@ -185,37 +240,63 @@ func truncate(s string, n int) string {
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 
-// New returns the text of a new note: front matter with the dates and tags,
-// then the body.
-func New(body string, tags []string, now time.Time) string {
-	doc := Doc{HasFront: true}
-	created := FormatTime(now, "")
-	doc.Set("created", created)
-	doc.Set("modified", created)
-	doc.SetTags(tags)
-	if body != "" && !strings.HasPrefix(body, "\n") {
+// New returns the text of a new note: front matter with the dates, tags
+// and extra lines, then the body.
+func New(body string, tags []string, now time.Time, o Options) string {
+	var doc Doc
+	if !o.NoFrontMatter {
+		if o.DateLayout != DateNone {
+			created := FormatTime(now, o.DateLayout)
+			doc.Set(o.created(), created)
+			doc.Set(o.modified(), created)
+		}
+		if extra := strings.TrimSpace(o.Extra); extra != "" {
+			doc.Front += extra + "\n"
+		}
+	}
+	doc.SetTags(o.Tags(), tags)
+	doc.HasFront = doc.Front != ""
+	if doc.HasFront && body != "" && !strings.HasPrefix(body, "\n") {
 		body = "\n" + body
 	}
 	doc.Body = body
 	return doc.String()
 }
 
-// FileName picks a file name for a new note from its body: the first
-// heading or line, else the date and time like 20260826T192720.
-func FileName(body string, byTitle bool, now time.Time) string {
+// FileName picks a file name with the extension ext for a new note from
+// its body: the first heading, else the first line, in lower case with _
+// for spaces (my_note.md); else, or without byTitle, the date and time like
+// 20260826T192720.
+func FileName(body string, byTitle bool, now time.Time, ext string) string {
 	if byTitle {
-		for _, l := range strings.Split(body, "\n") {
+		lines := strings.Split(body, "\n")
+		for _, l := range lines {
+			if strings.HasPrefix(l, "# ") {
+				if name := slug(l[2:]); name != "" {
+					return name + ext
+				}
+				break
+			}
+		}
+		for _, l := range lines {
 			l = strings.TrimSpace(markup.ReplaceAllString(l, ""))
 			if l == "" {
 				continue
 			}
-			if name := sanitize(l); name != "" {
-				return name + ".md"
+			if name := slug(l); name != "" {
+				return name + ext
 			}
 			break
 		}
 	}
-	return now.Format("20060102T150405") + ".md"
+	return now.Format("20060102T150405") + ext
+}
+
+// slug turns a title into a file name: "My Note: Ideas" is my_note_ideas.
+func slug(title string) string {
+	name := sanitize(strings.TrimRight(strings.TrimSpace(title), "#"))
+	name = strings.ReplaceAll(strings.ToLower(name), " ", "_")
+	return strings.Trim(name, "_")
 }
 
 // markup matches what starts a Markdown line but is no part of its text:

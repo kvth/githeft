@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
+	"github.com/kvth/githeft/internal/config"
 	"github.com/kvth/githeft/internal/notes"
 )
 
@@ -26,10 +27,11 @@ type indexed struct {
 }
 
 // index describes every note of a notebook, from the cache where possible.
-func (b *book) index(root string) ([]indexed, error) {
+func (b *book) index(nb config.Notebook) ([]indexed, error) {
 	var all []indexed
-	err := walk(root, func(rel, full string, fi fs.FileInfo) {
-		if info, err := b.cache.get(rel, full, fi); err == nil {
+	opts := noteOptions(nb)
+	err := walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
+		if info, err := b.cache.get(rel, full, fi, opts); err == nil {
 			all = append(all, indexed{rel, info})
 		}
 	}, nil)
@@ -40,7 +42,7 @@ func (b *book) index(root string) ([]indexed, error) {
 // Markdown link href (relative to from's folder, URL-escaped) or the text of
 // a [[wiki link]]: a path, a file name without extension or a title. Notes
 // in from's own folder win when names repeat.
-func resolve(all []indexed, from, target string) string {
+func resolve(all []indexed, from, target string, exts []string) string {
 	target = strings.TrimSpace(target)
 	if !notes.LocalLink(target) {
 		return ""
@@ -66,7 +68,7 @@ func resolve(all []indexed, from, target string) string {
 		if exists[c] {
 			return c
 		}
-		for _, ext := range notes.Extensions {
+		for _, ext := range exts {
 			if exists[c+ext] {
 				return c + ext
 			}
@@ -108,11 +110,11 @@ func (s *Service) ResolveLink(ctx context.Context, req *connect.Request[v1.Resol
 	if err != nil {
 		return nil, err
 	}
-	all, err := b.index(nb.Path)
+	all, err := b.index(nb)
 	if err != nil {
 		return nil, err
 	}
-	return ok(&v1.ResolveLinkResponse{Path: resolve(all, from, req.Msg.Target)})
+	return ok(&v1.ResolveLinkResponse{Path: resolve(all, from, req.Msg.Target, extensions(nb))})
 }
 
 func (s *Service) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
@@ -124,23 +126,24 @@ func (s *Service) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetB
 	if err != nil {
 		return nil, err
 	}
-	all, err := b.index(nb.Path)
+	all, err := b.index(nb)
 	if err != nil {
 		return nil, err
 	}
 	res := &v1.GetBacklinksResponse{}
+	exts := extensions(nb)
 	for _, n := range all {
 		if n.rel == target {
 			continue
 		}
 		for _, l := range n.info.Links {
-			if resolve(all, n.rel, l) == target {
+			if resolve(all, n.rel, l, exts) == target {
 				res.Notes = append(res.Notes, summary(n.rel, n.info))
 				break
 			}
 		}
 	}
-	sortNotes(res.Notes, v1.SortOrder_SORT_ORDER_MODIFIED_DESC)
+	sortNotes(res.Notes, v1.SortOrder_SORT_ORDER_MODIFIED_DESC, false)
 	return ok(res)
 }
 
@@ -185,7 +188,7 @@ func isImage(name string) bool {
 
 func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	m := req.Msg
-	nb, b, err := s.notebook(m.NotebookId)
+	nb, b, err := s.writable(m.NotebookId)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +206,7 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 		if err != nil {
 			return nil, err
 		}
-		folder = path.Dir(notePath)
+		folder = strings.TrimPrefix(path.Dir(notePath), ".")
 	} else if folder == "" {
 		folder = nb.DefaultFolder
 	}
@@ -216,7 +219,7 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 			return nil, invalid("%q is not a usable file name", m.FileName)
 		}
 	}
-	rel := unique(nb.Path, path.Join(folder, name))
+	rel := unique(nb.Path, path.Join(folder, name), " ")
 	if err := writeFile(nb.Path, rel, m.Data); err != nil {
 		return nil, err
 	}
@@ -232,13 +235,21 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 }
 
 func (s *Service) GetFile(ctx context.Context, req *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error) {
-	nb, _, err := s.notebook(req.Msg.NotebookId)
+	nb, b, err := s.notebook(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
 	}
 	rel, err := cleanPath(req.Msg.Path, false)
 	if err != nil {
 		return nil, err
+	}
+	mimeType := mime.TypeByExtension(path.Ext(rel))
+	if c := req.Msg.Commit; c != "" {
+		data, err := b.repo.FileAt(c, rel)
+		if err != nil {
+			return nil, historyError(err)
+		}
+		return ok(&v1.GetFileResponse{Data: data, MimeType: mimeType})
 	}
 	full := filepath.Join(nb.Path, filepath.FromSlash(rel))
 	fi, err := os.Stat(full)
@@ -254,5 +265,5 @@ func (s *Service) GetFile(ctx context.Context, req *connect.Request[v1.GetFileRe
 	if err != nil {
 		return nil, err
 	}
-	return ok(&v1.GetFileResponse{Data: data, MimeType: mime.TypeByExtension(path.Ext(rel))})
+	return ok(&v1.GetFileResponse{Data: data, MimeType: mimeType})
 }
