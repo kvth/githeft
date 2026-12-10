@@ -14,6 +14,7 @@ class MarkdownController extends TextEditingController {
     unicode: true,
   );
   static final _heading = RegExp(r'^#{1,6} ');
+  static final _imageLink = RegExp(r'!\[[^\]\n]*\]\([^)\n]*\)');
   static final _listMarker = RegExp(r'^(\s*)([-*+]|\d+[.)])( \[[ xX]\])?(?= )');
 
   /// Highlighting long texts on every keystroke would lag.
@@ -131,6 +132,15 @@ class MarkdownController extends TextEditingController {
       pos = m.end;
     }
     if (pos < s.length) out.add(TextSpan(text: s.substring(pos), style: style));
+  }
+
+  /// The path or URL of the image link around [offset], if there is one.
+  String? imageLinkAt(int offset) {
+    for (final m in _imageLink.allMatches(text)) {
+      if (m.start > offset) break;
+      if (offset <= m.end) return _imageTarget(m.group(0)!.substring(1));
+    }
+    return null;
   }
 
   /// The path or URL of an image link's "[alt](target "title")" part.

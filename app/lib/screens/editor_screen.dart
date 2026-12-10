@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -68,8 +69,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   bool _attaching = false;
   String? _error;
 
-  /// The image under the mouse in the text, shown next to it.
+  /// The image under the mouse or the finger in the text, shown next to it.
   OverlayEntry? _imagePreview;
+
+  /// The last touch on the text, and a second one that came right after it
+  /// but somewhere else: Flutter takes that for a double tap and selects a
+  /// word, while it was meant to move the cursor.
+  ({Offset position, Duration time})? _lastTouch;
+  Offset? _farSecondTap;
 
   /// What the editor started from, to merge with changes made meanwhile.
   String _baseRevision = '', _baseContent = '';
@@ -107,6 +114,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _onText() {
     _hideImagePreview();
+    if (_farSecondTap case final at? when !_text.selection.isCollapsed) {
+      _farSecondTap = null;
+      _moveCursorTo(at);
+      return;
+    }
     if (_text.value.text != _last.text) {
       final old = _last;
       _last = _text.value;
@@ -135,7 +147,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _setNote(note);
       setState(() {
         _loading = false;
-        _preview = note.body.trim().isNotEmpty && _type != NoteType.NOTE_TYPE_CHECKLIST;
       });
       unawaited(_loadBacklinks());
     } catch (e) {
@@ -428,8 +439,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (uri == null || !mounted) return;
     const width = 240.0, height = 180.0, gap = 16.0;
     final screen = MediaQuery.sizeOf(context);
+    final bottom = screen.height - MediaQuery.viewInsetsOf(context).bottom;
     final left = min(at.dx + gap, max(8.0, screen.width - width - 8));
-    final top = at.dy + gap + height < screen.height - 8 ? at.dy + gap : max(8.0, at.dy - gap - height);
+    final top = at.dy + gap + height < bottom - 8 ? at.dy + gap : max(8.0, at.dy - gap - height);
     final entry = OverlayEntry(
       builder: (context) => Positioned(
         left: left,
@@ -452,6 +464,56 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     );
     Overlay.of(context).insert(entry);
     _imagePreview = entry;
+  }
+
+  static bool _isTouch(PointerEvent e) => e.kind == PointerDeviceKind.touch || e.kind == PointerDeviceKind.stylus;
+
+  void _onPointerDown(PointerDownEvent e) {
+    _hideImagePreview();
+    if (!_isTouch(e)) {
+      _lastTouch = null;
+      return;
+    }
+    final last = _lastTouch;
+    // A real double tap lands where the first tap did.
+    final far =
+        last != null &&
+        e.timeStamp - last.time < kDoubleTapTimeout * 2 &&
+        (e.position - last.position).distance > kTouchSlop;
+    _farSecondTap = far ? e.position : null;
+    _lastTouch = (position: e.position, time: e.timeStamp);
+    if (far) {
+      // A double tap selects right away; a long press selects on purpose.
+      Timer(kDoubleTapTimeout, () {
+        if (_farSecondTap == e.position) _farSecondTap = null;
+      });
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent e) {
+    if (!_isTouch(e)) return;
+    // After the text field has handled the tap.
+    scheduleMicrotask(() {
+      _farSecondTap = null;
+      _showTappedImage(e.position);
+    });
+  }
+
+  void _moveCursorTo(Offset global) {
+    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
+    if (editable == null) return;
+    final position = editable.renderEditable.getPositionForPoint(global);
+    _text.selection = TextSelection.collapsed(offset: position.offset, affinity: position.affinity);
+    // The double tap opens the toolbar for the word after selecting it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => editable.hideToolbar());
+  }
+
+  /// Phones have no hover: tapping into an image link shows the image.
+  void _showTappedImage(Offset at) {
+    final sel = _text.selection;
+    if (!mounted || _preview || !sel.isValid || !sel.isCollapsed) return;
+    final target = _text.imageLinkAt(sel.baseOffset);
+    if (target != null) _showImagePreview(target, at);
   }
 
   void _hideImagePreview() {
@@ -618,24 +680,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     return Column(
       children: [
         Expanded(
-          child: TextField(
-            controller: _text,
-            focusNode: _focus,
-            expands: true,
-            maxLines: null,
-            minLines: null,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-            textAlignVertical: TextAlignVertical.top,
-            style: theme.textTheme.bodyLarge,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              hintText: _path != null
-                  ? null
-                  : _type == NoteType.NOTE_TYPE_JOURNAL
-                  ? 'What happened today?'
-                  : '# Title\n\nWrite here…',
+          child: Listener(
+            onPointerDown: _onPointerDown,
+            onPointerUp: _onPointerUp,
+            child: TextField(
+              controller: _text,
+              focusNode: _focus,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              textAlignVertical: TextAlignVertical.top,
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                hintText: _path != null
+                    ? null
+                    : _type == NoteType.NOTE_TYPE_JOURNAL
+                    ? 'What happened today?'
+                    : '# Title\n\nWrite here…',
+              ),
             ),
           ),
         ),
