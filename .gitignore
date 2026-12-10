@@ -1,3 +1,5 @@
 /build/
 # Built by scripts/build.sh go-android
 /app/android/app/src/main/jniLibs/
+# Claude Code worktrees and local settings
+/.claude/
