@@ -10,14 +10,17 @@ import '../widgets/note_preview.dart' show NoteImage;
 import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
 import 'branches_screen.dart';
+import 'conflict_screen.dart';
 import 'editor_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
+import 'tags_screen.dart';
 
-enum _Mode { all, folder, tag }
+enum _Mode { all, folder, tag, archive }
 
-/// The notes of the open notebook: all of them, one folder or one tag.
+/// The notes of the open notebook: all of them, one folder, one tag or the
+/// archived ones.
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
 
@@ -39,6 +42,7 @@ class _NotesScreenState extends State<NotesScreen> {
   bool _searching = false;
 
   List<NoteSummary> _notes = [];
+  Map<String, String> _tagColors = const {};
   List<Folder> _folders = [];
   List<FileInfo> _files = [];
   bool _loading = true;
@@ -121,6 +125,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final request = ++_request;
     NoteImage.clearCache();
     try {
+      final tags = state.api.listTags(ListTagsRequest(notebookId: nb.id));
       final res = await state.api.listNotes(
         ListNotesRequest(
           notebookId: nb.id,
@@ -130,11 +135,22 @@ class _NotesScreenState extends State<NotesScreen> {
           query: _searching ? _search.text : '',
           sort: _sort,
           reverse: _reverse,
+          // The folders show every file; search finds archived notes too.
+          archived: _mode == _Mode.archive
+              ? ArchiveFilter.ARCHIVE_FILTER_ONLY
+              : _mode == _Mode.folder || _searching
+              ? ArchiveFilter.ARCHIVE_FILTER_INCLUDE
+              : ArchiveFilter.ARCHIVE_FILTER_UNSPECIFIED,
         ),
       );
+      final tagColors = {
+        for (final t in (await tags).tags)
+          if (t.color.isNotEmpty) t.name.toLowerCase(): t.color,
+      };
       if (request != _request || !mounted) return;
       setState(() {
         _notes = res.notes;
+        _tagColors = tagColors;
         _selected.retainAll(res.notes.map((n) => n.path));
         _folders = _mode == _Mode.folder ? res.folders : [];
         _files = _mode == _Mode.folder ? res.files : [];
@@ -170,6 +186,15 @@ class _NotesScreenState extends State<NotesScreen> {
           builder: (_) => FileVersionScreen(path: note.path, commit: commit),
         ),
       );
+      return;
+    }
+    if (note != null && note.conflict) {
+      // A conflict copy, or a note with conflict markers: compare first.
+      final resolved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => ConflictScreen(path: note.path)),
+      );
+      if (resolved == true) state.changed();
       return;
     }
     final changed = await Navigator.push<bool>(
@@ -260,6 +285,10 @@ class _NotesScreenState extends State<NotesScreen> {
         state.changed();
       case 'move':
         if (await moveNotes(context, [for (final n in notes) n.path]) != null) setState(_selected.clear);
+      case 'archive':
+        if (await archiveNotes(context, notes, archive: notes.any((n) => !n.archived))) setState(_selected.clear);
+      case 'color':
+        if (await colorNotes(context, notes) != null) setState(_selected.clear);
       case 'delete':
         if (await deleteNotes(context, notes)) setState(_selected.clear);
       case 'rename':
@@ -316,8 +345,12 @@ class _NotesScreenState extends State<NotesScreen> {
                 'everywhere. Git history keeps them.',
             action: 'Delete',
           );
-          if (!yes) return;
-          await state.api.deleteFolder(DeleteFolderRequest(notebookId: id, path: f.path));
+          if (!yes || !mounted) return;
+          final messenger = ScaffoldMessenger.of(context);
+          final res = await state.api.deleteFolder(DeleteFolderRequest(notebookId: id, path: f.path));
+          showUndo(messenger, state, 'Deleted “$name”', () async {
+            await state.api.restore(RestoreRequest(notebookId: id, hash: res.restoreCommit, paths: res.paths));
+          });
       }
       state.changed();
     } catch (e) {
@@ -379,6 +412,7 @@ class _NotesScreenState extends State<NotesScreen> {
       _Mode.all => nb.name,
       _Mode.folder => _folder.isEmpty ? '${nb.name} /' : _folder.split('/').last,
       _Mode.tag => '#$_tag',
+      _Mode.archive => 'Archive',
     };
   }
 
@@ -476,11 +510,13 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
         drawer: _Drawer(
           mode: _mode,
+          tag: _mode == _Mode.tag ? _tag : null,
           onAll: () => _show(_Mode.all),
           onFolders: () => _show(_Mode.folder),
+          onArchive: () => _show(_Mode.archive),
           onTag: (t) => _show(_Mode.tag, tag: t),
         ),
-        floatingActionButton: _selected.isNotEmpty || state.checkedOut != null
+        floatingActionButton: _selected.isNotEmpty || state.checkedOut != null || _mode == _Mode.archive
             ? null
             : GestureDetector(
                 onLongPress: _newMenu,
@@ -522,6 +558,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final notes = _selectedNotes;
     final one = notes.length == 1;
     final pin = notes.any((n) => !n.pinned);
+    final archive = notes.any((n) => !n.archived);
     return AppBar(
       leading: IconButton(
         tooltip: 'Clear selection',
@@ -535,6 +572,16 @@ class _NotesScreenState extends State<NotesScreen> {
           tooltip: pin ? 'Pin to top' : 'Unpin',
           icon: Icon(pin ? Icons.push_pin_outlined : Icons.push_pin),
           onPressed: () => _selectionAction('pin'),
+        ),
+        IconButton(
+          tooltip: archive ? 'Archive' : 'Unarchive',
+          icon: Icon(archive ? Icons.archive_outlined : Icons.unarchive_outlined),
+          onPressed: () => _selectionAction('archive'),
+        ),
+        IconButton(
+          tooltip: 'Colour',
+          icon: const Icon(Icons.palette_outlined),
+          onPressed: () => _selectionAction('color'),
         ),
         IconButton(
           tooltip: 'Move to folder',
@@ -562,7 +609,12 @@ class _NotesScreenState extends State<NotesScreen> {
   Widget _body(ThemeData theme) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final checkedOut = AppScope.of(context).checkedOut;
-    final actions = NoteActions(open: _tap, select: checkedOut == null ? _toggle : (_) {}, selected: _selected);
+    final actions = NoteActions(
+      open: _tap,
+      select: checkedOut == null ? _toggle : (_) {},
+      selected: _selected,
+      tagColors: _tagColors,
+    );
     if (_view == NotesView.calendar && !_searching) {
       return CalendarView(
         notes: _notes,
@@ -623,6 +675,8 @@ class _NotesScreenState extends State<NotesScreen> {
             child: Text(
               _searching
                   ? 'No notes found'
+                  : _mode == _Mode.archive
+                  ? 'No archived notes. Archive notes to keep them out of the way without deleting them.'
                   : _mode == _Mode.folder
                   ? 'No notes yet. Write one with the pen button or drop files here.'
                   : 'No notes yet. Write one with the pen button.',
@@ -674,10 +728,18 @@ class _NotesScreenState extends State<NotesScreen> {
 }
 
 class _Drawer extends StatelessWidget {
-  const _Drawer({required this.mode, required this.onAll, required this.onFolders, required this.onTag});
+  const _Drawer({
+    required this.mode,
+    required this.tag,
+    required this.onAll,
+    required this.onFolders,
+    required this.onArchive,
+    required this.onTag,
+  });
 
   final _Mode mode;
-  final VoidCallback onAll, onFolders;
+  final String? tag;
+  final VoidCallback onAll, onFolders, onArchive;
   final ValueChanged<String> onTag;
 
   @override
@@ -689,6 +751,7 @@ class _Drawer extends StatelessWidget {
       f();
     }
 
+    const padding = EdgeInsets.symmetric(horizontal: 28);
     return NavigationDrawer(
       children: [
         Padding(
@@ -697,7 +760,7 @@ class _Drawer extends StatelessWidget {
         ),
         for (final n in state.notebooks)
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+            contentPadding: padding,
             leading: Icon(n.id == nb.id ? Icons.book : Icons.book_outlined),
             title: Text(n.name),
             subtitle: Text(
@@ -709,45 +772,43 @@ class _Drawer extends StatelessWidget {
             onTap: () => go(() => state.select(n)),
           ),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.add),
           title: const Text('Add notebook'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen()))),
         ),
         const Divider(),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.notes),
           title: const Text('All notes'),
           selected: mode == _Mode.all,
           onTap: () => go(onAll),
         ),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.folder_outlined),
           title: const Text('Folders'),
           selected: mode == _Mode.folder,
           onTap: () => go(onFolders),
         ),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
-          leading: const Icon(Icons.tag),
-          title: const Text('Tags'),
-          selected: mode == _Mode.tag,
-          onTap: () async {
-            Navigator.pop(context);
-            final tag = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const TagsScreen()));
-            if (tag != null) onTag(tag);
-          },
+          contentPadding: padding,
+          leading: const Icon(Icons.archive_outlined),
+          title: const Text('Archive'),
+          selected: mode == _Mode.archive,
+          onTap: () => go(onArchive),
         ),
+        _DrawerTags(selected: tag, onTag: (t) => go(() => onTag(t))),
+        const Divider(),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.history),
           title: const Text('History'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
         ),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.call_split),
           title: const Text('Branches'),
           subtitle: state.branch.isEmpty ? null : Text(state.branch, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -755,14 +816,14 @@ class _Drawer extends StatelessWidget {
         ),
         if (nb.webUrl.isNotEmpty)
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+            contentPadding: padding,
             leading: const Icon(Icons.open_in_new),
             title: Text(openOnLabel(context)),
             onTap: () => go(() => openWeb(nb.webUrl)),
           ),
         const Divider(),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+          contentPadding: padding,
           leading: const Icon(Icons.settings_outlined),
           title: const Text('Settings'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
@@ -772,49 +833,64 @@ class _Drawer extends StatelessWidget {
   }
 }
 
-class TagsScreen extends StatefulWidget {
-  const TagsScreen({super.key});
+/// The notebook's tags in the drawer, in their colours, and the way to
+/// edit them.
+class _DrawerTags extends StatefulWidget {
+  const _DrawerTags({required this.selected, required this.onTag});
+
+  final String? selected;
+  final ValueChanged<String> onTag;
 
   @override
-  State<TagsScreen> createState() => _TagsScreenState();
+  State<_DrawerTags> createState() => _DrawerTagsState();
 }
 
-class _TagsScreenState extends State<TagsScreen> {
-  List<Tag>? _tags;
-  String? _error;
+class _DrawerTagsState extends State<_DrawerTags> {
+  List<Tag> _tags = const [];
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_tags != null || _error != null) return;
+  void initState() {
+    super.initState();
     final state = AppScope.read(context);
-    state.api
-        .listTags(ListTagsRequest(notebookId: state.current!.id))
-        .then((res) => setState(() => _tags = res.tags), onError: (Object e) => setState(() => _error = errorText(e)));
+    state.api.listTags(ListTagsRequest(notebookId: state.current!.id)).then((res) {
+      if (mounted) setState(() => _tags = res.tags);
+    }, onError: (_) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final tags = _tags;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tags')),
-      body: _error != null
-          ? Center(child: Text(_error!))
-          : tags == null
-          ? const Center(child: CircularProgressIndicator())
-          : tags.isEmpty
-          ? const Center(child: Text('No tags. Add #tags to notes or tags: in their front matter.'))
-          : ListView(
-              children: [
-                for (final t in tags)
-                  ListTile(
-                    leading: const Icon(Icons.tag),
-                    title: Text(t.name),
-                    trailing: Text('${t.noteCount}'),
-                    onTap: () => Navigator.pop(context, t.name),
-                  ),
-              ],
-            ),
+    if (_tags.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 8, 12, 0),
+          child: Row(
+            children: [
+              Expanded(child: Text('Tags', style: theme.textTheme.titleSmall)),
+              TextButton(
+                onPressed: () async {
+                  final nav = Navigator.of(context);
+                  final tag = await nav.push<String>(MaterialPageRoute(builder: (_) => const TagsScreen()));
+                  if (tag != null) widget.onTag(tag);
+                },
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+        ),
+        for (final t in _tags)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            dense: true,
+            leading: TagDot(color: t.color, size: 28),
+            title: Text(t.name),
+            trailing: Text('${t.noteCount}'),
+            selected: widget.selected?.toLowerCase() == t.name.toLowerCase(),
+            onTap: () => widget.onTag(t.name),
+          ),
+      ],
     );
   }
 }

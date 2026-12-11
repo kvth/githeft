@@ -179,13 +179,65 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listTags, request, options: options);
   }
 
-  /// Pins a note or changes its editor type, stored in the front matter like
-  /// GitJournal does (pinned: true, type: Checklist).
+  /// Renames a tag in every note, in the front matter and as #tag in the
+  /// text; renaming it to a tag that exists merges the two.
+  $grpc.ResponseFuture<$0.RenameTagResponse> renameTag(
+    $0.RenameTagRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$renameTag, request, options: options);
+  }
+
+  /// Removes a tag from every note: from the front matter, and #tag in the
+  /// text becomes the plain word.
+  $grpc.ResponseFuture<$0.DeleteTagResponse> deleteTag(
+    $0.DeleteTagRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteTag, request, options: options);
+  }
+
+  /// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+  $grpc.ResponseFuture<$0.SetTagColorResponse> setTagColor(
+    $0.SetTagColorRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setTagColor, request, options: options);
+  }
+
+  /// Pins, archives or colours a note or changes its editor type, stored in
+  /// the front matter (pinned: true, archived: true, color: red, type:
+  /// Checklist), the pin and the type the way GitJournal writes them.
   $grpc.ResponseFuture<$0.Note> updateNoteMeta(
     $0.UpdateNoteMetaRequest request, {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$updateNoteMeta, request, options: options);
+  }
+
+  /// Compares a note with another one, its conflict copy, line by line.
+  $grpc.ResponseFuture<$0.CompareNotesResponse> compareNotes(
+    $0.CompareNotesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$compareNotes, request, options: options);
+  }
+
+  /// Saves the merged version of a note and deletes its conflict copy, in
+  /// one commit.
+  $grpc.ResponseFuture<$0.Note> resolveConflict(
+    $0.ResolveConflictRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$resolveConflict, request, options: options);
+  }
+
+  /// Converts a Google Keep export from Google Takeout into notes.
+  $grpc.ResponseFuture<$0.ImportKeepResponse> importKeep(
+    $0.ImportKeepRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$importKeep, request, options: options);
   }
 
   /// Images and other files next to the notes.
@@ -224,6 +276,24 @@ class GitheftClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$getBacklinks, request, options: options);
+  }
+
+  /// Title, description and image of a web page, for a preview of a link in
+  /// a note. Only public http(s) addresses are fetched.
+  $grpc.ResponseFuture<$0.LinkPreview> getLinkPreview(
+    $0.GetLinkPreviewRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getLinkPreview, request, options: options);
+  }
+
+  /// What another app shared with the web app (installed as an app, the
+  /// browser posts it to /share), once.
+  $grpc.ResponseFuture<$0.TakeShareResponse> takeShare(
+    $0.TakeShareRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$takeShare, request, options: options);
   }
 
   /// Setting up a notebook on GitHub, GitLab or a Gitea/Forgejo host
@@ -482,11 +552,41 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ListTags',
           ($0.ListTagsRequest value) => value.writeToBuffer(),
           $0.ListTagsResponse.fromBuffer);
+  static final _$renameTag =
+      $grpc.ClientMethod<$0.RenameTagRequest, $0.RenameTagResponse>(
+          '/githeft.v1.Githeft/RenameTag',
+          ($0.RenameTagRequest value) => value.writeToBuffer(),
+          $0.RenameTagResponse.fromBuffer);
+  static final _$deleteTag =
+      $grpc.ClientMethod<$0.DeleteTagRequest, $0.DeleteTagResponse>(
+          '/githeft.v1.Githeft/DeleteTag',
+          ($0.DeleteTagRequest value) => value.writeToBuffer(),
+          $0.DeleteTagResponse.fromBuffer);
+  static final _$setTagColor =
+      $grpc.ClientMethod<$0.SetTagColorRequest, $0.SetTagColorResponse>(
+          '/githeft.v1.Githeft/SetTagColor',
+          ($0.SetTagColorRequest value) => value.writeToBuffer(),
+          $0.SetTagColorResponse.fromBuffer);
   static final _$updateNoteMeta =
       $grpc.ClientMethod<$0.UpdateNoteMetaRequest, $0.Note>(
           '/githeft.v1.Githeft/UpdateNoteMeta',
           ($0.UpdateNoteMetaRequest value) => value.writeToBuffer(),
           $0.Note.fromBuffer);
+  static final _$compareNotes =
+      $grpc.ClientMethod<$0.CompareNotesRequest, $0.CompareNotesResponse>(
+          '/githeft.v1.Githeft/CompareNotes',
+          ($0.CompareNotesRequest value) => value.writeToBuffer(),
+          $0.CompareNotesResponse.fromBuffer);
+  static final _$resolveConflict =
+      $grpc.ClientMethod<$0.ResolveConflictRequest, $0.Note>(
+          '/githeft.v1.Githeft/ResolveConflict',
+          ($0.ResolveConflictRequest value) => value.writeToBuffer(),
+          $0.Note.fromBuffer);
+  static final _$importKeep =
+      $grpc.ClientMethod<$0.ImportKeepRequest, $0.ImportKeepResponse>(
+          '/githeft.v1.Githeft/ImportKeep',
+          ($0.ImportKeepRequest value) => value.writeToBuffer(),
+          $0.ImportKeepResponse.fromBuffer);
   static final _$addAttachment =
       $grpc.ClientMethod<$0.AddAttachmentRequest, $0.AddAttachmentResponse>(
           '/githeft.v1.Githeft/AddAttachment',
@@ -512,6 +612,16 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetBacklinks',
           ($0.GetBacklinksRequest value) => value.writeToBuffer(),
           $0.GetBacklinksResponse.fromBuffer);
+  static final _$getLinkPreview =
+      $grpc.ClientMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
+          '/githeft.v1.Githeft/GetLinkPreview',
+          ($0.GetLinkPreviewRequest value) => value.writeToBuffer(),
+          $0.LinkPreview.fromBuffer);
+  static final _$takeShare =
+      $grpc.ClientMethod<$0.TakeShareRequest, $0.TakeShareResponse>(
+          '/githeft.v1.Githeft/TakeShare',
+          ($0.TakeShareRequest value) => value.writeToBuffer(),
+          $0.TakeShareResponse.fromBuffer);
   static final _$hostInfo =
       $grpc.ClientMethod<$0.HostInfoRequest, $0.HostInfoResponse>(
           '/githeft.v1.Githeft/HostInfo',
@@ -767,6 +877,29 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.ListTagsRequest.fromBuffer(value),
         ($0.ListTagsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RenameTagRequest, $0.RenameTagResponse>(
+        'RenameTag',
+        renameTag_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.RenameTagRequest.fromBuffer(value),
+        ($0.RenameTagResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeleteTagRequest, $0.DeleteTagResponse>(
+        'DeleteTag',
+        deleteTag_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.DeleteTagRequest.fromBuffer(value),
+        ($0.DeleteTagResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.SetTagColorRequest, $0.SetTagColorResponse>(
+            'SetTagColor',
+            setTagColor_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.SetTagColorRequest.fromBuffer(value),
+            ($0.SetTagColorResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.UpdateNoteMetaRequest, $0.Note>(
         'UpdateNoteMeta',
         updateNoteMeta_Pre,
@@ -775,6 +908,30 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.UpdateNoteMetaRequest.fromBuffer(value),
         ($0.Note value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CompareNotesRequest, $0.CompareNotesResponse>(
+            'CompareNotes',
+            compareNotes_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CompareNotesRequest.fromBuffer(value),
+            ($0.CompareNotesResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ResolveConflictRequest, $0.Note>(
+        'ResolveConflict',
+        resolveConflict_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ResolveConflictRequest.fromBuffer(value),
+        ($0.Note value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ImportKeepRequest, $0.ImportKeepResponse>(
+        'ImportKeep',
+        importKeep_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.ImportKeepRequest.fromBuffer(value),
+        ($0.ImportKeepResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.AddAttachmentRequest, $0.AddAttachmentResponse>(
             'AddAttachment',
@@ -816,6 +973,21 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.GetBacklinksRequest.fromBuffer(value),
             ($0.GetBacklinksResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
+        'GetLinkPreview',
+        getLinkPreview_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetLinkPreviewRequest.fromBuffer(value),
+        ($0.LinkPreview value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.TakeShareRequest, $0.TakeShareResponse>(
+        'TakeShare',
+        takeShare_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.TakeShareRequest.fromBuffer(value),
+        ($0.TakeShareResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.HostInfoRequest, $0.HostInfoResponse>(
         'HostInfo',
         hostInfo_Pre,
@@ -1142,6 +1314,30 @@ abstract class GitheftServiceBase extends $grpc.Service {
   $async.Future<$0.ListTagsResponse> listTags(
       $grpc.ServiceCall call, $0.ListTagsRequest request);
 
+  $async.Future<$0.RenameTagResponse> renameTag_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.RenameTagRequest> $request) async {
+    return renameTag($call, await $request);
+  }
+
+  $async.Future<$0.RenameTagResponse> renameTag(
+      $grpc.ServiceCall call, $0.RenameTagRequest request);
+
+  $async.Future<$0.DeleteTagResponse> deleteTag_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.DeleteTagRequest> $request) async {
+    return deleteTag($call, await $request);
+  }
+
+  $async.Future<$0.DeleteTagResponse> deleteTag(
+      $grpc.ServiceCall call, $0.DeleteTagRequest request);
+
+  $async.Future<$0.SetTagColorResponse> setTagColor_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.SetTagColorRequest> $request) async {
+    return setTagColor($call, await $request);
+  }
+
+  $async.Future<$0.SetTagColorResponse> setTagColor(
+      $grpc.ServiceCall call, $0.SetTagColorRequest request);
+
   $async.Future<$0.Note> updateNoteMeta_Pre($grpc.ServiceCall $call,
       $async.Future<$0.UpdateNoteMetaRequest> $request) async {
     return updateNoteMeta($call, await $request);
@@ -1149,6 +1345,31 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.Note> updateNoteMeta(
       $grpc.ServiceCall call, $0.UpdateNoteMetaRequest request);
+
+  $async.Future<$0.CompareNotesResponse> compareNotes_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.CompareNotesRequest> $request) async {
+    return compareNotes($call, await $request);
+  }
+
+  $async.Future<$0.CompareNotesResponse> compareNotes(
+      $grpc.ServiceCall call, $0.CompareNotesRequest request);
+
+  $async.Future<$0.Note> resolveConflict_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ResolveConflictRequest> $request) async {
+    return resolveConflict($call, await $request);
+  }
+
+  $async.Future<$0.Note> resolveConflict(
+      $grpc.ServiceCall call, $0.ResolveConflictRequest request);
+
+  $async.Future<$0.ImportKeepResponse> importKeep_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ImportKeepRequest> $request) async {
+    return importKeep($call, await $request);
+  }
+
+  $async.Future<$0.ImportKeepResponse> importKeep(
+      $grpc.ServiceCall call, $0.ImportKeepRequest request);
 
   $async.Future<$0.AddAttachmentResponse> addAttachment_Pre(
       $grpc.ServiceCall $call,
@@ -1191,6 +1412,22 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.GetBacklinksResponse> getBacklinks(
       $grpc.ServiceCall call, $0.GetBacklinksRequest request);
+
+  $async.Future<$0.LinkPreview> getLinkPreview_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetLinkPreviewRequest> $request) async {
+    return getLinkPreview($call, await $request);
+  }
+
+  $async.Future<$0.LinkPreview> getLinkPreview(
+      $grpc.ServiceCall call, $0.GetLinkPreviewRequest request);
+
+  $async.Future<$0.TakeShareResponse> takeShare_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.TakeShareRequest> $request) async {
+    return takeShare($call, await $request);
+  }
+
+  $async.Future<$0.TakeShareResponse> takeShare(
+      $grpc.ServiceCall call, $0.TakeShareRequest request);
 
   $async.Future<$0.HostInfoResponse> hostInfo_Pre($grpc.ServiceCall $call,
       $async.Future<$0.HostInfoRequest> $request) async {

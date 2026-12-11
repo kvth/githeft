@@ -5,9 +5,10 @@ import 'package:path/path.dart' as p;
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../state.dart';
+import 'note_colors.dart';
 
-/// What the notes list and the editor do with notes: rename, move, delete
-/// and share them.
+/// What the notes list and the editor do with notes: rename, move, delete,
+/// archive, colour and share them.
 
 void showError(BuildContext context, Object e) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
@@ -159,16 +160,56 @@ Future<Note?> renameFile(BuildContext context, String path) async {
   }
 }
 
+/// Shows [text] for a few seconds with an Undo button that runs [undo].
+void showUndo(ScaffoldMessengerState messenger, AppState state, String text, Future<void> Function() undo) {
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(text),
+      duration: const Duration(seconds: 6),
+      persist: false,
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          try {
+            await undo();
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text('Undo failed: ${errorText(e)}')));
+          }
+          state.changed();
+        },
+      ),
+    ),
+  );
+}
+
+String _notes(int n) => n == 1 ? '1 note' : '$n notes';
+
 /// Asks for a folder and moves the notes there; returns their new paths.
+/// The move can be undone for a moment.
 Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async {
   final state = AppScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final nb = state.current!;
   final folder = await pickFolder(context, title: paths.length == 1 ? 'Move to' : 'Move ${paths.length} notes to');
   if (folder == null) return null;
   try {
-    final res = await state.api.moveNotes(
-      MoveNotesRequest(notebookId: state.current!.id, paths: paths, folder: folder),
-    );
+    final res = await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: paths, folder: folder));
     state.changed();
+    // Back to the folders they came from.
+    final back = <String, List<String>>{};
+    for (var i = 0; i < paths.length && i < res.paths.length; i++) {
+      if (paths[i] == res.paths[i]) continue;
+      final dir = p.posix.dirname(paths[i]);
+      back.putIfAbsent(dir == '.' ? '' : dir, () => []).add(res.paths[i]);
+    }
+    if (back.isNotEmpty) {
+      showUndo(messenger, state, 'Moved ${_notes(paths.length)} to ${folder.isEmpty ? nb.name : folder}', () async {
+        for (final MapEntry(key: dir, value: moved) in back.entries) {
+          await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: moved, folder: dir));
+        }
+      });
+    }
     return res.paths;
   } catch (e) {
     if (context.mounted) showError(context, e);
@@ -176,26 +217,71 @@ Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async 
   }
 }
 
-/// Asks and deletes the notes in one commit; returns whether they are gone.
+/// Deletes the notes in one commit; returns whether they are gone. The
+/// deletion can be undone for a moment, and git history keeps them anyway.
 Future<bool> deleteNotes(BuildContext context, List<NoteSummary> notes) async {
   final state = AppScope.read(context);
-  final one = notes.length == 1;
-  final yes = await confirm(
-    context,
-    title: one ? 'Delete note?' : 'Delete ${notes.length} notes?',
-    text:
-        '${one ? '“${notes.single.title}” is' : 'They are'} removed here and, after the next sync, everywhere. '
-        'Git history keeps the old version.',
-    action: 'Delete',
-  );
-  if (!yes) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  final nb = state.current!;
+  final paths = [for (final n in notes) n.path];
   try {
-    await state.api.deleteNote(DeleteNoteRequest(notebookId: state.current!.id, paths: notes.map((n) => n.path)));
+    final res = await state.api.deleteNote(DeleteNoteRequest(notebookId: nb.id, paths: paths));
     state.changed();
+    final what = notes.length == 1 ? '“${notes.single.title}”' : _notes(notes.length);
+    showUndo(messenger, state, 'Deleted $what', () async {
+      await state.api.restore(RestoreRequest(notebookId: nb.id, hash: res.restoreCommit, paths: paths));
+    });
     return true;
   } catch (e) {
     if (context.mounted) showError(context, e);
     return false;
+  }
+}
+
+/// Archives the notes, or with [archive] false takes them out of the
+/// archive; can be undone for a moment. Returns whether it worked.
+Future<bool> archiveNotes(BuildContext context, List<NoteSummary> notes, {bool archive = true}) async {
+  final state = AppScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final nb = state.current!;
+  final changed = notes.where((n) => n.archived != archive).map((n) => n.path).toList();
+  Future<void> set(bool value) async {
+    for (final path in changed) {
+      await state.api.updateNoteMeta(UpdateNoteMetaRequest(notebookId: nb.id, path: path, archived: value));
+    }
+  }
+
+  try {
+    await set(archive);
+  } catch (e) {
+    state.changed();
+    if (context.mounted) showError(context, e);
+    return false;
+  }
+  state.changed();
+  final what = notes.length == 1 ? '“${notes.single.title}”' : _notes(notes.length);
+  showUndo(messenger, state, archive ? 'Archived $what' : 'Moved $what out of the archive', () => set(!archive));
+  return true;
+}
+
+/// Asks for a colour and gives it to the notes; returns it, or null when
+/// cancelled or failed.
+Future<String?> colorNotes(BuildContext context, List<NoteSummary> notes) async {
+  final state = AppScope.read(context);
+  final nb = state.current!;
+  final current = notes.map((n) => n.color).toSet();
+  final color = await pickColor(context, current: current.length == 1 ? current.single : '\u0000');
+  if (color == null) return null;
+  try {
+    for (final n in notes.where((n) => n.color != color)) {
+      await state.api.updateNoteMeta(UpdateNoteMetaRequest(notebookId: nb.id, path: n.path, color: color));
+    }
+    state.changed();
+    return color;
+  } catch (e) {
+    state.changed();
+    if (context.mounted) showError(context, e);
+    return null;
   }
 }
 

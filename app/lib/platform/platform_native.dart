@@ -23,14 +23,19 @@ class Device {
   static Future<SharedContent?> takeShare() async {
     if (!isAndroid) return null;
     final m = await _channel.invokeMethod<Map<Object?, Object?>>('takeShare');
-    return m == null ? null : SharedContent.fromMap(m);
+    return m == null ? null : SharedContent.fromMap(m, readFile);
   }
+
+  /// The web app gets shares through the server instead.
+  static String? takeShareId() => null;
 
   /// Shares that arrive while the app runs.
   static void onShared(void Function(SharedContent) handler) {
     if (!isAndroid) return;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'shared') handler(SharedContent.fromMap(call.arguments as Map<Object?, Object?>));
+      if (call.method == 'shared') {
+        handler(SharedContent.fromMap(call.arguments as Map<Object?, Object?>, readFile));
+      }
     });
   }
 

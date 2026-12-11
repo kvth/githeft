@@ -137,6 +137,8 @@ func summary(rel string, info notes.Info) *v1.NoteSummary {
 		Conflict: info.Conflict,
 		Pinned:   info.Pinned,
 		Type:     typeToProto(info.Type),
+		Archived: info.Archived,
+		Color:    info.Color,
 	}
 }
 
@@ -241,6 +243,16 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		if tag != "" && !hasTag(info.Tags, tag) {
 			return
 		}
+		switch m.Archived {
+		case v1.ArchiveFilter_ARCHIVE_FILTER_UNSPECIFIED:
+			if info.Archived {
+				return
+			}
+		case v1.ArchiveFilter_ARCHIVE_FILTER_ONLY:
+			if !info.Archived {
+				return
+			}
+		}
 		if query != "" && !matches(rel, full, info, query) {
 			return
 		}
@@ -289,7 +301,7 @@ func listFiles(root, folder string, exts []string) []*v1.FileInfo {
 
 func hasTag(tags []string, tag string) bool {
 	for _, t := range tags {
-		if lt := strings.ToLower(t); lt == tag || strings.HasPrefix(lt, tag+"/") {
+		if notes.TagMatches(t, tag) {
 			return true
 		}
 	}
@@ -344,13 +356,20 @@ func (s *Service) readNote(nb config.Notebook, rel string) (*v1.Note, []byte, er
 	raw := string(data)
 	opts := noteOptions(nb)
 	doc := notes.Parse(raw)
-	return &v1.Note{
+	note := &v1.Note{
 		Summary:         summary(rel, notes.Describe(rel, raw, fi.ModTime(), opts)),
 		Body:            doc.Body,
 		Raw:             raw,
 		Revision:        revision(data),
 		FrontMatterTags: doc.Tags(opts.Tags()),
-	}, data, nil
+		ConflictCopies:  conflictCopies(nb.Path, rel),
+	}
+	if of, ok := conflictOf(rel); ok {
+		if _, err := os.Stat(filepath.Join(nb.Path, filepath.FromSlash(of))); err == nil {
+			note.ConflictOf = of
+		}
+	}
+	return note, data, nil
 }
 
 func (s *Service) GetNote(ctx context.Context, req *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error) {
@@ -569,7 +588,7 @@ func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.Delete
 	if len(paths) == 0 {
 		paths = []string{req.Msg.Path}
 	}
-	var removed []string
+	var rels []string
 	for _, p := range paths {
 		rel, err := cleanPath(p, false)
 		if err != nil {
@@ -578,6 +597,14 @@ func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.Delete
 		if fi, err := os.Lstat(filepath.Join(nb.Path, filepath.FromSlash(rel))); err == nil && fi.IsDir() {
 			return nil, invalid("%s is a folder", rel)
 		}
+		rels = append(rels, rel)
+	}
+	restore, err := s.restorePoint(nb, b, rels)
+	if err != nil {
+		return nil, err
+	}
+	var removed []string
+	for _, rel := range rels {
 		if err := os.Remove(filepath.Join(nb.Path, filepath.FromSlash(rel))); err != nil {
 			if errors.Is(err, os.ErrNotExist) && len(paths) == 1 {
 				return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no note %s", rel))
@@ -599,7 +626,16 @@ func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.Delete
 	if err := b.repo.Commit(msg, signature(nb), removed...); err != nil {
 		return nil, err
 	}
-	return ok(&v1.DeleteNoteResponse{})
+	return ok(&v1.DeleteNoteResponse{RestoreCommit: restore})
+}
+
+// restorePoint commits what is not committed yet of the files about to be
+// deleted and returns the commit that has them, for undoing the deletion.
+func (s *Service) restorePoint(nb config.Notebook, b *book, paths []string) (string, error) {
+	if err := b.repo.Commit("Updated "+strings.Join(paths, ", "), signature(nb), paths...); err != nil {
+		return "", err
+	}
+	return b.repo.Head(), nil
 }
 
 func (s *Service) CreateFolder(ctx context.Context, req *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {
@@ -623,40 +659,6 @@ func (s *Service) CreateFolder(ctx context.Context, req *connect.Request[v1.Crea
 	return ok(&v1.CreateFolderResponse{})
 }
 
-func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
-	nb, b, err := s.notebook(req.Msg.NotebookId)
-	if err != nil {
-		return nil, err
-	}
-	counts := map[string]int32{}
-	names := map[string]string{}
-	opts := noteOptions(nb)
-	err = walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-		info, err := b.cache.get(rel, full, fi, opts)
-		if err != nil {
-			return
-		}
-		for _, t := range info.Tags {
-			k := strings.ToLower(t)
-			counts[k]++
-			if _, ok := names[k]; !ok {
-				names[k] = t
-			}
-		}
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	res := &v1.ListTagsResponse{}
-	for k, n := range counts {
-		res.Tags = append(res.Tags, &v1.Tag{Name: names[k], NoteCount: n})
-	}
-	sort.Slice(res.Tags, func(i, j int) bool {
-		return strings.ToLower(res.Tags[i].Name) < strings.ToLower(res.Tags[j].Name)
-	})
-	return ok(res)
-}
-
 func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error) {
 	m := req.Msg
 	nb, b, err := s.writable(m.NotebookId)
@@ -673,6 +675,26 @@ func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.Up
 	}
 	doc := notes.Parse(current.Raw)
 	var what []string
+	if m.Archived != nil {
+		if *m.Archived {
+			doc.Set("archived", "true")
+			what = append(what, "Archived")
+		} else {
+			doc.Delete("archived")
+			what = append(what, "Unarchived")
+		}
+	}
+	if m.Color != nil {
+		color := strings.ToLower(strings.TrimSpace(*m.Color))
+		if color == "" || color == "default" {
+			doc.Delete("color")
+		} else if !colorName.MatchString(color) {
+			return nil, invalid("%q is no colour", *m.Color)
+		} else {
+			doc.Set("color", color)
+		}
+		what = append(what, "Changed colour of")
+	}
 	if m.Pinned != nil {
 		if *m.Pinned {
 			doc.Set("pinned", "true")

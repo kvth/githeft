@@ -158,3 +158,47 @@ func TestDescribeMeta(t *testing.T) {
 		t.Errorf("links %q", got)
 	}
 }
+
+func TestArchivedAndColor(t *testing.T) {
+	info := Describe("a.md", "---\narchived: true\ncolor: Red\n---\n# A\n", time.Now(), Options{})
+	if !info.Archived || info.Color != "red" {
+		t.Fatalf("archived %v, color %q", info.Archived, info.Color)
+	}
+	if info := Describe("b.md", "# B\n", time.Now(), Options{}); info.Archived || info.Color != "" {
+		t.Fatalf("plain note: archived %v, color %q", info.Archived, info.Color)
+	}
+}
+
+func TestRenameTag(t *testing.T) {
+	raw := "---\ntitle: x\ntags: [Work, home, work/ideas]\n---\n# Note #work\n\nSee #Work/ideas and #workshop, not `#work`.\n\n```\n#work\n```\n"
+	got, changed := RenameTag(raw, "tags", "work", "job")
+	want := "---\ntitle: x\ntags: [job, home, job/ideas]\n---\n# Note #job\n\nSee #job/ideas and #workshop, not `#work`.\n\n```\n#work\n```\n"
+	if !changed || got != want {
+		t.Fatalf("rename:\n%s\nwant:\n%s", got, want)
+	}
+
+	// Merging into an existing tag keeps it once.
+	got, _ = RenameTag("---\ntags: [a, b]\n---\nx #a\n", "tags", "a", "B")
+	if want := "---\ntags: [B]\n---\nx #B\n"; got != want {
+		t.Fatalf("merge:\n%s\nwant:\n%s", got, want)
+	}
+
+	got, _ = RenameTag("---\ntags: [a, b]\n---\nx #a and #a/b\n", "tags", "a", "")
+	if want := "---\ntags: [b]\n---\nx a and a/b\n"; got != want {
+		t.Fatalf("delete:\n%s\nwant:\n%s", got, want)
+	}
+
+	if _, changed := RenameTag("# Title\n\nno tags\n", "tags", "a", "b"); changed {
+		t.Fatal("changed a note without the tag")
+	}
+}
+
+func TestFileNameSkipsImages(t *testing.T) {
+	now := time.Date(2026, 12, 10, 21, 14, 26, 0, time.UTC)
+	if got := FileName("![Image](./orange-1.png)\n", true, now, ".md"); got != "20261210T211426.md" {
+		t.Fatalf("image only: %s", got)
+	}
+	if got := FileName("![Image](./a.png)\n\nOrange square\n", true, now, ".md"); got != "orange_square.md" {
+		t.Fatalf("image then text: %s", got)
+	}
+}

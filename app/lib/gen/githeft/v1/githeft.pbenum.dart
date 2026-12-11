@@ -217,6 +217,33 @@ class SortOrder extends $pb.ProtobufEnum {
   const SortOrder._(super.value, super.name);
 }
 
+class ArchiveFilter extends $pb.ProtobufEnum {
+  /// Without the archived notes.
+  static const ArchiveFilter ARCHIVE_FILTER_UNSPECIFIED =
+      ArchiveFilter._(0, _omitEnumNames ? '' : 'ARCHIVE_FILTER_UNSPECIFIED');
+
+  /// Only the archived notes.
+  static const ArchiveFilter ARCHIVE_FILTER_ONLY =
+      ArchiveFilter._(1, _omitEnumNames ? '' : 'ARCHIVE_FILTER_ONLY');
+
+  /// All notes.
+  static const ArchiveFilter ARCHIVE_FILTER_INCLUDE =
+      ArchiveFilter._(2, _omitEnumNames ? '' : 'ARCHIVE_FILTER_INCLUDE');
+
+  static const $core.List<ArchiveFilter> values = <ArchiveFilter>[
+    ARCHIVE_FILTER_UNSPECIFIED,
+    ARCHIVE_FILTER_ONLY,
+    ARCHIVE_FILTER_INCLUDE,
+  ];
+
+  static final $core.List<ArchiveFilter?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static ArchiveFilter? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ArchiveFilter._(super.value, super.name);
+}
+
 class HostKind extends $pb.ProtobufEnum {
   static const HostKind HOST_KIND_UNSPECIFIED =
       HostKind._(0, _omitEnumNames ? '' : 'HOST_KIND_UNSPECIFIED');

@@ -25,7 +25,10 @@ editable with any other tool.
   merged line by line. If they touch the same lines, your version stays and
   the other becomes a conflict copy (`note.conflict-<time>.md`) next to it. A
   note deleted on one device and edited on the other is kept. The same
-  happens when a sync changes a note that is open in the editor.
+  happens when a sync changes a note that is open in the editor. Conflict
+  copies, and notes with git conflict markers, open side by side with the
+  note: tick the lines to keep from each version, or keep one of them, and
+  the copy is deleted.
 - **Editor** with Markdown highlighting, toolbar, list continuation, preview,
   tags (front matter and inline `#tags`, completed while typing) and editing
   of the whole file including front matter. Undo and redo, find in note,
@@ -36,10 +39,32 @@ editable with any other tool.
   heading (`my_note.md`, `my_note_2.md`) or by date and time. Which file
   extensions are notes, the front matter keys, the date format and extra
   front matter for new notes are set per notebook.
-- **Browsing** — all notes, folders, tags and search; sort by modified,
-  created, title or file name, either way round. Select several notes to
-  pin, move or delete them at once; rename, move and delete folders.
-  Folders also list their other files, with previews of images.
+- **Browsing** — all notes, folders, tags, the archive and search; sort by
+  modified, created, title or file name, either way round. Select several
+  notes to pin, archive, colour, move or delete them at once; rename, move
+  and delete folders. Folders also list their other files, with previews of
+  images. Deleting, archiving and moving can be undone right away.
+- **Archive and colours** — archived notes (`archived: true` in the front
+  matter) leave the lists but stay in search and folders; notes can have one
+  of eleven colours (`color: teal`).
+- **Tags** — listed in the menu with their colours; rename a tag in every
+  note at once (front matter and `#tags` in the text, tags below it
+  included), merge it into another by giving that one's name, remove it, or
+  give it a colour. Tag colours live in `.githeft/tags.yaml`, so they sync.
+- **Checklists** — checked items move to a folded section at the bottom
+  (only on screen; the file keeps its order), items nest with Tab and
+  Shift+Tab or the indent buttons and move and check with their sub-items,
+  drag to reorder, uncheck all or delete the checked ones.
+- **Link previews** — title, description and image of web pages a note
+  links to, below the text and in the preview. The core fetches the pages,
+  only from public addresses; previews can be switched off.
+- **Sharing into Githeft** — text, links and images shared from other apps
+  become a new note (Android; and the web app when installed from the
+  browser, which posts shares to `githeft serve`).
+- **Import from Google Keep** — the `.zip` from Google Takeout (or its
+  `.json` files) becomes Markdown notes: labels as tags, lists as
+  checklists, pinned, archived and colours in the front matter, attached
+  images next to the notes. Notes in Keep's trash are left out.
 - **Images** — captions from the alt text or title, full screen with zoom
   and turning, and optionally inverted in the dark theme (for drawings and
   scans; `notheme` or `dotheme` in an image's title decides for it).

@@ -123,13 +123,17 @@ func (s *Service) DeleteFolder(ctx context.Context, req *connect.Request[v1.Dele
 	if err != nil {
 		return nil, err
 	}
+	restore, err := s.restorePoint(nb, b, files)
+	if err != nil {
+		return nil, err
+	}
 	if err := os.RemoveAll(full); err != nil {
 		return nil, err
 	}
 	if err := b.repo.Commit("Removed Folder "+rel, signature(nb), files...); err != nil {
 		return nil, err
 	}
-	return ok(&v1.DeleteFolderResponse{})
+	return ok(&v1.DeleteFolderResponse{RestoreCommit: restore, Paths: files})
 }
 
 func (s *Service) MoveNotes(ctx context.Context, req *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error) {

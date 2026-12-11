@@ -27,6 +27,7 @@ import (
 	"github.com/kvth/githeft/internal/config"
 	"github.com/kvth/githeft/internal/gitsync"
 	"github.com/kvth/githeft/internal/keys"
+	"github.com/kvth/githeft/internal/linkpreview"
 	"github.com/kvth/githeft/internal/notes"
 )
 
@@ -49,6 +50,9 @@ type Service struct {
 	mu    sync.Mutex
 	cfg   *config.Config
 	books map[string]*book
+
+	previews *linkpreview.Fetcher
+	shares   shareSpool
 }
 
 // book is an open notebook.
@@ -70,11 +74,12 @@ func New(dataDir string) (*Service, error) {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
 	return &Service{
-		dataDir: dataDir,
-		keys:    keys.Store{Dir: filepath.Join(dataDir, "keys")},
-		hosts:   &gitsync.KnownHosts{Path: filepath.Join(dataDir, "known_hosts")},
-		cfg:     cfg,
-		books:   map[string]*book{},
+		dataDir:  dataDir,
+		keys:     keys.Store{Dir: filepath.Join(dataDir, "keys")},
+		hosts:    &gitsync.KnownHosts{Path: filepath.Join(dataDir, "known_hosts")},
+		cfg:      cfg,
+		books:    map[string]*book{},
+		previews: linkpreview.New(false),
 	}, nil
 }
 

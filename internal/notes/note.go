@@ -74,6 +74,10 @@ type Info struct {
 	Conflict bool
 	// Pinned notes are listed first (front matter "pinned: true").
 	Pinned bool
+	// Archived notes are kept out of the way (front matter "archived: true").
+	Archived bool
+	// Color is the note's colour name (front matter "color"), lower case.
+	Color string
 	// Type is the editor the note opens in: TypeChecklist, TypeJournal or
 	// "" for Markdown (front matter "type").
 	Type string
@@ -150,6 +154,12 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	}
 	if v, ok := doc.Get("pinned"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
 		info.Pinned = true
+	}
+	if v, ok := doc.Get("archived"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
+		info.Archived = true
+	}
+	if v, ok := doc.Get("color"); ok {
+		info.Color = strings.ToLower(strings.TrimSpace(v))
 	}
 	for _, key := range []string{"type", "editorType"} {
 		if v, ok := doc.Get(key); ok {
@@ -243,12 +253,16 @@ func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 // New returns the text of a new note: front matter with the dates, tags
 // and extra lines, then the body.
 func New(body string, tags []string, now time.Time, o Options) string {
+	return NewDated(body, tags, now, now, o)
+}
+
+// NewDated is New for a note made at created and last changed at modified.
+func NewDated(body string, tags []string, created, modified time.Time, o Options) string {
 	var doc Doc
 	if !o.NoFrontMatter {
 		if o.DateLayout != DateNone {
-			created := FormatTime(now, o.DateLayout)
-			doc.Set(o.created(), created)
-			doc.Set(o.modified(), created)
+			doc.Set(o.created(), FormatTime(created, o.DateLayout))
+			doc.Set(o.modified(), FormatTime(modified, o.DateLayout))
 		}
 		if extra := strings.TrimSpace(o.Extra); extra != "" {
 			doc.Front += extra + "\n"
@@ -264,9 +278,9 @@ func New(body string, tags []string, now time.Time, o Options) string {
 }
 
 // FileName picks a file name with the extension ext for a new note from
-// its body: the first heading, else the first line, in lower case with _
-// for spaces (my_note.md); else, or without byTitle, the date and time like
-// 20260826T192720.
+// its body: the first heading, else the first line that is not just an
+// image, in lower case with _ for spaces (my_note.md); else, or without
+// byTitle, the date and time like 20260826T192720.
 func FileName(body string, byTitle bool, now time.Time, ext string) string {
 	if byTitle {
 		lines := strings.Split(body, "\n")
@@ -280,7 +294,7 @@ func FileName(body string, byTitle bool, now time.Time, ext string) string {
 		}
 		for _, l := range lines {
 			l = strings.TrimSpace(markup.ReplaceAllString(l, ""))
-			if l == "" {
+			if l == "" || imageLine.MatchString(l) {
 				continue
 			}
 			if name := slug(l); name != "" {
@@ -298,6 +312,10 @@ func slug(title string) string {
 	name = strings.ReplaceAll(strings.ToLower(name), " ", "_")
 	return strings.Trim(name, "_")
 }
+
+// imageLine is a line with nothing but an image, which says nothing to
+// name a note after.
+var imageLine = regexp.MustCompile(`^(?:!\[[^\]]*\]\([^)]*\)\s*)+$`)
 
 // markup matches what starts a Markdown line but is no part of its text:
 // heading marks, quotes, list markers and checkboxes.

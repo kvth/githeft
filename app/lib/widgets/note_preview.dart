@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import 'bytes_image.dart';
+import 'link_preview.dart';
 import 'notebook_files.dart' show showImage;
 
 /// [[Target]] and [[Target|label]] become links with the href wiki:Target.
@@ -59,6 +60,7 @@ class NotePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     var checkbox = 0;
+    final links = AppScope.of(context).linkPreviews ? webLinks(text).take(8).toList() : const <String>[];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
@@ -94,6 +96,7 @@ class NotePreview extends StatelessWidget {
             }
           },
         ),
+        if (links.isNotEmpty) ...[const SizedBox(height: 16), for (final l in links) LinkPreviewCard(url: l)],
         if (backlinks.isNotEmpty) ...[
           const SizedBox(height: 24),
           const Divider(),

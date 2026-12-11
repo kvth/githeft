@@ -15,11 +15,14 @@ import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/checklist_editor.dart';
 import '../widgets/file_drop.dart';
+import '../widgets/link_preview.dart';
 import '../widgets/markdown_controller.dart';
 import '../widgets/note_actions.dart';
+import '../widgets/note_colors.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
+import 'conflict_screen.dart';
 import 'history_screen.dart';
 
 /// Edits one note: as Markdown, as a checklist or as a journal entry. The
@@ -35,6 +38,7 @@ class EditorScreen extends StatefulWidget {
     this.type = NoteType.NOTE_TYPE_MARKDOWN,
     this.initialText = '',
     this.initialFiles = const [],
+    this.raw = false,
   });
 
   final Notebook notebook;
@@ -48,7 +52,10 @@ class EditorScreen extends StatefulWidget {
   final List<String> tags;
   final NoteType type;
   final String initialText;
-  final List<String> initialFiles;
+  final List<NewFile> initialFiles;
+
+  /// Edit the whole file, front matter included.
+  final bool raw;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -107,6 +114,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _path = widget.path;
     _type = widget.type;
+    _raw = widget.raw;
     if (widget.tags.isNotEmpty) _tags = List.of(widget.tags);
     _text.addListener(_onText);
     _text.onImageEnter = _showImagePreview;
@@ -271,12 +279,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (path == null) {
       _text.text = widget.initialText;
       setState(() => _loading = false);
-      if (widget.initialFiles.isNotEmpty) {
-        await _attachFiles([
-          for (final f in widget.initialFiles)
-            (p.basename(f).replaceFirst(RegExp(r'^\d+-\d+-'), ''), Device.readFile(f)),
-        ]);
-      }
+      if (widget.initialFiles.isNotEmpty) await _attachFiles(widget.initialFiles);
       if (_type != NoteType.NOTE_TYPE_CHECKLIST) _focus.requestFocus();
       return;
     }
@@ -320,12 +323,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   /// Takes over the file when it changed meanwhile, e.g. restored from the
   /// history; closes when it is gone.
-  Future<void> _reloadIfChanged() async {
+  /// With [always] it takes over what else changed too, like the conflict
+  /// copies next to it.
+  Future<void> _reloadIfChanged({bool always = false}) async {
     final path = _path;
     if (path == null) return;
     try {
       final note = await AppScope.read(context).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: path));
-      if (mounted && !_dirty && note.revision != _baseRevision) setState(() => _setNote(note));
+      if (mounted && !_dirty && (always || note.revision != _baseRevision)) setState(() => _setNote(note));
     } on GrpcError catch (e) {
       if (mounted && e.code == StatusCode.notFound) Navigator.pop(context, true);
     } catch (_) {}
@@ -472,17 +477,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   /// Saves first, so the note exists, then changes its front matter.
-  Future<void> _updateMeta({bool? pinned, NoteType? type}) async {
+  Future<void> _updateMeta({bool? pinned, NoteType? type, String? color}) async {
     if (_path == null && _text.text.trim().isEmpty) {
       if (type != null) setState(() => _type = type);
-      if (pinned != null) showError(context, 'Write something first');
+      if (pinned != null || color != null) showError(context, 'Write something first');
       return;
     }
     if (!await _save() || !mounted) return;
     final state = AppScope.read(context);
     try {
       final note = await state.api.updateNoteMeta(
-        UpdateNoteMetaRequest(notebookId: widget.notebook.id, path: _path, pinned: pinned, type: type),
+        UpdateNoteMetaRequest(notebookId: widget.notebook.id, path: _path, pinned: pinned, type: type, color: color),
       );
       _savedSomething = true;
       setState(() => _setNote(note));
@@ -497,6 +502,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         await _toggleRaw();
       case 'pin':
         await _updateMeta(pinned: !(_note?.summary.pinned ?? false));
+      case 'color':
+        final color = await pickColor(context, current: _note?.summary.color ?? '');
+        if (color != null && mounted) await _updateMeta(color: color);
+      case 'archive':
+        if (_text.text.trim().isEmpty && _path == null) return;
+        if (!await _save() || !mounted || _note == null) return;
+        final archived = _note!.summary.archived;
+        if (!await archiveNotes(context, [_note!.summary], archive: !archived) || !mounted) return;
+        _savedSomething = true;
+        if (archived) {
+          await _reloadIfChanged(always: true);
+        } else {
+          Navigator.pop(context, true);
+        }
       case 'checklist':
         await _updateMeta(
           type: _type == NoteType.NOTE_TYPE_CHECKLIST ? NoteType.NOTE_TYPE_MARKDOWN : NoteType.NOTE_TYPE_CHECKLIST,
@@ -813,6 +832,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
     final pinned = _note?.summary.pinned ?? false;
     final theme = Theme.of(context);
+    final background = noteColor(context, _note?.summary.color ?? '');
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -844,9 +864,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           },
         },
         child: Scaffold(
+          backgroundColor: background,
           appBar: _zen
               ? null
               : AppBar(
+                  backgroundColor: background,
                   leading: BackButton(onPressed: _close),
                   title: GestureDetector(
                     onTap: _path == null ? null : () => _menu('rename'),
@@ -890,6 +912,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
                         const PopupMenuItem(value: 'share', child: Text('Share')),
                         PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
+                        PopupMenuItem(
+                          value: 'archive',
+                          child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
+                        ),
+                        const PopupMenuItem(value: 'color', child: Text('Colour')),
                         CheckedPopupMenuItem(
                           value: 'checklist',
                           checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
@@ -949,6 +976,67 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)),
       );
     }
+    final banner = _conflictBanner();
+    if (banner != null && !_zen) {
+      return Column(
+        children: [
+          banner,
+          Expanded(child: _content(checklist)),
+        ],
+      );
+    }
+    return _content(checklist);
+  }
+
+  /// Offers to compare when the note has a conflict copy, is one, or still
+  /// has conflict markers.
+  Widget? _conflictBanner() {
+    final note = _note;
+    if (note == null || _path == null) return null;
+    final String text;
+    if (note.conflictOf.isNotEmpty) {
+      text = 'This is a conflict copy of ${p.posix.basename(note.conflictOf)}: the version of another device or edit.';
+    } else if (note.conflictCopies.isNotEmpty) {
+      text = note.conflictCopies.length == 1
+          ? 'This note has a conflict copy with another version of it.'
+          : 'This note has ${note.conflictCopies.length} conflict copies with other versions of it.';
+    } else if (note.summary.conflict) {
+      text = 'This note has conflict markers (<<<<<<< … >>>>>>>) where two versions differ.';
+    } else {
+      return null;
+    }
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        child: Row(
+          children: [
+            Icon(Icons.call_split, color: theme.colorScheme.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(text, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+            ),
+            TextButton(onPressed: _resolve, child: const Text('Compare')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _resolve() async {
+    if (!await _save() || !mounted) return;
+    final resolved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ConflictScreen(path: _path!)),
+    );
+    if (resolved != true || !mounted) return;
+    _savedSomething = true;
+    // A copy that was opened is gone now; the note has the result.
+    await _reloadIfChanged(always: true);
+  }
+
+  Widget _content(bool checklist) {
     if (checklist) return ChecklistEditor(controller: _text);
     if (_preview) {
       return GestureDetector(
@@ -1000,6 +1088,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       children: [
         if (_finding && !_zen) _findBar(theme),
         Expanded(child: field),
+        if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
+          LinkPreviewStrip(controller: _text),
         // Taps on the tag suggestions and the toolbar keep the text focused.
         if (_tagSuggestions.isNotEmpty)
           TextFieldTapRegion(

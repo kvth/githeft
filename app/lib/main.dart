@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,36 +43,74 @@ class _GitheftAppState extends State<GitheftApp> {
       await state.load();
       setState(() => _state = state);
       Device.onShared(_openShare);
-      final share = await Device.takeShare();
-      if (share != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openShare(share));
+      var share = await Device.takeShare();
+      if (Device.takeShareId() case final id?) {
+        try {
+          final res = await api.takeShare(TakeShareRequest(id: id));
+          share = SharedContent(
+            subject: res.title,
+            text: res.text,
+            files: [for (final f in res.files) (f.name, Future.value(Uint8List.fromList(f.data)))],
+          );
+        } catch (_) {
+          // Taken already, e.g. by a reload.
+        }
+      }
+      if (share != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openShare(share!));
     } catch (e) {
       setState(() => _error = e);
     }
   }
 
   /// Text, links and images shared from another app become a new note in
-  /// the open notebook.
-  void _openShare(SharedContent share) {
+  /// the open notebook, or with several notebooks in the one picked.
+  Future<void> _openShare(SharedContent share) async {
     final state = _state;
     final nav = _navigator.currentState;
     if (share.isEmpty || state == null || nav == null) return;
-    final nb = state.current;
+    var nb = state.current;
     if (nb == null) {
       ScaffoldMessenger.maybeOf(
         nav.context,
       )?.showSnackBar(const SnackBar(content: Text('Set up a notebook first, then share again.')));
       return;
     }
+    if (state.notebooks.length > 1) {
+      final current = nb;
+      final picked = await showDialog<Notebook>(
+        context: nav.context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Add to notebook'),
+          children: [
+            for (final n in [current, ...state.notebooks.where((n) => n.id != current.id)])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, n),
+                child: Row(
+                  children: [
+                    Icon(n.id == current.id ? Icons.book : Icons.book_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text(n.name, overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+      if (picked == null) return;
+      if (picked.id != current.id) await state.select(picked);
+      nb = picked;
+    }
     final text = [
       if (share.subject.trim().isNotEmpty) '# ${share.subject.trim()}\n',
       if (share.text.trim().isNotEmpty) '${share.text.trim()}\n',
     ].join('\n');
+    final target = nb;
     nav
         .push<bool>(
           MaterialPageRoute(
             builder: (_) => EditorScreen(
-              notebook: nb,
-              folder: nb.defaultFolder,
+              notebook: target,
+              folder: target.defaultFolder,
               type: NoteType.NOTE_TYPE_MARKDOWN,
               initialText: text,
               initialFiles: share.files,

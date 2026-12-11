@@ -6,13 +6,16 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	v1 "github.com/kvth/githeft/gen/githeft/v1"
 	"github.com/kvth/githeft/gen/githeft/v1/githeftv1connect"
 	"github.com/kvth/githeft/internal/service"
 )
@@ -32,6 +35,7 @@ func Handler(svc *service.Service, opts Options) http.Handler {
 	mux.Handle(path, api)
 	if opts.WebDir != "" {
 		mux.Handle("/", webApp(opts.WebDir))
+		mux.Handle("POST /share", shareTarget(svc))
 	}
 	var h http.Handler = mux
 	if opts.Password != "" {
@@ -54,6 +58,45 @@ func webApp(dir string) http.Handler {
 		// build next to a new index.html.
 		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
+	})
+}
+
+// maxShare limits what another app can share with the web app at once.
+const maxShare = 64 << 20
+
+// shareTarget takes what another app shares with the installed web app
+// (the share_target of manifest.json) and hands it to the app, which picks
+// it up with TakeShare.
+func shareTarget(svc *service.Service) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxShare)
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		share := &v1.TakeShareResponse{Title: strings.TrimSpace(r.FormValue("title"))}
+		text, link := strings.TrimSpace(r.FormValue("text")), strings.TrimSpace(r.FormValue("url"))
+		if link != "" && !strings.Contains(text, link) {
+			text = strings.TrimSpace(text + "\n\n" + link)
+		}
+		share.Text = text
+		if r.MultipartForm != nil {
+			for _, fh := range r.MultipartForm.File["files"] {
+				f, err := fh.Open()
+				if err != nil {
+					continue
+				}
+				data, err := io.ReadAll(f)
+				f.Close()
+				if err == nil && len(data) > 0 {
+					share.Files = append(share.Files, &v1.NamedFile{Name: fh.Filename, Data: data})
+				}
+			}
+		}
+		id := svc.AddShare(share)
+		http.Redirect(w, r, "/?share="+id, http.StatusSeeOther)
 	})
 }
 

@@ -2,6 +2,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import 'note_colors.dart';
 
 /// How the notes list looks.
 enum NotesView {
@@ -47,9 +48,10 @@ String formatDay(DateTime d) {
   return '${long[d.weekday - 1]}, ${d.day} ${_monthNames[d.month - 1]} ${d.year}';
 }
 
-/// The callbacks every view needs, and which notes are selected.
+/// The callbacks every view needs, which notes are selected and the
+/// colours of the tags.
 class NoteActions {
-  const NoteActions({required this.open, required this.select, this.selected = const {}});
+  const NoteActions({required this.open, required this.select, this.selected = const {}, this.tagColors = const {}});
 
   /// A tap.
   final ValueChanged<NoteSummary> open;
@@ -60,7 +62,51 @@ class NoteActions {
   /// Paths of the selected notes.
   final Set<String> selected;
 
+  /// Colour names by tag in lower case.
+  final Map<String, String> tagColors;
+
   bool isSelected(NoteSummary n) => selected.contains(n.path);
+
+  String tagColor(String tag) => tagColors[tag.toLowerCase()] ?? '';
+}
+
+/// Pin and archive marks after a note's title.
+List<Widget> _marks(BuildContext context, NoteSummary n, {double size = 14}) {
+  final color = Theme.of(context).colorScheme.onSurfaceVariant;
+  return [
+    if (n.archived)
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Icon(Icons.archive_outlined, size: size, color: color),
+      ),
+    if (n.pinned)
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Icon(Icons.push_pin, size: size, color: color),
+      ),
+  ];
+}
+
+/// A tag as a small chip in its colour.
+class TagChip extends StatelessWidget {
+  const TagChip(this.tag, {super.key, this.color = ''});
+
+  final String tag;
+  final String color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = noteColor(context, color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg ?? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text('#$tag', style: theme.textTheme.labelSmall),
+    );
+  }
 }
 
 /// The slivers for [notes] in [view] (all views but the calendar): pinned
@@ -187,7 +233,7 @@ class NoteTile extends StatelessWidget {
     final showTitle = !(journal && note.type == NoteType.NOTE_TYPE_JOURNAL);
     final meta = _meta(note);
     return Material(
-      color: selected ? theme.colorScheme.secondaryContainer : Colors.transparent,
+      color: selected ? theme.colorScheme.secondaryContainer : noteColor(context, note.color) ?? Colors.transparent,
       child: InkWell(
         onTap: () => actions.open(note),
         onLongPress: () => actions.select(note),
@@ -214,8 +260,8 @@ class NoteTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                   ),
+                  ..._marks(context, note),
                   const SizedBox(width: 8),
-                  if (note.pinned) Icon(Icons.push_pin, size: 14, color: theme.colorScheme.onSurfaceVariant),
                   Text(when, style: muted),
                 ],
               ),
@@ -256,7 +302,7 @@ class NoteGridTile extends StatelessWidget {
     final icon = _typeIcon(context, note, selected: selected);
     return Card.outlined(
       clipBehavior: Clip.antiAlias,
-      color: selected ? theme.colorScheme.secondaryContainer : null,
+      color: selected ? theme.colorScheme.secondaryContainer : noteColor(context, note.color),
       child: InkWell(
         onTap: () => actions.open(note),
         onLongPress: () => actions.select(note),
@@ -276,7 +322,7 @@ class NoteGridTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (note.pinned) const Icon(Icons.push_pin, size: 14),
+                  ..._marks(context, note),
                 ],
               ),
               const SizedBox(height: 6),
@@ -310,7 +356,7 @@ class NoteCard extends StatelessWidget {
     final icon = _typeIcon(context, note, selected: selected);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: selected ? theme.colorScheme.secondaryContainer : null,
+      color: selected ? theme.colorScheme.secondaryContainer : noteColor(context, note.color),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => actions.open(note),
@@ -324,7 +370,7 @@ class NoteCard extends StatelessWidget {
                 children: [
                   if (icon is! SizedBox) Padding(padding: const EdgeInsets.only(right: 6), child: icon),
                   Expanded(child: Text(note.title, style: theme.textTheme.titleMedium)),
-                  if (note.pinned) const Icon(Icons.push_pin, size: 16),
+                  ..._marks(context, note, size: 16),
                 ],
               ),
               if (note.excerpt.isNotEmpty) ...[
@@ -341,8 +387,7 @@ class NoteCard extends StatelessWidget {
                     formatDate(note.modified.toInt()),
                     style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                  for (final t in note.tags)
-                    Chip(label: Text('#$t'), visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                  for (final t in note.tags) TagChip(t, color: actions.tagColor(t)),
                 ],
               ),
             ],

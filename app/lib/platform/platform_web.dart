@@ -21,6 +21,18 @@ class Device {
   static Future<SharedContent?> takeShare() async => null;
   static void onShared(void Function(SharedContent) handler) {}
 
+  /// What another app shared with the installed web app: the server keeps
+  /// it and opens the app with ?share=<id>, which is taken off the address
+  /// so a reload does not ask again.
+  static String? takeShareId() {
+    final id = Uri.base.queryParameters['share'];
+    if (id == null || id.isEmpty) return null;
+    final rest = Map.of(Uri.base.queryParameters)..remove('share');
+    final clean = rest.isEmpty ? Uri.base.replace(query: '') : Uri.base.replace(queryParameters: rest);
+    web.window.history.replaceState(null, '', clean.toString().replaceFirst(RegExp(r'\?(?=#|$)'), ''));
+    return id;
+  }
+
   static bool get backgroundSyncSupported => false;
   static Future<void> scheduleBackgroundSync(int minutes) async {}
 

@@ -272,6 +272,16 @@ func (r *Repo) commit(wt *git.Worktree, msg string, author Signature, parents []
 	return err
 }
 
+// Head returns the hash of the current commit; "" before the first one.
+func (r *Repo) Head() string {
+	defer r.lock()()
+	ref, err := r.repo.Head()
+	if err != nil {
+		return ""
+	}
+	return ref.Hash().String()
+}
+
 // Pending returns the paths with uncommitted changes.
 func (r *Repo) Pending() ([]string, error) {
 	defer r.lock()()

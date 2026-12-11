@@ -40,9 +40,25 @@ service Githeft {
   // Deletes a folder with everything in it.
   rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
-  // Pins a note or changes its editor type, stored in the front matter like
-  // GitJournal does (pinned: true, type: Checklist).
+  // Renames a tag in every note, in the front matter and as #tag in the
+  // text; renaming it to a tag that exists merges the two.
+  rpc RenameTag(RenameTagRequest) returns (RenameTagResponse);
+  // Removes a tag from every note: from the front matter, and #tag in the
+  // text becomes the plain word.
+  rpc DeleteTag(DeleteTagRequest) returns (DeleteTagResponse);
+  // Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+  rpc SetTagColor(SetTagColorRequest) returns (SetTagColorResponse);
+  // Pins, archives or colours a note or changes its editor type, stored in
+  // the front matter (pinned: true, archived: true, color: red, type:
+  // Checklist), the pin and the type the way GitJournal writes them.
   rpc UpdateNoteMeta(UpdateNoteMetaRequest) returns (Note);
+  // Compares a note with another one, its conflict copy, line by line.
+  rpc CompareNotes(CompareNotesRequest) returns (CompareNotesResponse);
+  // Saves the merged version of a note and deletes its conflict copy, in
+  // one commit.
+  rpc ResolveConflict(ResolveConflictRequest) returns (Note);
+  // Converts a Google Keep export from Google Takeout into notes.
+  rpc ImportKeep(ImportKeepRequest) returns (ImportKeepResponse);
 
   // Images and other files next to the notes.
   rpc AddAttachment(AddAttachmentRequest) returns (AddAttachmentResponse);
@@ -53,6 +69,13 @@ service Githeft {
   // Links between notes: [[wiki links]] and relative Markdown links.
   rpc ResolveLink(ResolveLinkRequest) returns (ResolveLinkResponse);
   rpc GetBacklinks(GetBacklinksRequest) returns (GetBacklinksResponse);
+  // Title, description and image of a web page, for a preview of a link in
+  // a note. Only public http(s) addresses are fetched.
+  rpc GetLinkPreview(GetLinkPreviewRequest) returns (LinkPreview);
+
+  // What another app shared with the web app (installed as an app, the
+  // browser posts it to /share), once.
+  rpc TakeShare(TakeShareRequest) returns (TakeShareResponse);
 
   // Setting up a notebook on GitHub, GitLab or a Gitea/Forgejo host
   // (Codeberg): sign in, pick or create a repository, add a deploy key.
@@ -310,6 +333,11 @@ message NoteSummary {
   bool conflict = 7;
   bool pinned = 8;
   NoteType type = 9;
+  // Archived notes are kept out of the way (front matter "archived: true").
+  bool archived = 10;
+  // The note's colour (front matter "color"), one of the names of
+  // NOTE_COLORS in the app; empty for none.
+  string color = 11;
 }
 
 // Which editor a note opens in; front matter "type: Checklist" or
@@ -348,6 +376,17 @@ message ListNotesRequest {
   SortOrder sort = 6;
   // The other way round: oldest first, Z to A.
   bool reverse = 7;
+  // Whether archived notes are listed.
+  ArchiveFilter archived = 8;
+}
+
+enum ArchiveFilter {
+  // Without the archived notes.
+  ARCHIVE_FILTER_UNSPECIFIED = 0;
+  // Only the archived notes.
+  ARCHIVE_FILTER_ONLY = 1;
+  // All notes.
+  ARCHIVE_FILTER_INCLUDE = 2;
 }
 
 message ListNotesResponse {
@@ -377,6 +416,10 @@ message Note {
   repeated string front_matter_tags = 5;
   // The file on the git host's web site, as last synced; empty without one.
   string web_url = 6;
+  // Conflict copies of this note next to it (note.conflict-<time>.md).
+  repeated string conflict_copies = 7;
+  // For a conflict copy: the note it is a copy of, when that still exists.
+  string conflict_of = 8;
 }
 
 message GetNoteRequest {
@@ -408,6 +451,9 @@ message UpdateNoteMetaRequest {
   string path = 2;
   optional bool pinned = 3;
   optional NoteType type = 4;
+  optional bool archived = 5;
+  // Empty removes the colour.
+  optional string color = 6;
 }
 
 message AddAttachmentRequest {
@@ -587,7 +633,11 @@ message DeleteNoteRequest {
   repeated string paths = 3;
 }
 
-message DeleteNoteResponse {}
+message DeleteNoteResponse {
+  // A commit that still has the deleted files: Restore with it and the
+  // paths brings them back.
+  string restore_commit = 1;
+}
 
 message MoveNotesRequest {
   string notebook_id = 1;
@@ -615,7 +665,11 @@ message DeleteFolderRequest {
   string path = 2;
 }
 
-message DeleteFolderResponse {}
+message DeleteFolderResponse {
+  // As in DeleteNoteResponse; the folder's files are in paths.
+  string restore_commit = 1;
+  repeated string paths = 2;
+}
 
 message ExportZipRequest {
   string notebook_id = 1;
@@ -640,10 +694,114 @@ message ListTagsRequest {
 message Tag {
   string name = 1;
   int32 note_count = 2;
+  // A colour name like the notes have; empty for none.
+  string color = 3;
 }
 
 message ListTagsResponse {
   repeated Tag tags = 1;
+}
+
+message RenameTagRequest {
+  string notebook_id = 1;
+  // Matched ignoring case; tags below it (tag/sub) are renamed too.
+  string tag = 2;
+  string new_name = 3;
+}
+
+message RenameTagResponse {
+  // The notes that changed.
+  repeated string paths = 1;
+}
+
+message DeleteTagRequest {
+  string notebook_id = 1;
+  string tag = 2;
+}
+
+message DeleteTagResponse {
+  repeated string paths = 1;
+}
+
+message SetTagColorRequest {
+  string notebook_id = 1;
+  string tag = 2;
+  // Empty removes the colour.
+  string color = 3;
+}
+
+message SetTagColorResponse {}
+
+message CompareNotesRequest {
+  string notebook_id = 1;
+  // The note, and the other version (its conflict copy). Both whole files.
+  string path = 2;
+  string other_path = 3;
+}
+
+message CompareNotesResponse {
+  // Every line: SAME in both, REMOVED only in path, ADDED only in
+  // other_path. Line numbers count in path (old_line) and other_path
+  // (new_line).
+  repeated DiffLine lines = 1;
+}
+
+message ResolveConflictRequest {
+  string notebook_id = 1;
+  string path = 2;
+  // The conflict copy to delete; empty when the note itself had conflict
+  // markers.
+  string copy_path = 3;
+  // The whole file, front matter included.
+  string content = 4;
+}
+
+message NamedFile {
+  string name = 1;
+  bytes data = 2;
+}
+
+message ImportKeepRequest {
+  string notebook_id = 1;
+  // The Takeout .zip, or the .json files of the notes with the files they
+  // attach.
+  repeated NamedFile files = 2;
+  // Where the notes go; "" is the top folder.
+  string folder = 3;
+}
+
+message ImportKeepResponse {
+  int32 imported = 1;
+  // Notes in Keep's trash are left out.
+  int32 trashed = 2;
+  int32 attachments = 3;
+  // Notes or files that could not be read, with the reason.
+  repeated string problems = 4;
+}
+
+message GetLinkPreviewRequest {
+  string url = 1;
+}
+
+message LinkPreview {
+  // The address after redirects.
+  string url = 1;
+  string title = 2;
+  string description = 3;
+  string site_name = 4;
+  // The page's preview image, when it has one and it is small enough.
+  bytes image = 5;
+  string image_mime_type = 6;
+}
+
+message TakeShareRequest {
+  string id = 1;
+}
+
+message TakeShareResponse {
+  string title = 1;
+  string text = 2;
+  repeated NamedFile files = 3;
 }
 
 message SyncRequest {

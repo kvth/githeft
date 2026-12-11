@@ -71,8 +71,20 @@ const (
 	GitheftDeleteFolderProcedure = "/githeft.v1.Githeft/DeleteFolder"
 	// GitheftListTagsProcedure is the fully-qualified name of the Githeft's ListTags RPC.
 	GitheftListTagsProcedure = "/githeft.v1.Githeft/ListTags"
+	// GitheftRenameTagProcedure is the fully-qualified name of the Githeft's RenameTag RPC.
+	GitheftRenameTagProcedure = "/githeft.v1.Githeft/RenameTag"
+	// GitheftDeleteTagProcedure is the fully-qualified name of the Githeft's DeleteTag RPC.
+	GitheftDeleteTagProcedure = "/githeft.v1.Githeft/DeleteTag"
+	// GitheftSetTagColorProcedure is the fully-qualified name of the Githeft's SetTagColor RPC.
+	GitheftSetTagColorProcedure = "/githeft.v1.Githeft/SetTagColor"
 	// GitheftUpdateNoteMetaProcedure is the fully-qualified name of the Githeft's UpdateNoteMeta RPC.
 	GitheftUpdateNoteMetaProcedure = "/githeft.v1.Githeft/UpdateNoteMeta"
+	// GitheftCompareNotesProcedure is the fully-qualified name of the Githeft's CompareNotes RPC.
+	GitheftCompareNotesProcedure = "/githeft.v1.Githeft/CompareNotes"
+	// GitheftResolveConflictProcedure is the fully-qualified name of the Githeft's ResolveConflict RPC.
+	GitheftResolveConflictProcedure = "/githeft.v1.Githeft/ResolveConflict"
+	// GitheftImportKeepProcedure is the fully-qualified name of the Githeft's ImportKeep RPC.
+	GitheftImportKeepProcedure = "/githeft.v1.Githeft/ImportKeep"
 	// GitheftAddAttachmentProcedure is the fully-qualified name of the Githeft's AddAttachment RPC.
 	GitheftAddAttachmentProcedure = "/githeft.v1.Githeft/AddAttachment"
 	// GitheftGetFileProcedure is the fully-qualified name of the Githeft's GetFile RPC.
@@ -83,6 +95,10 @@ const (
 	GitheftResolveLinkProcedure = "/githeft.v1.Githeft/ResolveLink"
 	// GitheftGetBacklinksProcedure is the fully-qualified name of the Githeft's GetBacklinks RPC.
 	GitheftGetBacklinksProcedure = "/githeft.v1.Githeft/GetBacklinks"
+	// GitheftGetLinkPreviewProcedure is the fully-qualified name of the Githeft's GetLinkPreview RPC.
+	GitheftGetLinkPreviewProcedure = "/githeft.v1.Githeft/GetLinkPreview"
+	// GitheftTakeShareProcedure is the fully-qualified name of the Githeft's TakeShare RPC.
+	GitheftTakeShareProcedure = "/githeft.v1.Githeft/TakeShare"
 	// GitheftHostInfoProcedure is the fully-qualified name of the Githeft's HostInfo RPC.
 	GitheftHostInfoProcedure = "/githeft.v1.Githeft/HostInfo"
 	// GitheftHostLoginStartProcedure is the fully-qualified name of the Githeft's HostLoginStart RPC.
@@ -157,9 +173,25 @@ type GitheftClient interface {
 	// Deletes a folder with everything in it.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
-	// Pins a note or changes its editor type, stored in the front matter like
-	// GitJournal does (pinned: true, type: Checklist).
+	// Renames a tag in every note, in the front matter and as #tag in the
+	// text; renaming it to a tag that exists merges the two.
+	RenameTag(context.Context, *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error)
+	// Removes a tag from every note: from the front matter, and #tag in the
+	// text becomes the plain word.
+	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
+	// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
+	// Pins, archives or colours a note or changes its editor type, stored in
+	// the front matter (pinned: true, archived: true, color: red, type:
+	// Checklist), the pin and the type the way GitJournal writes them.
 	UpdateNoteMeta(context.Context, *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error)
+	// Compares a note with another one, its conflict copy, line by line.
+	CompareNotes(context.Context, *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error)
+	// Saves the merged version of a note and deletes its conflict copy, in
+	// one commit.
+	ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error)
+	// Converts a Google Keep export from Google Takeout into notes.
+	ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error)
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
@@ -168,6 +200,12 @@ type GitheftClient interface {
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
+	// Title, description and image of a web page, for a preview of a link in
+	// a note. Only public http(s) addresses are fetched.
+	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
+	// What another app shared with the web app (installed as an app, the
+	// browser posts it to /share), once.
+	TakeShare(context.Context, *connect.Request[v1.TakeShareRequest]) (*connect.Response[v1.TakeShareResponse], error)
 	// Setting up a notebook on GitHub, GitLab or a Gitea/Forgejo host
 	// (Codeberg): sign in, pick or create a repository, add a deploy key.
 	HostInfo(context.Context, *connect.Request[v1.HostInfoRequest]) (*connect.Response[v1.HostInfoResponse], error)
@@ -337,10 +375,46 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ListTags")),
 			connect.WithClientOptions(opts...),
 		),
+		renameTag: connect.NewClient[v1.RenameTagRequest, v1.RenameTagResponse](
+			httpClient,
+			baseURL+GitheftRenameTagProcedure,
+			connect.WithSchema(githeftMethods.ByName("RenameTag")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTag: connect.NewClient[v1.DeleteTagRequest, v1.DeleteTagResponse](
+			httpClient,
+			baseURL+GitheftDeleteTagProcedure,
+			connect.WithSchema(githeftMethods.ByName("DeleteTag")),
+			connect.WithClientOptions(opts...),
+		),
+		setTagColor: connect.NewClient[v1.SetTagColorRequest, v1.SetTagColorResponse](
+			httpClient,
+			baseURL+GitheftSetTagColorProcedure,
+			connect.WithSchema(githeftMethods.ByName("SetTagColor")),
+			connect.WithClientOptions(opts...),
+		),
 		updateNoteMeta: connect.NewClient[v1.UpdateNoteMetaRequest, v1.Note](
 			httpClient,
 			baseURL+GitheftUpdateNoteMetaProcedure,
 			connect.WithSchema(githeftMethods.ByName("UpdateNoteMeta")),
+			connect.WithClientOptions(opts...),
+		),
+		compareNotes: connect.NewClient[v1.CompareNotesRequest, v1.CompareNotesResponse](
+			httpClient,
+			baseURL+GitheftCompareNotesProcedure,
+			connect.WithSchema(githeftMethods.ByName("CompareNotes")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveConflict: connect.NewClient[v1.ResolveConflictRequest, v1.Note](
+			httpClient,
+			baseURL+GitheftResolveConflictProcedure,
+			connect.WithSchema(githeftMethods.ByName("ResolveConflict")),
+			connect.WithClientOptions(opts...),
+		),
+		importKeep: connect.NewClient[v1.ImportKeepRequest, v1.ImportKeepResponse](
+			httpClient,
+			baseURL+GitheftImportKeepProcedure,
+			connect.WithSchema(githeftMethods.ByName("ImportKeep")),
 			connect.WithClientOptions(opts...),
 		),
 		addAttachment: connect.NewClient[v1.AddAttachmentRequest, v1.AddAttachmentResponse](
@@ -371,6 +445,18 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			httpClient,
 			baseURL+GitheftGetBacklinksProcedure,
 			connect.WithSchema(githeftMethods.ByName("GetBacklinks")),
+			connect.WithClientOptions(opts...),
+		),
+		getLinkPreview: connect.NewClient[v1.GetLinkPreviewRequest, v1.LinkPreview](
+			httpClient,
+			baseURL+GitheftGetLinkPreviewProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetLinkPreview")),
+			connect.WithClientOptions(opts...),
+		),
+		takeShare: connect.NewClient[v1.TakeShareRequest, v1.TakeShareResponse](
+			httpClient,
+			baseURL+GitheftTakeShareProcedure,
+			connect.WithSchema(githeftMethods.ByName("TakeShare")),
 			connect.WithClientOptions(opts...),
 		),
 		hostInfo: connect.NewClient[v1.HostInfoRequest, v1.HostInfoResponse](
@@ -517,12 +603,20 @@ type githeftClient struct {
 	renameFolder     *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
 	deleteFolder     *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
 	listTags         *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
+	renameTag        *connect.Client[v1.RenameTagRequest, v1.RenameTagResponse]
+	deleteTag        *connect.Client[v1.DeleteTagRequest, v1.DeleteTagResponse]
+	setTagColor      *connect.Client[v1.SetTagColorRequest, v1.SetTagColorResponse]
 	updateNoteMeta   *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
+	compareNotes     *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
+	resolveConflict  *connect.Client[v1.ResolveConflictRequest, v1.Note]
+	importKeep       *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
 	addAttachment    *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
 	getFile          *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
 	exportZip        *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
 	resolveLink      *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
 	getBacklinks     *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
+	getLinkPreview   *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
+	takeShare        *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
 	hostInfo         *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
 	hostLoginStart   *connect.Client[v1.HostLoginStartRequest, v1.HostLoginStartResponse]
 	hostLoginPoll    *connect.Client[v1.HostLoginPollRequest, v1.HostLoginPollResponse]
@@ -640,9 +734,39 @@ func (c *githeftClient) ListTags(ctx context.Context, req *connect.Request[v1.Li
 	return c.listTags.CallUnary(ctx, req)
 }
 
+// RenameTag calls githeft.v1.Githeft.RenameTag.
+func (c *githeftClient) RenameTag(ctx context.Context, req *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error) {
+	return c.renameTag.CallUnary(ctx, req)
+}
+
+// DeleteTag calls githeft.v1.Githeft.DeleteTag.
+func (c *githeftClient) DeleteTag(ctx context.Context, req *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error) {
+	return c.deleteTag.CallUnary(ctx, req)
+}
+
+// SetTagColor calls githeft.v1.Githeft.SetTagColor.
+func (c *githeftClient) SetTagColor(ctx context.Context, req *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error) {
+	return c.setTagColor.CallUnary(ctx, req)
+}
+
 // UpdateNoteMeta calls githeft.v1.Githeft.UpdateNoteMeta.
 func (c *githeftClient) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error) {
 	return c.updateNoteMeta.CallUnary(ctx, req)
+}
+
+// CompareNotes calls githeft.v1.Githeft.CompareNotes.
+func (c *githeftClient) CompareNotes(ctx context.Context, req *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error) {
+	return c.compareNotes.CallUnary(ctx, req)
+}
+
+// ResolveConflict calls githeft.v1.Githeft.ResolveConflict.
+func (c *githeftClient) ResolveConflict(ctx context.Context, req *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error) {
+	return c.resolveConflict.CallUnary(ctx, req)
+}
+
+// ImportKeep calls githeft.v1.Githeft.ImportKeep.
+func (c *githeftClient) ImportKeep(ctx context.Context, req *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error) {
+	return c.importKeep.CallUnary(ctx, req)
 }
 
 // AddAttachment calls githeft.v1.Githeft.AddAttachment.
@@ -668,6 +792,16 @@ func (c *githeftClient) ResolveLink(ctx context.Context, req *connect.Request[v1
 // GetBacklinks calls githeft.v1.Githeft.GetBacklinks.
 func (c *githeftClient) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
 	return c.getBacklinks.CallUnary(ctx, req)
+}
+
+// GetLinkPreview calls githeft.v1.Githeft.GetLinkPreview.
+func (c *githeftClient) GetLinkPreview(ctx context.Context, req *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
+	return c.getLinkPreview.CallUnary(ctx, req)
+}
+
+// TakeShare calls githeft.v1.Githeft.TakeShare.
+func (c *githeftClient) TakeShare(ctx context.Context, req *connect.Request[v1.TakeShareRequest]) (*connect.Response[v1.TakeShareResponse], error) {
+	return c.takeShare.CallUnary(ctx, req)
 }
 
 // HostInfo calls githeft.v1.Githeft.HostInfo.
@@ -801,9 +935,25 @@ type GitheftHandler interface {
 	// Deletes a folder with everything in it.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
-	// Pins a note or changes its editor type, stored in the front matter like
-	// GitJournal does (pinned: true, type: Checklist).
+	// Renames a tag in every note, in the front matter and as #tag in the
+	// text; renaming it to a tag that exists merges the two.
+	RenameTag(context.Context, *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error)
+	// Removes a tag from every note: from the front matter, and #tag in the
+	// text becomes the plain word.
+	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
+	// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
+	// Pins, archives or colours a note or changes its editor type, stored in
+	// the front matter (pinned: true, archived: true, color: red, type:
+	// Checklist), the pin and the type the way GitJournal writes them.
 	UpdateNoteMeta(context.Context, *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error)
+	// Compares a note with another one, its conflict copy, line by line.
+	CompareNotes(context.Context, *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error)
+	// Saves the merged version of a note and deletes its conflict copy, in
+	// one commit.
+	ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error)
+	// Converts a Google Keep export from Google Takeout into notes.
+	ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error)
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
@@ -812,6 +962,12 @@ type GitheftHandler interface {
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
+	// Title, description and image of a web page, for a preview of a link in
+	// a note. Only public http(s) addresses are fetched.
+	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
+	// What another app shared with the web app (installed as an app, the
+	// browser posts it to /share), once.
+	TakeShare(context.Context, *connect.Request[v1.TakeShareRequest]) (*connect.Response[v1.TakeShareResponse], error)
 	// Setting up a notebook on GitHub, GitLab or a Gitea/Forgejo host
 	// (Codeberg): sign in, pick or create a repository, add a deploy key.
 	HostInfo(context.Context, *connect.Request[v1.HostInfoRequest]) (*connect.Response[v1.HostInfoResponse], error)
@@ -977,10 +1133,46 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("ListTags")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftRenameTagHandler := connect.NewUnaryHandler(
+		GitheftRenameTagProcedure,
+		svc.RenameTag,
+		connect.WithSchema(githeftMethods.ByName("RenameTag")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftDeleteTagHandler := connect.NewUnaryHandler(
+		GitheftDeleteTagProcedure,
+		svc.DeleteTag,
+		connect.WithSchema(githeftMethods.ByName("DeleteTag")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftSetTagColorHandler := connect.NewUnaryHandler(
+		GitheftSetTagColorProcedure,
+		svc.SetTagColor,
+		connect.WithSchema(githeftMethods.ByName("SetTagColor")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftUpdateNoteMetaHandler := connect.NewUnaryHandler(
 		GitheftUpdateNoteMetaProcedure,
 		svc.UpdateNoteMeta,
 		connect.WithSchema(githeftMethods.ByName("UpdateNoteMeta")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftCompareNotesHandler := connect.NewUnaryHandler(
+		GitheftCompareNotesProcedure,
+		svc.CompareNotes,
+		connect.WithSchema(githeftMethods.ByName("CompareNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftResolveConflictHandler := connect.NewUnaryHandler(
+		GitheftResolveConflictProcedure,
+		svc.ResolveConflict,
+		connect.WithSchema(githeftMethods.ByName("ResolveConflict")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftImportKeepHandler := connect.NewUnaryHandler(
+		GitheftImportKeepProcedure,
+		svc.ImportKeep,
+		connect.WithSchema(githeftMethods.ByName("ImportKeep")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftAddAttachmentHandler := connect.NewUnaryHandler(
@@ -1011,6 +1203,18 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		GitheftGetBacklinksProcedure,
 		svc.GetBacklinks,
 		connect.WithSchema(githeftMethods.ByName("GetBacklinks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftGetLinkPreviewHandler := connect.NewUnaryHandler(
+		GitheftGetLinkPreviewProcedure,
+		svc.GetLinkPreview,
+		connect.WithSchema(githeftMethods.ByName("GetLinkPreview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftTakeShareHandler := connect.NewUnaryHandler(
+		GitheftTakeShareProcedure,
+		svc.TakeShare,
+		connect.WithSchema(githeftMethods.ByName("TakeShare")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftHostInfoHandler := connect.NewUnaryHandler(
@@ -1173,8 +1377,20 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftDeleteFolderHandler.ServeHTTP(w, r)
 		case GitheftListTagsProcedure:
 			githeftListTagsHandler.ServeHTTP(w, r)
+		case GitheftRenameTagProcedure:
+			githeftRenameTagHandler.ServeHTTP(w, r)
+		case GitheftDeleteTagProcedure:
+			githeftDeleteTagHandler.ServeHTTP(w, r)
+		case GitheftSetTagColorProcedure:
+			githeftSetTagColorHandler.ServeHTTP(w, r)
 		case GitheftUpdateNoteMetaProcedure:
 			githeftUpdateNoteMetaHandler.ServeHTTP(w, r)
+		case GitheftCompareNotesProcedure:
+			githeftCompareNotesHandler.ServeHTTP(w, r)
+		case GitheftResolveConflictProcedure:
+			githeftResolveConflictHandler.ServeHTTP(w, r)
+		case GitheftImportKeepProcedure:
+			githeftImportKeepHandler.ServeHTTP(w, r)
 		case GitheftAddAttachmentProcedure:
 			githeftAddAttachmentHandler.ServeHTTP(w, r)
 		case GitheftGetFileProcedure:
@@ -1185,6 +1401,10 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftResolveLinkHandler.ServeHTTP(w, r)
 		case GitheftGetBacklinksProcedure:
 			githeftGetBacklinksHandler.ServeHTTP(w, r)
+		case GitheftGetLinkPreviewProcedure:
+			githeftGetLinkPreviewHandler.ServeHTTP(w, r)
+		case GitheftTakeShareProcedure:
+			githeftTakeShareHandler.ServeHTTP(w, r)
 		case GitheftHostInfoProcedure:
 			githeftHostInfoHandler.ServeHTTP(w, r)
 		case GitheftHostLoginStartProcedure:
@@ -1310,8 +1530,32 @@ func (UnimplementedGitheftHandler) ListTags(context.Context, *connect.Request[v1
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListTags is not implemented"))
 }
 
+func (UnimplementedGitheftHandler) RenameTag(context.Context, *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RenameTag is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteTag is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SetTagColor is not implemented"))
+}
+
 func (UnimplementedGitheftHandler) UpdateNoteMeta(context.Context, *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.UpdateNoteMeta is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) CompareNotes(context.Context, *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.CompareNotes is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ResolveConflict is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ImportKeep is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
@@ -1332,6 +1576,14 @@ func (UnimplementedGitheftHandler) ResolveLink(context.Context, *connect.Request
 
 func (UnimplementedGitheftHandler) GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetBacklinks is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetLinkPreview is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) TakeShare(context.Context, *connect.Request[v1.TakeShareRequest]) (*connect.Response[v1.TakeShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.TakeShare is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) HostInfo(context.Context, *connect.Request[v1.HostInfoRequest]) (*connect.Response[v1.HostInfoResponse], error) {

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../state.dart';
+import '../widgets/keep_import.dart';
 import '../widgets/remote_form.dart';
 import '../widgets/settings_transfer.dart';
 import 'history_screen.dart' show openOnLabel, openWeb;
@@ -373,6 +374,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onSelectionChanged: (s) => state.setThemeMode(s.first),
             ),
             const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Link previews'),
+              subtitle: const Text(
+                'Title and image of web pages linked in notes. The app fetches each linked page to get them.',
+              ),
+              value: state.linkPreviews,
+              onChanged: state.setLinkPreviews,
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Image captions'),
@@ -436,7 +446,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'The server syncs in the background when started with -sync-every.',
                 style: theme.textTheme.bodySmall,
               ),
-            section('Backup'),
+            section('Backup and import'),
             Text(
               'All notebooks with their remotes, the SSH keys and these preferences, '
               'to set up another device or restore this one.',
@@ -458,6 +468,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: const Text('Import settings'),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Notes from a Google Keep export (Google Takeout), with labels, checklists, colours, '
+              'pinned and archived notes, into “${_nb.name}”.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _busy || state.checkedOut != null ? null : () => importKeep(context),
+                icon: const Icon(Icons.lightbulb_outline),
+                label: const Text('Import from Google Keep'),
+              ),
             ),
             const SizedBox(height: 16),
             Text(

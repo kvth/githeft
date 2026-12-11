@@ -338,6 +338,9 @@ func (r *Repo) FileDiff(hash, file string, whole bool) (Change, []Line, error) {
 	return Change{}, nil, fmt.Errorf("%s: %w", file, ErrNotChanged)
 }
 
+// CompareText compares two texts line by line, with all lines.
+func CompareText(before, after string) []Line { return diffLines(before, after, true) }
+
 // diffLines compares two texts line by line.
 func diffLines(before, after string, whole bool) []Line {
 	var all []Line

@@ -34,6 +34,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     backgroundSync = _prefs.getInt('backgroundSync') ?? 0;
     imageCaptions = ImageCaptions.values.asNameMap()[_prefs.getString('imageCaptions')] ?? ImageCaptions.both;
     imageTheming = ImageTheming.values.asNameMap()[_prefs.getString('imageTheming')] ?? ImageTheming.off;
+    linkPreviews = _prefs.getBool('linkPreviews') ?? true;
+    checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
   }
 
   final GitheftClient api;
@@ -50,6 +52,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   late ImageCaptions imageCaptions;
   late ImageTheming imageTheming;
+
+  /// Show title and image of web pages linked in notes.
+  late bool linkPreviews;
+
+  /// Checklists list checked items below the others.
+  late bool checkedToBottom;
 
   /// Bumped whenever notes may have changed on disk.
   int notesVersion = 0;
@@ -269,12 +277,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setLinkPreviews(bool v) async {
+    linkPreviews = v;
+    await _prefs.setBool('linkPreviews', v);
+    notifyListeners();
+  }
+
+  Future<void> setCheckedToBottom(bool v) async {
+    checkedToBottom = v;
+    await _prefs.setBool('checkedToBottom', v);
+    notifyListeners();
+  }
+
   /// The app's own preferences for a settings export.
   Map<String, String> appSettings() => {
     'themeMode': themeMode.name,
     'backgroundSync': '$backgroundSync',
     'imageCaptions': imageCaptions.name,
     'imageTheming': imageTheming.name,
+    'linkPreviews': '$linkPreviews',
+    'checkedToBottom': '$checkedToBottom',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
 
@@ -285,6 +307,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (mode != null) await setThemeMode(mode);
     if (ImageCaptions.values.asNameMap()[app['imageCaptions']] case final v?) await setImageCaptions(v);
     if (ImageTheming.values.asNameMap()[app['imageTheming']] case final v?) await setImageTheming(v);
+    if (bool.tryParse(app['linkPreviews'] ?? '') case final v?) await setLinkPreviews(v);
+    if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);
     }
