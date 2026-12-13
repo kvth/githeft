@@ -22,11 +22,15 @@ import java.io.File
 /**
  * The Flutter activity plus what Flutter has no API for: text and images
  * shared from and to other apps, the background sync job and access to
- * shared storage. Dart reaches it over the "githeft/platform" channel.
+ * shared storage, files on the clipboard and printing. Dart reaches it
+ * over the "githeft/platform" channel.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingShare: Map<String, Any?>? = null
+
+    /** The page being printed; printing fails when it is collected early. */
+    private var printView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
