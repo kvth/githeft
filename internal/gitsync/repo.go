@@ -596,12 +596,18 @@ func (r *Repo) blob(hash plumbing.Hash) ([]byte, error) {
 	return io.ReadAll(rd)
 }
 
+// SettingsDir holds the settings the app keeps in a notebook. When both
+// sides changed a file there and the lines cannot be merged, the local
+// version stays without a conflict copy.
+const SettingsDir = ".githeft"
+
 // merge creates a merge commit named msg of the local and the other branch
 // (the remote's, or another one). Files only
 // one side changed take that side. Text files both changed are merged line
 // by line; when that fails, or for binary files, the local version stays and
-// the remote one becomes a conflict copy. A file deleted on one side and
-// changed on the other is kept, so no edit is ever lost.
+// the remote one becomes a conflict copy (except in SettingsDir). A file
+// deleted on one side and changed on the other is kept, so no edit is ever
+// lost.
 func (r *Repo) merge(ours, theirs *object.Commit, msg string, author Signature, res *SyncResult) error {
 	var baseHash plumbing.Hash
 	if bases, err := ours.MergeBase(theirs); err == nil && len(bases) > 0 {
@@ -690,6 +696,10 @@ func (r *Repo) mergeFile(p string, bh, oh, th plumbing.Hash, stamp string, res *
 			res.Changed = append(res.Changed, p)
 			return r.write(p, []byte(merged))
 		}
+	}
+	if strings.HasPrefix(p, SettingsDir+"/") {
+		// Nobody would see a conflict copy of the app's settings: ours stay.
+		return nil
 	}
 	ext := path.Ext(p)
 	copyPath := strings.TrimSuffix(p, ext) + notes.ConflictMarker + stamp + ext

@@ -2,6 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../markdown/syntax.dart' show slugify, taskItems;
+import '../markdown/table_editing.dart';
+import '../markdown/code_highlight.dart' show monoFont, monoFallback;
+
 /// A text controller that colours Markdown syntax while keeping the text
 /// exactly as typed: the editor works on the raw file content.
 class MarkdownController extends TextEditingController {
@@ -47,13 +51,14 @@ class MarkdownController extends TextEditingController {
     final colors = Theme.of(context).colorScheme;
     final muted = base.copyWith(color: colors.onSurfaceVariant);
     final mono = base.copyWith(
-      fontFamily: 'monospace',
-      fontFamilyFallback: const ['Courier'],
+      fontFamily: monoFont,
+      fontFamilyFallback: monoFallback,
       fontSize: (base.fontSize ?? 16) * 0.92,
     );
     final spans = <InlineSpan>[];
 
     final lines = text.split('\n');
+    final tables = _tableLines(lines);
     var inFence = false;
     var inFront = lines.isNotEmpty && lines.first.trimRight() == '---';
     for (var i = 0; i < lines.length; i++) {
@@ -76,6 +81,12 @@ class MarkdownController extends TextEditingController {
       }
       if (inFence) {
         spans.add(TextSpan(text: line + nl, style: mono));
+        continue;
+      }
+      if (tables.contains(i)) {
+        // In monospace, so that lined up pipes look lined up.
+        _inlineSpans(line, mono, mono, colors, spans);
+        if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
         continue;
       }
       if (_heading.hasMatch(line)) {
@@ -109,6 +120,23 @@ class MarkdownController extends TextEditingController {
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
     return TextSpan(style: base, children: _highlights.isEmpty ? spans : _marked(spans, base));
+  }
+
+  static final _delimiterRow = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
+
+  /// The indexes of the lines that are rows of tables: the delimiter row,
+  /// the header above it and the rows with pipes below it.
+  static Set<int> _tableLines(List<String> lines) {
+    final rows = <int>{};
+    for (var i = 1; i < lines.length; i++) {
+      final l = lines[i];
+      if (!l.contains('|') || !l.contains('-') || !_delimiterRow.hasMatch(l) || !lines[i - 1].contains('|')) continue;
+      rows.addAll([i - 1, i]);
+      for (var j = i + 1; j < lines.length && lines[j].contains('|') && lines[j].trim().isNotEmpty; j++) {
+        rows.add(j);
+      }
+    }
+    return rows;
   }
 
   /// Splits [spans] (flat, with text only) at the highlights and gives
@@ -226,13 +254,328 @@ class MarkdownController extends TextEditingController {
     );
   }
 
-  /// Ticks or unticks the [index]-th "- [ ]" item of the text.
+  /// Ticks or unticks the [index]-th "- [ ]" item of the text, counted as
+  /// the preview counts them.
   void toggleCheckbox(int index) {
-    final m = RegExp(r'^(\s*[-*+]\s+)\[([ xX])\]', multiLine: true).allMatches(text).elementAtOrNull(index);
-    if (m == null) return;
-    final at = m.start + m.group(1)!.length + 1;
-    final checked = m.group(2)!.trim().isNotEmpty;
+    final at = taskItems(text).elementAtOrNull(index);
+    if (at == null) return;
+    final checked = text[at].trim().isNotEmpty;
     value = value.copyWith(text: text.replaceRange(at, at + 1, checked ? ' ' : 'x'));
+  }
+
+  TextSelection get _sel => selection.isValid ? selection : TextSelection.collapsed(offset: text.length);
+
+  int _lineStart(int offset) => offset == 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
+
+  int _lineEnd(int offset) {
+    final i = text.indexOf('\n', offset);
+    return i < 0 ? text.length : i;
+  }
+
+  /// Replaces [length] characters at the start of the line at [lineStart]
+  /// with [prefix], keeping the selection where it was in the text.
+  void _setLinePrefix(int lineStart, int length, String prefix) {
+    final sel = _sel;
+    final delta = prefix.length - length;
+    int move(int o) => o <= lineStart ? o : max(lineStart + prefix.length, o + delta);
+    value = TextEditingValue(
+      text: text.replaceRange(lineStart, lineStart + length, prefix),
+      selection: TextSelection(baseOffset: move(sel.baseOffset), extentOffset: move(sel.extentOffset)),
+    );
+  }
+
+  /// Makes the line a heading, then one level smaller up to ###, then
+  /// plain text again.
+  void cycleHeading() {
+    final start = _lineStart(_sel.start);
+    final m = RegExp(r'^(#{1,6})[ \t]+').firstMatch(text.substring(start, _lineEnd(start)));
+    final level = m == null ? 0 : m.group(1)!.length;
+    _setLinePrefix(start, m?.end ?? 0, level >= 3 ? '' : '${'#' * (level + 1)} ');
+  }
+
+  /// Inserts [block] as a paragraph of its own at the cursor: in place of
+  /// an empty line, or after the cursor's line. Selects [select] of it, or
+  /// puts the cursor after it.
+  void insertBlock(String block, {TextRange? select}) {
+    final sel = _sel;
+    var from = _lineStart(sel.start), to = _lineEnd(sel.end);
+    if (text.substring(from, to).trim().isNotEmpty) from = to;
+    final before = text.substring(0, from), after = text.substring(to);
+    final lead = before.isEmpty || before.endsWith('\n\n')
+        ? ''
+        : before.endsWith('\n')
+        ? '\n'
+        : '\n\n';
+    final trail = after.startsWith('\n\n')
+        ? ''
+        : after.startsWith('\n') || after.isEmpty
+        ? '\n'
+        : '\n\n';
+    final at = from + lead.length;
+    value = TextEditingValue(
+      text: text.replaceRange(from, to, '$lead$block$trail'),
+      selection: select == null
+          ? TextSelection.collapsed(offset: at + block.length + (trail.isEmpty ? 0 : 1))
+          : TextSelection(baseOffset: at + select.start, extentOffset: at + select.end),
+    );
+  }
+
+  /// Puts the selected lines into a fenced code block, or starts an empty
+  /// one.
+  void codeBlock() {
+    final sel = _sel;
+    if (sel.isCollapsed) {
+      insertBlock('```\n\n```', select: const TextRange(start: 4, end: 4));
+      return;
+    }
+    final from = _lineStart(sel.start), to = _lineEnd(sel.end);
+    final code = text.substring(from, to);
+    value = TextEditingValue(
+      text: text.replaceRange(from, to, '```\n$code\n```'),
+      selection: TextSelection(baseOffset: from + 4, extentOffset: from + 4 + code.length),
+    );
+  }
+
+  /// Inserts a new table with its first header cell selected.
+  void insertTable() => insertBlock(newTable(), select: const TextRange(start: 2, end: 10));
+
+  /// The table the cursor is in.
+  MarkdownTable? get table => MarkdownTable.at(text, _sel.baseOffset);
+
+  /// Changes the cursor's table with [edit], lines it up and selects the
+  /// cell [edit] moved to. Returns false when the cursor is in no table.
+  bool editTable(void Function(MarkdownTable table) edit) {
+    final t = table;
+    if (t == null) return false;
+    edit(t);
+    value = t.applyTo(text);
+    return true;
+  }
+
+  static final _listItem = RegExp(r'^(\s*)([-*+]|\d+[.)])( +)');
+
+  /// Indents the list items of the selection, or of the cursor's line with
+  /// the lines below it that belong to it, under the item above; or with
+  /// [out] back to the level of their parent. Returns false when the cursor
+  /// is on no list item.
+  bool indentList({bool out = false}) {
+    final sel = _sel;
+    final first = _lineStart(sel.start);
+    var last = _lineEnd(sel.end);
+    final firstLine = text.substring(first, _lineEnd(first));
+    final m = _listItem.firstMatch(firstLine);
+    if (m == null) return false;
+    final indent = m.group(1)!.length;
+    if (sel.isCollapsed) {
+      // Sub-items and continued lines move along.
+      while (last < text.length) {
+        final next = text.substring(last + 1, _lineEnd(last + 1));
+        if (next.trim().isEmpty || next.length - next.trimLeft().length <= indent) break;
+        last = _lineEnd(last + 1);
+      }
+    }
+    // The item above at the same level (indenting) or one level up
+    // (outdenting).
+    RegExpMatch? other;
+    for (var at = first; at > 0;) {
+      at = _lineStart(at - 1);
+      final line = text.substring(at, _lineEnd(at));
+      if (line.trim().isEmpty) continue;
+      final o = _listItem.firstMatch(line);
+      final i = line.length - line.trimLeft().length;
+      if (o == null) {
+        if (i <= indent) break;
+        continue;
+      }
+      if (out ? i < indent : i == indent) {
+        other = o;
+        break;
+      }
+      if (i < indent) break;
+    }
+    final int delta;
+    if (out) {
+      if (indent == 0) return true;
+      delta = (other?.group(1)!.length ?? 0) - indent;
+    } else {
+      if (other == null) return true;
+      delta = other.group(1)!.length + other.group(2)!.length + other.group(3)!.length - indent;
+    }
+    if (delta == 0) return true;
+    final lines = text.substring(first, last).split('\n');
+    final changed = [
+      for (final l in lines)
+        if (delta > 0)
+          l.trim().isEmpty ? l : '${' ' * delta}$l'
+        else
+          l.substring(min(-delta, l.length - l.trimLeft().length)),
+    ];
+    final replaced = changed.join('\n');
+    value = TextEditingValue(
+      text: text.replaceRange(first, last, replaced),
+      selection: sel.isCollapsed
+          ? TextSelection.collapsed(offset: (sel.baseOffset + delta).clamp(first, first + changed.first.length))
+          : TextSelection(baseOffset: first, extentOffset: first + replaced.length),
+    );
+    return true;
+  }
+
+  static const _closing = {'(': ')', '[': ']', '`': '`'};
+  static const _wrapping = {'(': ')', '[': ']', '`': '`', '*': '*', '_': '_', '~': '~', '=': '=', '"': '"', '\'': '\''};
+
+  /// After a change from [old]: closes the bracket or backtick just typed,
+  /// steps over a closing one typed before an automatically closed one,
+  /// deletes the closing one with the opening one, and wraps a selection
+  /// in what was typed over it. Returns whether it changed something.
+  bool autoPair(TextEditingValue old) {
+    final v = value;
+    final sel = old.selection;
+    if (!sel.isValid || !v.selection.isValid || !v.selection.isCollapsed) return false;
+    if (v.composing.isValid && !v.composing.isCollapsed) return false;
+    final pos = v.selection.baseOffset;
+    final removed = sel.end - sel.start;
+    // Backspace right after an opening bracket that has its closing one
+    // after the cursor.
+    if (sel.isCollapsed && v.text.length == old.text.length - 1 && pos == sel.start - 1 && pos < old.text.length - 1) {
+      final opening = old.text[pos];
+      if (_closing[opening] == old.text[pos + 1] && v.text.startsWith(old.text.substring(pos + 1), pos)) {
+        value = TextEditingValue(
+          text: v.text.replaceRange(pos, pos + 1, ''),
+          selection: TextSelection.collapsed(offset: pos),
+        );
+        return true;
+      }
+      return false;
+    }
+    if (v.text.length != old.text.length - removed + 1 || pos != sel.start + 1) return false;
+    final c = v.text[pos - 1];
+    if (removed > 0) {
+      final close = _wrapping[c];
+      final selected = old.text.substring(sel.start, sel.end);
+      if (close == null || selected.contains('\n') && c != '`') return false;
+      value = TextEditingValue(
+        text: old.text.replaceRange(sel.start, sel.end, '$c$selected$close'),
+        selection: TextSelection(baseOffset: sel.start + 1, extentOffset: sel.start + 1 + selected.length),
+      );
+      return true;
+    }
+    final next = pos < v.text.length ? v.text[pos] : '';
+    final prev = pos >= 2 ? v.text[pos - 2] : '';
+    final line = v.text.substring(_lineStartIn(v.text, pos - 1), _lineEndIn(v.text, pos));
+    int count(String ch) => ch.allMatches(line).length;
+    // Typed the closing one before the one that closed automatically.
+    if (next == c && (c == ')' || c == ']' || c == '`')) {
+      final unbalanced = c == '`' ? count('`').isOdd : count(c) > count(c == ')' ? '(' : '[');
+      if (unbalanced) {
+        value = TextEditingValue(
+          text: v.text.replaceRange(pos, pos + 1, ''),
+          selection: TextSelection.collapsed(offset: pos),
+        );
+        return true;
+      }
+      return false;
+    }
+    final close = _closing[c];
+    if (close == null) return false;
+    if (next.isNotEmpty && !RegExp(r'[\s)\]}.,;:!?]').hasMatch(next)) return false;
+    // Not in the middle of a word, nor the third backtick of a fence.
+    if (c == '`' && (prev == '`' || RegExp(r'\w').hasMatch(prev))) return false;
+    if (c == '(' && prev.isNotEmpty && prev != ']' && RegExp(r'\w').hasMatch(prev)) return false;
+    value = TextEditingValue(
+      text: v.text.replaceRange(pos, pos, close),
+      selection: TextSelection.collapsed(offset: pos),
+    );
+    return true;
+  }
+
+  static int _lineStartIn(String t, int offset) => offset <= 0 ? 0 : t.lastIndexOf('\n', offset - 1) + 1;
+
+  static int _lineEndIn(String t, int offset) {
+    final i = t.indexOf('\n', offset);
+    return i < 0 ? t.length : i;
+  }
+
+  static final _url = RegExp(r'^https?://\S+$');
+
+  /// After a change from [old]: a web address pasted over selected text
+  /// makes it a link, [text](address). Returns whether it did.
+  bool linkPastedUrl(TextEditingValue old) {
+    final sel = old.selection;
+    if (!sel.isValid || sel.isCollapsed || !selection.isValid) return false;
+    final selected = old.text.substring(sel.start, sel.end);
+    if (selected.contains('\n') || selected.trim().isEmpty || _url.hasMatch(selected.trim())) return false;
+    final inserted = text.length - (old.text.length - selected.length);
+    if (inserted <= 0 || selection.baseOffset != sel.start + inserted) return false;
+    final pasted = text.substring(sel.start, sel.start + inserted);
+    if (!_url.hasMatch(pasted) || !text.startsWith(old.text.substring(sel.end), sel.start + inserted)) return false;
+    final link = '[$selected]($pasted)';
+    value = TextEditingValue(
+      text: old.text.replaceRange(sel.start, sel.end, link),
+      selection: TextSelection.collapsed(offset: sel.start + link.length),
+    );
+    return true;
+  }
+
+  static final _links = RegExp(
+    r'\[\[([^\]|\n]+)(?:\|[^\]\n]+)?\]\]'
+    r'|(!?)\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\s*\)'
+    r'|<(https?://[^>\s]+)>'
+    r'|(https?://[^\s<>()\]]+)',
+  );
+
+  /// The link around [offset], as the preview's links have it: a web
+  /// address, a relative path, wiki:Target for [[Target]] and #id for a
+  /// heading of the note. Image links are left out.
+  String? linkAt(int offset) {
+    final start = _lineStart(offset), end = _lineEnd(offset);
+    final line = text.substring(start, end);
+    for (final m in _links.allMatches(line)) {
+      if (m.start > offset - start) break;
+      if (offset - start > m.end) continue;
+      if (m.group(1) != null) {
+        final target = m.group(1)!.trim();
+        return target.startsWith('#') ? target : 'wiki:${Uri.encodeComponent(target)}';
+      }
+      if (m.group(3) != null) return m.group(2)!.isEmpty ? m.group(3) : null;
+      return (m.group(4) ?? m.group(5))!.replaceFirst(RegExp(r'[.,;:!?]+$'), '');
+    }
+    return null;
+  }
+
+  /// The headings of the text outside code blocks: level, text, the id
+  /// the preview gives them and where they start.
+  List<({int level, String text, String id, int offset})> outline() {
+    final out = <({int level, String text, String id, int offset})>[];
+    final used = <String, int>{};
+    var offset = 0;
+    String? fence;
+    for (final line in text.split('\n')) {
+      final f = RegExp(r'^\s{0,3}(`{3,}|~{3,})').firstMatch(line);
+      if (f != null && (fence == null || (f.group(1)![0] == fence[0] && f.group(1)!.length >= fence.length))) {
+        fence = fence == null ? f.group(1) : null;
+      } else if (fence == null) {
+        final h = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$').firstMatch(line);
+        if (h != null) {
+          final title = h.group(2)!.replaceAll(RegExp(r'[*_`~=]|\[\[|\]\]'), '').trim();
+          var id = slugify(title);
+          final n = used[id];
+          used[id] = (n ?? 0) + 1;
+          if (n != null) id = '$id-$n';
+          out.add((level: h.group(1)!.length, text: title, id: id, offset: offset));
+        }
+      }
+      offset += line.length + 1;
+    }
+    return out;
+  }
+
+  /// Where the heading of [fragment] (an id or its text) starts, or null.
+  int? headingOffset(String fragment) {
+    final want = slugify(Uri.decodeComponent(fragment));
+    for (final h in outline()) {
+      if (h.id == want || slugify(h.text) == want) return h.offset;
+    }
+    return null;
   }
 
   /// Puts [prefix] in front of the current line, or removes it if it is

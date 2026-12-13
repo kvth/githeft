@@ -1,14 +1,19 @@
 package io.github.kvth.githeft
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -64,9 +69,35 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent.createChooser(send, null))
                     result.success(null)
                 }
+                "clipboardFiles" -> result.success(clipboardFiles())
+                "printHtml" -> {
+                    printHtml(call.argument<String>("html") ?: "", call.argument<String>("title") ?: "Note")
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Copies of the files (images, mostly) on the clipboard, in the cache. */
+    private fun clipboardFiles(): List<String> {
+        val clip = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip ?: return emptyList()
+        val dir = File(cacheDir, "shared").apply { mkdirs() }
+        return (0 until clip.itemCount).mapNotNull { i -> clip.getItemAt(i).uri?.let { copyToCache(it, dir, i) } }
+    }
+
+    /** Opens the print dialog for a web page, where it can be saved as PDF. */
+    private fun printHtml(html: String, title: String) {
+        val view = WebView(this)
+        view.settings.javaScriptEnabled = true
+        view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String?) {
+                val manager = getSystemService(PRINT_SERVICE) as PrintManager
+                manager.print(title, v.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+            }
+        }
+        view.loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
+        printView = view
     }
 
     private fun hasAllFilesAccess(): Boolean =

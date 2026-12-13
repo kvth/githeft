@@ -1,0 +1,383 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:githeft/markdown/html_export.dart';
+import 'package:githeft/markdown/note_markdown.dart';
+import 'package:githeft/markdown/syntax.dart';
+import 'package:githeft/markdown/table_editing.dart';
+import 'package:githeft/widgets/markdown_controller.dart';
+import 'package:markdown/markdown.dart' as md;
+
+String html(String text) => md.renderToHtml(parseMarkdown(text, encodeHtml: true).nodes);
+
+/// The controller with the cursor at the | in [text], which is removed.
+MarkdownController at(String text) {
+  final i = text.indexOf('|');
+  return MarkdownController()
+    ..value = TextEditingValue(
+      text: text.replaceFirst('|', ''),
+      selection: TextSelection.collapsed(offset: i),
+    );
+}
+
+/// The controller's text with | at the cursor.
+String shown(MarkdownController c) =>
+    c.text.replaceRange(c.selection.baseOffset, c.selection.baseOffset, c.selection.isCollapsed ? '|' : '|');
+
+/// Types [s] one character at a time with auto-pairing, as the editor does.
+void type(MarkdownController c, String s) {
+  for (final ch in s.split('')) {
+    final old = c.value;
+    final sel = old.selection;
+    c.value = TextEditingValue(
+      text: old.text.replaceRange(sel.start, sel.end, ch),
+      selection: TextSelection.collapsed(offset: sel.start + 1),
+    );
+    c.autoPair(old);
+  }
+}
+
+void main() {
+  group('parsing', () {
+    test('headings get ids and anchors', () {
+      final note = parseMarkdown('# Hello World\n\ntext\n\n## Hello World\n\n### Ünïcode & stuff!');
+      expect(note.headings.map((h) => h.id), ['hello-world', 'hello-world-1', 'ünïcode--stuff']);
+      expect(note.headings.map((h) => h.level), [1, 2, 3]);
+      final anchors = note.nodes.whereType<md.Element>().where((e) => customKind(e) == 'anchor');
+      expect(anchors.map((e) => e.attributes['id']), ['hello-world', 'hello-world-1', 'ünïcode--stuff']);
+      expect(note.resolve('Hello%20World'), 'hello-world');
+      expect(note.resolve('hello-world-1'), 'hello-world-1');
+      expect(note.resolve('nothing'), isNull);
+    });
+
+    test('math', () {
+      expect(html(r'Euler: $e^{i\pi} + 1 = 0$ costs $5 and $10'), contains('<math tex="e^{i\\pi} + 1 = 0"'));
+      expect(html(r'costs $5 and $10'), isNot(contains('<math')));
+      expect(html(r'$ not math $'), isNot(contains('<math')));
+      final block = parseMarkdown('text\n\$\$\na^2 + b^2\n= c^2\n\$\$\nafter').nodes;
+      final math = block.whereType<md.Element>().firstWhere((e) => customKind(e) == 'math');
+      expect(math.attributes['tex'], 'a^2 + b^2\n= c^2');
+      final one = parseMarkdown(r'$$x^2$$').nodes.single as md.Element;
+      expect(one.attributes['tex'], 'x^2');
+    });
+
+    test('highlight, sub, sup, strike, emoji', () {
+      expect(html('==marked== and a == b'), '<p><mark>marked</mark> and a == b</p>');
+      expect(html('H~2~O and ~~gone~~ and x^2^'), '<p>H<sub>2</sub>O and <del>gone</del> and x<sup>2</sup></p>');
+      expect(html('about ~5 to ~10 min'), '<p>about ~5 to ~10 min</p>');
+      expect(html(':smile: at 10:30:45'), contains('😄 at 10:30:45'));
+    });
+
+    test('footnotes link both ways', () {
+      final note = parseMarkdown('Text[^1] more.\n\n[^1]: The note.');
+      final out = md.renderToHtml(note.nodes);
+      expect(out, contains('href="#fn-1"'));
+      expect(out, contains('id="fnref-1"'));
+      expect(out, contains('href="#fnref-1"'));
+      final kinds = [
+        for (final e in note.nodes.whereType<md.Element>())
+          if (customKind(e) == 'anchor') e.attributes['id'],
+      ];
+      expect(kinds, ['fnref-1']);
+      expect(out, contains('x-kind="anchor" id="fn-1"'));
+    });
+
+    test('toc, details and html', () {
+      final note = parseMarkdown(
+        '[TOC]\n\n# A\n\n<details open>\n<summary>More <b>info</b></summary>\n\n  - [ ] inside\n  **bold**\n</details>\n\n'
+        'Press <kbd>Ctrl</kbd>+<kbd>S</kbd>, <u>under</u><br>next <span class="x">kept</span><!-- gone -->',
+      );
+      final blocks = note.nodes.whereType<md.Element>().toList();
+      expect(customKind(blocks.first), 'toc');
+      final details = blocks.firstWhere((e) => customKind(e) == 'details');
+      expect(details.attributes['summary'], 'More info');
+      expect(details.attributes['open'], 'open');
+      expect(details.attributes['body'], '- [ ] inside\n**bold**');
+      final out = md.renderToHtml(note.nodes);
+      expect(out, contains('<kbd>Ctrl</kbd>+<kbd>S</kbd>, <u>under</u><br />\nnext kept</p>'));
+    });
+
+    test('task items skip code blocks', () {
+      const text = '- [ ] one\n```\n- [ ] code\n```\n1. [x] two\n> - [ ] quoted';
+      final items = taskItems(text);
+      expect(items.length, 3);
+      expect(items.map((i) => text[i]), [' ', 'x', ' ']);
+    });
+
+    test('front matter', () {
+      final (front, body) = splitFrontMatter('---\ntitle: "A: b"\ntags: [x, y]\nlist:\n  - one\n  - two\n---\n# Body');
+      expect(body, '# Body');
+      final entries = parseFrontMatter(front!);
+      expect(entries.map((e) => e.key), ['title', 'tags', 'list']);
+      expect(entries[0].value, 'A: b');
+      expect(entries[1].items, ['x', 'y']);
+      expect(entries[2].items, ['one', 'two']);
+      expect(splitFrontMatter('# no front').$1, isNull);
+    });
+  });
+
+  group('tables', () {
+    const table = '| a | b |\n|---|:-:|\n| 1 | 2 |';
+
+    test('finds the cell and lines up', () {
+      final t = MarkdownTable.at('before\n\n$table\n\nafter', 'before\n\n| a | b |\n|---|:-:|\n| 1 | 2'.length)!;
+      expect(t.row, 1);
+      expect(t.column, 1);
+      expect(t.aligns, [ColumnAlign.none, ColumnAlign.center]);
+      final v = t.applyTo('before\n\n$table\n\nafter');
+      expect(v.text, 'before\n\n| a   |  b  |\n| --- | :-: |\n| 1   |  2  |\n\nafter');
+      expect(v.text.substring(v.selection.start, v.selection.end), '2');
+      expect(MarkdownTable.at('no | table here', 3), isNull);
+      expect(MarkdownTable.at('plain text', 3), isNull);
+    });
+
+    test('tab moves on and adds a row at the end', () {
+      final c = MarkdownController()
+        ..value = TextEditingValue(
+          text: table,
+          selection: TextSelection.collapsed(offset: table.length),
+        );
+      c.editTable((t) => t.step());
+      expect(c.text, '| a   |  b  |\n| --- | :-: |\n| 1   |  2  |\n|     |     |');
+      expect(c.selection.baseOffset, c.text.lastIndexOf('\n') + 3);
+      c.editTable((t) => t.step(back: true));
+      expect(c.text.substring(c.selection.start, c.selection.end), '2');
+    });
+
+    test('rows and columns', () {
+      final t = MarkdownTable.at(table, 2)!..insertColumn();
+      expect(t.applyTo(table).text, '| a   |     |  b  |\n| --- | --- | :-: |\n| 1   |     |  2  |');
+      t
+        ..deleteColumn()
+        ..row = 1
+        ..insertRow(above: true)
+        ..cycleAlign();
+      expect(t.applyTo(table).text, '| a   |   b |\n| --- | --: |\n|     |     |\n| 1   |   2 |');
+      t.deleteRow();
+      expect(t.rows.length, 2);
+      t
+        ..row = 0
+        ..deleteRow();
+      expect(t.rows.length, 2);
+    });
+
+    test('new table', () {
+      final c = at('text|');
+      c.insertTable();
+      expect(c.text, 'text\n\n${newTable()}\n');
+      expect(c.text.substring(c.selection.start, c.selection.end), 'Column 1');
+      expect(MarkdownTable.at(c.text, c.selection.start)!.columns, 3);
+    });
+  });
+
+  group('editing', () {
+    test('heading cycles', () {
+      final c = at('Ti|tle');
+      c.cycleHeading();
+      expect(shown(c), '# Ti|tle');
+      c.cycleHeading();
+      expect(shown(c), '## Ti|tle');
+      c
+        ..cycleHeading()
+        ..cycleHeading();
+      expect(shown(c), 'Ti|tle');
+    });
+
+    test('blocks go on lines of their own', () {
+      final c = at('one|\ntwo');
+      c.insertBlock('---');
+      expect(shown(c), 'one\n\n---\n|\ntwo');
+      final d = at('a\n\n|\n\nb');
+      d.insertBlock('[TOC]');
+      expect(d.text, 'a\n\n[TOC]\n\nb');
+      final e = at('x = 1|');
+      e.codeBlock();
+      expect(shown(e), 'x = 1\n\n```\n|\n```\n');
+      final f = MarkdownController()
+        ..value = const TextEditingValue(text: 'a\nb', selection: TextSelection(baseOffset: 0, extentOffset: 3));
+      f.codeBlock();
+      expect(f.text, '```\na\nb\n```');
+    });
+
+    test('list items indent under the one above and back', () {
+      final c = at('- one\n- tw|o\n  - sub\n- three');
+      expect(c.indentList(), isTrue);
+      expect(shown(c), '- one\n  - tw|o\n    - sub\n- three');
+      expect(c.indentList(out: true), isTrue);
+      expect(shown(c), '- one\n- tw|o\n  - sub\n- three');
+      final n = at('1. one\n2. tw|o');
+      n.indentList();
+      expect(n.text, '1. one\n   2. two');
+      expect(at('plain| text').indentList(), isFalse);
+      final first = at('- fir|st');
+      expect(first.indentList(), isTrue);
+      expect(first.text, '- first');
+    });
+
+    test('brackets close and step over', () {
+      final c = at('|');
+      type(c, 'see (x) and [y]');
+      expect(shown(c), 'see (x) and [y]|');
+      final f = at('|');
+      type(f, '```');
+      expect(shown(f), '```|');
+      final code = at('|');
+      type(code, '`a`');
+      expect(shown(code), '`a`|');
+      final task = at('|');
+      type(task, '- [ ] ');
+      expect(shown(task), '- [ ] |');
+      final word = at('f|');
+      type(word, '(');
+      expect(shown(word), 'f(|');
+    });
+
+    test('backspace takes the closing bracket along', () {
+      final c = at('a(|)');
+      final old = c.value;
+      c.value = const TextEditingValue(text: 'a)', selection: TextSelection.collapsed(offset: 1));
+      expect(c.autoPair(old), isTrue);
+      expect(shown(c), 'a|');
+    });
+
+    test('typing over a selection wraps it', () {
+      final c = MarkdownController()
+        ..value = const TextEditingValue(text: 'a word', selection: TextSelection(baseOffset: 2, extentOffset: 6));
+      final old = c.value;
+      c.value = const TextEditingValue(text: 'a *', selection: TextSelection.collapsed(offset: 3));
+      expect(c.autoPair(old), isTrue);
+      expect(c.text, 'a *word*');
+      expect(c.text.substring(c.selection.start, c.selection.end), 'word');
+    });
+
+    test('a pasted address links the selection', () {
+      final c = MarkdownController()
+        ..value = const TextEditingValue(
+          text: 'see docs here',
+          selection: TextSelection(baseOffset: 4, extentOffset: 8),
+        );
+      final old = c.value;
+      c.value = const TextEditingValue(
+        text: 'see https://x.org/a here',
+        selection: TextSelection.collapsed(offset: 19),
+      );
+      expect(c.linkPastedUrl(old), isTrue);
+      expect(shown(c), 'see [docs](https://x.org/a)| here');
+    });
+
+    test('links at the cursor', () {
+      final c = MarkdownController(
+        text: 'a [[Other note|label]] b [t](sub/n.md "T") c https://x.org/p. ![i](i.png) [[#Top]]',
+      );
+      expect(c.linkAt(5), 'wiki:Other%20note');
+      expect(c.linkAt(27), 'sub/n.md');
+      expect(c.linkAt(48), 'https://x.org/p');
+      expect(c.linkAt(66), isNull);
+      expect(c.linkAt(c.text.length - 3), '#Top');
+      expect(c.linkAt(1), isNull);
+    });
+
+    test('outline and headings', () {
+      final c = MarkdownController(text: '# One\n```\n# not\n```\n## Two **bold**\n# One');
+      expect(c.outline().map((h) => h.id), ['one', 'two-bold', 'one-1']);
+      expect(c.headingOffset('two-bold'), c.text.indexOf('## Two'));
+      expect(c.headingOffset('Two bold'), c.text.indexOf('## Two'));
+      expect(c.headingOffset('one-1'), c.text.lastIndexOf('# One'));
+    });
+
+    test('checkboxes count as the preview does', () {
+      final c = MarkdownController(text: '```\n- [ ] code\n```\n- [ ] a\n- [x] b');
+      c.toggleCheckbox(1);
+      expect(c.text, '```\n- [ ] code\n```\n- [ ] a\n- [ ] b');
+      c.toggleCheckbox(0);
+      expect(c.text, '```\n- [ ] code\n```\n- [x] a\n- [ ] b');
+    });
+  });
+
+  test('html export', () async {
+    final page = await noteHtml(
+      title: 'My <note>',
+      body:
+          '[TOC]\n\n# Top\n\n```dart\nvoid main() => print("<hi>");\n```\n\n![pic](pic.png)\n\n\$x^2\$ [[Other]] [[#Top|Top link]]\n\n'
+          '<details><summary>S</summary>\n\nhidden\n</details>',
+      frontMatter: 'tags: [a, b]',
+      loadImage: (src) async => src == 'pic.png' ? ([1, 2, 3], 'image/png') : null,
+    );
+    expect(page, contains('<title>My &lt;note&gt;</title>'));
+    expect(page, contains('<nav class="toc">'));
+    expect(page, contains('<a href="#top">Top</a>'));
+    expect(page, contains('<h1 id="top">Top</h1>'));
+    expect(page, contains('<span class="hljs-keyword">void</span>'));
+    expect(page, contains('"&lt;hi&gt;"'));
+    expect(page, contains('src="data:image/png;base64,AQID"'));
+    expect(page, contains('<span class="math">x^2</span>'));
+    expect(page, contains('katex.min.js'));
+    expect(page, contains('<span class="wikilink">Other</span>'));
+    expect(page, contains('<a href="#top">Top link</a>'));
+    expect(page, contains('<details><summary>S</summary>\n<p>hidden</p>\n</details>'));
+    expect(page, contains('<tr><th>tags</th><td>a, b</td></tr>'));
+    expect(page, isNot(contains('x-kind')));
+    expect(page, isNot(contains('window.print')));
+  });
+
+  testWidgets('the preview renders everything and follows heading links', (tester) async {
+    final key = GlobalKey<NoteMarkdownState>();
+    final tapped = <String>[];
+    final toggled = <int>[];
+    final text = [
+      '[TOC]',
+      '# Start',
+      'Go to [the end](#the-end), see[^n] and \$a^2\$ with ==mark==, H~2~O, <kbd>K</kbd>.',
+      '- [ ] first',
+      '<details><summary>More</summary>\n\n- [ ] hidden\n</details>',
+      '- [ ] last',
+      '| a | b |\n|---|--:|\n| 1 | 2 |',
+      '```python\nprint(1)\n```',
+      '\$\$\n\\frac{1}{2}\n\$\$',
+      for (var i = 0; i < 40; i++) 'Filler paragraph $i.',
+      '## The end',
+      '[^n]: A footnote. [web](https://example.org)',
+    ].join('\n\n');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [NoteMarkdown(key: key, data: text, onTapLink: tapped.add, onToggleCheckbox: toggled.add)],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(key.currentState!.headings.map((h) => h.id), ['start', 'the-end']);
+    expect(find.text('Contents'), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
+    expect(find.text('print(1)', findRichText: true), findsOneWidget);
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+
+    // Checkboxes count those in the folded section.
+    final boxes = find.byType(Checkbox);
+    expect(boxes, findsNWidgets(2));
+    await tester.tap(boxes.last);
+    expect(toggled, [2]);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNWidgets(3));
+    await tester.tap(find.byType(Checkbox).at(1));
+    expect(toggled, [2, 1]);
+
+    // Headings can be scrolled to, by the table of contents too.
+    final heading = find.text('The end').last;
+    expect(tester.getTopLeft(heading).dy, greaterThan(600));
+    expect(key.currentState!.scrollTo('the-end'), isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, lessThan(600));
+    expect(key.currentState!.scrollTo('Start'), isTrue);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Contents'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, greaterThan(600));
+    await tester.tap(find.text('The end').first);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, lessThan(600));
+    expect(tapped, isEmpty);
+  });
+}

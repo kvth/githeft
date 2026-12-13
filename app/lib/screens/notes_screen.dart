@@ -16,6 +16,7 @@ import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'tags_screen.dart';
+import 'trash_screen.dart';
 
 enum _Mode { all, folder, tag, archive }
 
@@ -340,16 +341,18 @@ class _NotesScreenState extends State<NotesScreen> {
           final yes = await confirm(
             context,
             title: 'Delete folder?',
-            text:
-                '“$name” with the $notes and other files in it is removed here and, after the next sync, '
-                'everywhere. Git history keeps them.',
+            text: '“$name” with the $notes and other files in it goes to the trash.',
             action: 'Delete',
           );
           if (!yes || !mounted) return;
           final messenger = ScaffoldMessenger.of(context);
           final res = await state.api.deleteFolder(DeleteFolderRequest(notebookId: id, path: f.path));
-          showUndo(messenger, state, 'Deleted “$name”', () async {
-            await state.api.restore(RestoreRequest(notebookId: id, hash: res.restoreCommit, paths: res.paths));
+          showUndo(messenger, state, 'Moved “$name” to the trash', () async {
+            final trashed = [
+              for (final t in res.trashPaths)
+                if (t.isNotEmpty) t,
+            ];
+            if (trashed.isNotEmpty) await state.api.restoreTrash(RestoreTrashRequest(notebookId: id, paths: trashed));
           });
       }
       state.changed();
@@ -798,6 +801,12 @@ class _Drawer extends StatelessWidget {
           title: const Text('Archive'),
           selected: mode == _Mode.archive,
           onTap: () => go(onArchive),
+        ),
+        ListTile(
+          contentPadding: padding,
+          leading: const Icon(Icons.delete_outline),
+          title: const Text('Trash'),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const TrashScreen()))),
         ),
         _DrawerTags(selected: tag, onTag: (t) => go(() => onTag(t))),
         const Divider(),

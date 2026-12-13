@@ -39,12 +39,16 @@ type exportedNotebook struct {
 	Name string `json:"name"`
 	// Only for notebooks opened from a folder; notebooks in the app's
 	// storage are cloned into the importing device's storage.
-	Path          string         `json:"path,omitempty"`
-	Remote        *config.Remote `json:"remote,omitempty"`
-	Author        config.Author  `json:"author"`
-	AutoSync      bool           `json:"autoSync"`
-	NewNoteName   string         `json:"newNoteName"`
-	DefaultFolder string         `json:"defaultFolder,omitempty"`
+	Path     string         `json:"path,omitempty"`
+	Remote   *config.Remote `json:"remote,omitempty"`
+	Author   config.Author  `json:"author"`
+	AutoSync bool           `json:"autoSync"`
+	// The note settings below are those that applied when exporting. Unless
+	// the device kept its own, the notebook has them too; they only apply
+	// on the importing device while it has none.
+	SettingsOnDevice bool   `json:"settingsOnDevice,omitempty"`
+	NewNoteName      string `json:"newNoteName"`
+	DefaultFolder    string `json:"defaultFolder,omitempty"`
 	config.NoteSettings
 }
 
@@ -63,13 +67,15 @@ func (s *Service) ExportSettings(ctx context.Context, req *connect.Request[v1.Ex
 	s.mu.Lock()
 	keyIDs := []string{}
 	for _, nb := range s.cfg.Notebooks {
+		nb = effective(nb)
 		e := exportedNotebook{
-			Name:          nb.Name,
-			Author:        nb.Author,
-			AutoSync:      nb.AutoSync,
-			NewNoteName:   nb.NewNoteName,
-			DefaultFolder: nb.DefaultFolder,
-			NoteSettings:  nb.NoteSettings,
+			Name:             nb.Name,
+			Author:           nb.Author,
+			AutoSync:         nb.AutoSync,
+			SettingsOnDevice: nb.SettingsOnDevice,
+			NewNoteName:      nb.NewNoteName,
+			DefaultFolder:    nb.DefaultFolder,
+			NoteSettings:     nb.NoteSettings,
 		}
 		if !nb.Managed {
 			e.Path = nb.Path
@@ -204,11 +210,12 @@ func (s *Service) importNotebook(ctx context.Context, e exportedNotebook, keyIDs
 	}
 
 	p := &v1.Notebook{
-		Name:          e.Name,
-		Author:        &v1.Author{Name: e.Author.Name, Email: e.Author.Email},
-		AutoSync:      e.AutoSync,
-		NewNoteName:   v1.NewNoteName_NEW_NOTE_NAME_TITLE,
-		DefaultFolder: e.DefaultFolder,
+		Name:             e.Name,
+		Author:           &v1.Author{Name: e.Author.Name, Email: e.Author.Email},
+		AutoSync:         e.AutoSync,
+		SettingsOnDevice: e.SettingsOnDevice,
+		NewNoteName:      v1.NewNoteName_NEW_NOTE_NAME_TITLE,
+		DefaultFolder:    e.DefaultFolder,
 	}
 	if e.NewNoteName == "datetime" {
 		p.NewNoteName = v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME
@@ -285,7 +292,9 @@ func (s *Service) importNotebook(ctx context.Context, e exportedNotebook, keyIDs
 			return r
 		}
 	}
-	if _, err := s.UpdateNotebook(ctx, connect.NewRequest(&v1.UpdateNotebookRequest{Notebook: p})); err != nil {
+	// Importing commits nothing: settings the notebook keeps win, the
+	// exported ones only apply while it has none.
+	if _, err := s.update(ctx, p, noteSettingsChange{fallback: true}); err != nil {
 		return fail(v1.ImportResult_IMPORT_RESULT_FAILED, err)
 	}
 	return r
@@ -305,6 +314,7 @@ func (s *Service) updateWithoutRemote(p *v1.Notebook) {
 	}
 	nb.Author = config.Author{Name: p.Author.Name, Email: p.Author.Email}
 	nb.AutoSync = p.AutoSync
+	nb.SettingsOnDevice = p.SettingsOnDevice
 	nb.NewNoteName = "title"
 	if p.NewNoteName == v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME {
 		nb.NewNoteName = "datetime"

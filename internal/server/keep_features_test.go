@@ -143,35 +143,95 @@ func TestTags(t *testing.T) {
 	}
 }
 
-func TestDeleteUndo(t *testing.T) {
+func TestTrash(t *testing.T) {
 	ctx := context.Background()
 	c, nb := localNotebook(t)
 	a := save(t, c, nb.Id, "f", "# A\n")
-	// A change made outside the app comes back too.
+	// A change made outside the app goes to the trash too.
 	os.WriteFile(filepath.Join(nb.Path, a), []byte("# A\n\nedited outside\n"), 0o644)
 	del, err := c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: nb.Id, Paths: []string{a}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if del.Msg.RestoreCommit == "" {
-		t.Fatal("no restore commit")
+	if !slices.Equal(del.Msg.TrashPaths, []string{a}) {
+		t.Fatalf("trash paths %v", del.Msg.TrashPaths)
 	}
-	if _, err := c.Restore(ctx, connect.NewRequest(&v1.RestoreRequest{NotebookId: nb.Id, Hash: del.Msg.RestoreCommit, Paths: []string{a}})); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(nb.Path, a)); !os.IsNotExist(err) {
+		t.Fatalf("note still there: %v", err)
+	}
+	list, _ := c.ListNotes(ctx, connect.NewRequest(&v1.ListNotesRequest{NotebookId: nb.Id, Recursive: true, Archived: v1.ArchiveFilter_ARCHIVE_FILTER_INCLUDE}))
+	if len(list.Msg.Notes) != 0 {
+		t.Fatalf("trashed note listed: %v", list.Msg.Notes)
+	}
+	trash, err := c.ListTrash(ctx, connect.NewRequest(&v1.ListTrashRequest{NotebookId: nb.Id}))
+	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Title != "A" || !trash.Msg.Items[0].Note {
+		t.Fatalf("trash %v %v", trash.Msg.Items, err)
+	}
+
+	// Undo, or restore from the trash.
+	back, err := c.RestoreTrash(ctx, connect.NewRequest(&v1.RestoreTrashRequest{NotebookId: nb.Id, Paths: del.Msg.TrashPaths}))
+	if err != nil || !slices.Equal(back.Msg.Paths, []string{a}) {
+		t.Fatalf("restored to %v %v", back.Msg.Paths, err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(nb.Path, a)); string(data) != "# A\n\nedited outside\n" {
 		t.Fatalf("restored %q", data)
 	}
+	if _, err := os.Stat(filepath.Join(nb.Path, ".trash")); !os.IsNotExist(err) {
+		t.Fatalf("empty trash folder left: %v", err)
+	}
 
+	// The same path twice in the trash, and restoring next to a new note of
+	// that name.
+	c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: nb.Id, Path: a}))
+	os.MkdirAll(filepath.Join(nb.Path, "f"), 0o755)
+	os.WriteFile(filepath.Join(nb.Path, a), []byte("# A again\n"), 0o644)
+	second, err := c.DeleteNote(ctx, connect.NewRequest(&v1.DeleteNoteRequest{NotebookId: nb.Id, Path: a}))
+	if err != nil || second.Msg.TrashPaths[0] != strings.TrimSuffix(a, ".md")+"_2.md" {
+		t.Fatalf("second %v %v", second.Msg.TrashPaths, err)
+	}
+	os.WriteFile(filepath.Join(nb.Path, a), []byte("# A third\n"), 0o644)
+	back, err = c.RestoreTrash(ctx, connect.NewRequest(&v1.RestoreTrashRequest{NotebookId: nb.Id, Paths: []string{a}}))
+	if err != nil || back.Msg.Paths[0] == a {
+		t.Fatalf("restored over the new note: %v %v", back.Msg.Paths, err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(nb.Path, a)); string(data) != "# A third\n" {
+		t.Fatalf("new note became %q", data)
+	}
+
+	// Folders go to the trash with everything in it.
 	folder, err := c.DeleteFolder(ctx, connect.NewRequest(&v1.DeleteFolderRequest{NotebookId: nb.Id, Path: "f"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Restore(ctx, connect.NewRequest(&v1.RestoreRequest{NotebookId: nb.Id, Hash: folder.Msg.RestoreCommit, Paths: folder.Msg.Paths})); err != nil {
+	if len(folder.Msg.TrashPaths) != len(folder.Msg.Paths) || len(folder.Msg.Paths) < 2 {
+		t.Fatalf("folder %v -> %v", folder.Msg.Paths, folder.Msg.TrashPaths)
+	}
+	if _, err := os.Stat(filepath.Join(nb.Path, "f")); !os.IsNotExist(err) {
+		t.Fatalf("folder still there: %v", err)
+	}
+	trash, _ = c.ListTrash(ctx, connect.NewRequest(&v1.ListTrashRequest{NotebookId: nb.Id}))
+	if len(trash.Msg.Items) != 3 {
+		t.Fatalf("trash %v", trash.Msg.Items)
+	}
+
+	// Deleting for good, one and then all.
+	if _, err := c.DeleteTrash(ctx, connect.NewRequest(&v1.DeleteTrashRequest{NotebookId: nb.Id, Paths: []string{trash.Msg.Items[0].Path}})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(nb.Path, a)); err != nil {
+	trash, _ = c.ListTrash(ctx, connect.NewRequest(&v1.ListTrashRequest{NotebookId: nb.Id}))
+	if len(trash.Msg.Items) != 2 {
+		t.Fatalf("trash after deleting one %v", trash.Msg.Items)
+	}
+	if _, err := c.DeleteTrash(ctx, connect.NewRequest(&v1.DeleteTrashRequest{NotebookId: nb.Id, All: true})); err != nil {
 		t.Fatal(err)
+	}
+	trash, _ = c.ListTrash(ctx, connect.NewRequest(&v1.ListTrashRequest{NotebookId: nb.Id}))
+	if len(trash.Msg.Items) != 0 {
+		t.Fatalf("trash after emptying %v", trash.Msg.Items)
+	}
+	st, _ := c.GetSyncStatus(ctx, connect.NewRequest(&v1.GetSyncStatusRequest{NotebookId: nb.Id}))
+	if st.Msg.PendingChanges != 0 {
+		t.Fatalf("%d changes not committed", st.Msg.PendingChanges)
 	}
 }
 

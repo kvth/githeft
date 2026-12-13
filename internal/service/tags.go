@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
+	"github.com/kvth/githeft/internal/gitsync"
 	"github.com/kvth/githeft/internal/notes"
 )
 
@@ -23,7 +24,7 @@ import (
 //
 //	colors:
 //	  work: blue
-const tagsFile = ".githeft/tags.yaml"
+const tagsFile = gitsync.SettingsDir + "/tags.yaml"
 
 // colorName is what a colour of a note or tag may be called.
 var colorName = regexp.MustCompile(`^[a-z]{1,20}$`)

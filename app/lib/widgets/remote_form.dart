@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
 /// user@host:path or ssh://…
 bool isSshUrl(String url) => url.startsWith('ssh://') || RegExp(r'^[\w.-]+@[\w.-]+:').hasMatch(url.trim());
@@ -199,7 +200,10 @@ class _RemoteFormState extends State<RemoteForm> {
                 color: theme.colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: SelectableText(c.key!.publicKey, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+              child: SelectableText(
+                c.key!.publicKey,
+                style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 12),
+              ),
             ),
             const SizedBox(height: 4),
             Text(c.key!.fingerprint, style: theme.textTheme.bodySmall),
@@ -339,7 +343,7 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
               minLines: 4,
               maxLines: 8,
               autocorrect: false,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 12),
               decoration: const InputDecoration(
                 labelText: 'Private key',
                 hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',

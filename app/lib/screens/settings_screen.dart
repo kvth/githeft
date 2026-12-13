@@ -33,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _tagsKey = TextEditingController();
   final _extraFrontMatter = TextEditingController();
   late bool _autoSync;
+  late bool _onDevice;
   late NewNoteName _newNoteName;
   late TitleFrom _titleFrom;
   late bool _frontMatter;
@@ -48,14 +49,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _name.text = _nb.name;
     _authorName.text = _nb.author.name;
     _authorEmail.text = _nb.author.email;
-    _defaultFolder.text = _nb.defaultFolder;
     _autoSync = _nb.autoSync;
-    _newNoteName = _nb.newNoteName == NewNoteName.NEW_NOTE_NAME_DATE_TIME
+    _loadNoteSettings(_nb);
+  }
+
+  /// Fills in the note settings, which the notebook may keep for all
+  /// devices.
+  void _loadNoteSettings(Notebook nb) {
+    _onDevice = nb.settingsOnDevice;
+    _defaultFolder.text = nb.defaultFolder;
+    _newNoteName = nb.newNoteName == NewNoteName.NEW_NOTE_NAME_DATE_TIME
         ? NewNoteName.NEW_NOTE_NAME_DATE_TIME
         : NewNoteName.NEW_NOTE_NAME_TITLE;
-    _titleFrom = _nb.titleFrom == TitleFrom.TITLE_FROM_UNSPECIFIED ? TitleFrom.TITLE_FROM_HEADING : _nb.titleFrom;
-    _extensions.text = _nb.noteExtensions.join(', ');
-    final fm = _nb.frontMatter;
+    _titleFrom = nb.titleFrom == TitleFrom.TITLE_FROM_UNSPECIFIED ? TitleFrom.TITLE_FROM_HEADING : nb.titleFrom;
+    _extensions.text = nb.noteExtensions.join(', ');
+    final fm = nb.frontMatter;
     _frontMatter = !fm.disabled;
     _dateFormat = fm.dateFormat == DateFormat.DATE_FORMAT_UNSPECIFIED ? DateFormat.DATE_FORMAT_ISO8601 : fm.dateFormat;
     _createdKey.text = fm.createdKey;
@@ -89,6 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     remote: _remote.url.text.trim().isEmpty ? null : _remote.toRemote(),
     author: Author(name: _authorName.text.trim(), email: _authorEmail.text.trim()),
     autoSync: _autoSync,
+    settingsOnDevice: _onDevice,
     newNoteName: _newNoteName,
     defaultFolder: _defaultFolder.text.trim(),
     noteExtensions: _extensions.text.split(RegExp(r'[,\s]+')).where((e) => e.isNotEmpty),
@@ -122,13 +131,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _save() => _run('Saving…', () async {
+  /// The settings that decide how notes are named, read and written.
+  static String _noteSettings(Notebook nb) => [
+    nb.settingsOnDevice,
+    nb.newNoteName,
+    nb.defaultFolder,
+    nb.noteExtensions.join(','),
+    nb.titleFrom,
+    nb.frontMatter.writeToJson(),
+  ].join('\n');
+
+  /// Saves; [replaceShared] overwrites the notebook's note settings with
+  /// these when they stop being kept on this device.
+  Future<void> _save({bool replaceShared = false, String saved = 'Saved'}) => _run('Saving…', () async {
     final state = AppScope.read(context);
     final before = state.branch;
-    final nb = await state.api.updateNotebook(UpdateNotebookRequest(notebook: _edited()));
+    final old = _noteSettings(_nb);
+    final nb = await state.api.updateNotebook(
+      UpdateNotebookRequest(notebook: _edited(), replaceSharedSettings: replaceShared),
+    );
     _nb = nb;
     _remote.password.clear();
     _remote.hasStoredPassword = nb.remote.passwordStored;
+    setState(() => _loadNoteSettings(nb));
     state.updated(nb);
     await state.refreshStatus();
     if (state.branch != before) {
@@ -136,8 +161,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
       state.changed();
       return 'Saved; the notebook shows the branch ${state.branch} now';
     }
-    return 'Saved';
+    // Titles and names may differ now, and settings kept in the notebook
+    // were committed.
+    if (old != _noteSettings(nb)) state.changed();
+    return saved;
   });
+
+  /// Switches between note settings for every device and for this one.
+  /// Going back to the notebook's settings asks whether to take them or
+  /// replace them with these, and saves.
+  Future<void> _setOnDevice(bool onDevice) async {
+    if (onDevice || !_nb.settingsOnDevice || !_nb.hasSharedSettings) {
+      setState(() => _onDevice = onDevice);
+      return;
+    }
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('The notebook has its own settings'),
+        content: const Text(
+          'Other devices use the settings kept in the notebook. Use those here too, '
+          'or replace them with the ones of this device for every device?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace')),
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text("Use the notebook's")),
+        ],
+      ),
+    );
+    if (replace == null || !mounted) return;
+    setState(() => _onDevice = false);
+    await _save(
+      replaceShared: replace,
+      saved: replace ? 'Saved; every device uses these settings now' : "Saved; the notebook's settings apply now",
+    );
+  }
 
   /// Saves the notebook's files as a ZIP file where the user wants it.
   Future<void> _exportZip() async {
@@ -254,6 +313,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             section('Notes'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Same on all devices'),
+              subtitle: Text(
+                _onDevice
+                    ? 'These settings only apply on this device'
+                    : 'Kept in the notebook (.githeft/config.yaml), so they sync with it',
+              ),
+              value: !_onDevice,
+              onChanged: _busy ? null : (v) => _setOnDevice(!v),
+            ),
+            const SizedBox(height: 8),
             Text('Titles come from', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             SegmentedButton<TitleFrom>(
@@ -304,6 +375,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             if (_frontMatter) ...[
               DropdownButtonFormField<DateFormat>(
+                // Saving may bring the notebook's format.
+                key: ValueKey(_dateFormat),
                 initialValue: _dateFormat,
                 decoration: const InputDecoration(labelText: 'Dates', border: OutlineInputBorder()),
                 items: const [
@@ -382,6 +455,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               value: state.linkPreviews,
               onChanged: state.setLinkPreviews,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Close brackets'),
+              subtitle: const Text(
+                'Typing ( [ or ` adds the closing one; typing * _ ~ = ( [ ` or quotes over selected text wraps it.',
+              ),
+              value: state.autoPair,
+              onChanged: state.setAutoPair,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,

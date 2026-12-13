@@ -599,43 +599,40 @@ func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.Delete
 		}
 		rels = append(rels, rel)
 	}
-	restore, err := s.restorePoint(nb, b, rels)
-	if err != nil {
-		return nil, err
-	}
-	var removed []string
+	res := &v1.DeleteNoteResponse{}
+	var changed []string
 	for _, rel := range rels {
-		if err := os.Remove(filepath.Join(nb.Path, filepath.FromSlash(rel))); err != nil {
-			if errors.Is(err, os.ErrNotExist) && len(paths) == 1 {
+		to, err := moveToTrash(nb.Path, rel, extensions(nb))
+		if errors.Is(err, os.ErrNotExist) {
+			if len(paths) == 1 {
 				return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no note %s", rel))
-			} else if !errors.Is(err, os.ErrNotExist) {
-				return nil, err
 			}
+			// Gone already, maybe deleted elsewhere: nothing to keep.
+			res.TrashPaths = append(res.TrashPaths, "")
+			changed = append(changed, rel)
+			continue
+		} else if err != nil {
+			return nil, err
 		}
-		removed = append(removed, rel)
+		res.TrashPaths = append(res.TrashPaths, to)
+		changed = append(changed, rel)
+		if to != "" {
+			changed = append(changed, path.Join(trashDir, to))
+		}
 	}
 	var msg string
 	switch {
-	case len(removed) > 1:
-		msg = fmt.Sprintf("Removed %d Notes", len(removed))
-	case notes.IsNote(removed[0], extensions(nb)):
-		msg = "Removed Note " + removed[0]
+	case len(rels) > 1:
+		msg = fmt.Sprintf("Moved %d Notes to the trash", len(rels))
+	case notes.IsNote(rels[0], extensions(nb)):
+		msg = "Moved Note " + rels[0] + " to the trash"
 	default:
-		msg = "Removed " + removed[0]
+		msg = "Moved " + rels[0] + " to the trash"
 	}
-	if err := b.repo.Commit(msg, signature(nb), removed...); err != nil {
+	if err := b.repo.Commit(msg, signature(nb), changed...); err != nil {
 		return nil, err
 	}
-	return ok(&v1.DeleteNoteResponse{RestoreCommit: restore})
-}
-
-// restorePoint commits what is not committed yet of the files about to be
-// deleted and returns the commit that has them, for undoing the deletion.
-func (s *Service) restorePoint(nb config.Notebook, b *book, paths []string) (string, error) {
-	if err := b.repo.Commit("Updated "+strings.Join(paths, ", "), signature(nb), paths...); err != nil {
-		return "", err
-	}
-	return b.repo.Head(), nil
+	return ok(res)
 }
 
 func (s *Service) CreateFolder(ctx context.Context, req *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {

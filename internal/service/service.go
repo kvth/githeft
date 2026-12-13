@@ -87,8 +87,18 @@ func (s *Service) saveConfig() error {
 	return s.cfg.Save(filepath.Join(s.dataDir, "config.json"))
 }
 
-// notebook returns a copy of a notebook's settings and its open repository.
+// notebook returns a copy of a notebook's settings, with the note settings
+// that apply to it, and its open repository.
 func (s *Service) notebook(id string) (config.Notebook, *book, error) {
+	nb, b, err := s.stored(id)
+	if err != nil {
+		return nb, nil, err
+	}
+	return effective(nb), b, nil
+}
+
+// stored is notebook with the settings as this device stores them.
+func (s *Service) stored(id string) (config.Notebook, *book, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	nb, ok := s.cfg.Find(id)
@@ -139,15 +149,19 @@ func gitError(err error) error {
 	return connect.NewError(connect.CodeUnavailable, err)
 }
 
+// toProto describes a notebook with the note settings that apply to it.
 func toProto(nb config.Notebook) *v1.Notebook {
+	nb = effective(nb)
 	p := &v1.Notebook{
-		Id:            nb.ID,
-		Name:          nb.Name,
-		Path:          nb.Path,
-		Author:        &v1.Author{Name: nb.Author.Name, Email: nb.Author.Email},
-		AutoSync:      nb.AutoSync,
-		NewNoteName:   v1.NewNoteName_NEW_NOTE_NAME_TITLE,
-		DefaultFolder: nb.DefaultFolder,
+		Id:                nb.ID,
+		Name:              nb.Name,
+		Path:              nb.Path,
+		Author:            &v1.Author{Name: nb.Author.Name, Email: nb.Author.Email},
+		AutoSync:          nb.AutoSync,
+		NewNoteName:       v1.NewNoteName_NEW_NOTE_NAME_TITLE,
+		DefaultFolder:     nb.DefaultFolder,
+		SettingsOnDevice:  nb.SettingsOnDevice,
+		HasSharedSettings: hasSharedSettings(nb.Path),
 	}
 	if nb.NewNoteName == "datetime" {
 		p.NewNoteName = v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME
@@ -380,7 +394,13 @@ func (s *Service) workTree(id, target string) (dir string, managed bool, err err
 }
 
 func (s *Service) UpdateNotebook(ctx context.Context, req *connect.Request[v1.UpdateNotebookRequest]) (*connect.Response[v1.Notebook], error) {
-	res, err := s.updateNotebook(req.Msg.Notebook)
+	return s.update(ctx, req.Msg.Notebook, noteSettingsChange{replace: req.Msg.ReplaceSharedSettings})
+}
+
+// update is UpdateNotebook, with ns saying what becomes of note settings
+// the notebook keeps.
+func (s *Service) update(ctx context.Context, p *v1.Notebook, ns noteSettingsChange) (*connect.Response[v1.Notebook], error) {
+	res, err := s.updateNotebook(p, ns)
 	if err != nil {
 		return nil, err
 	}
@@ -399,27 +419,64 @@ func (s *Service) UpdateNotebook(ctx context.Context, req *connect.Request[v1.Up
 		}
 		return nil, err
 	}
-	return res, nil
+	// The branch may have other note settings.
+	nb, _, err = s.stored(nb.ID)
+	if err != nil {
+		return nil, err
+	}
+	return ok(toProto(nb))
 }
 
-func (s *Service) updateNotebook(p *v1.Notebook) (*connect.Response[v1.Notebook], error) {
+// noteSettingsChange says how UpdateNotebook treats note settings the
+// notebook keeps in its .githeft/config.yaml.
+type noteSettingsChange struct {
+	// replace overwrites the notebook's settings with those of a device
+	// that kept its own so far; otherwise the device takes the notebook's.
+	replace bool
+	// fallback stores the settings on the device, for as long as the
+	// notebook has none, instead of committing them; for imports, which
+	// should not change the notebooks they set up.
+	fallback bool
+}
+
+func (s *Service) updateNotebook(p *v1.Notebook, ns noteSettingsChange) (*connect.Response[v1.Notebook], error) {
 	if p == nil {
 		return nil, invalid("no notebook")
 	}
-	_, b, err := s.notebook(p.Id)
+	stored, b, err := s.stored(p.Id)
 	if err != nil {
 		return nil, err
 	}
-	noteSettings, err := noteSettingsFromProto(p)
+	want := config.Notebook{NewNoteName: "title"}
+	if p.NewNoteName == v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME {
+		want.NewNoteName = "datetime"
+	}
+	if want.DefaultFolder, err = cleanPath(p.DefaultFolder, true); err != nil {
+		return nil, err
+	}
+	if want.NoteSettings, err = noteSettingsFromProto(p); err != nil {
+		return nil, err
+	}
+	remote, err := remoteFromProto(p.Remote, stored.Remote)
 	if err != nil {
 		return nil, err
 	}
+	author := stored.Author
+	if a := p.Author; a != nil {
+		author = config.Author{Name: strings.TrimSpace(a.Name), Email: strings.TrimSpace(a.Email)}
+	}
+	// Committing waits for a running sync, so not under s.mu.
+	if !p.SettingsOnDevice && !ns.fallback {
+		if err := shareNoteSettings(stored, b, want, author, ns.replace); err != nil {
+			return nil, err
+		}
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	nb, _ := s.cfg.Find(p.Id)
-	remote, err := remoteFromProto(p.Remote, nb.Remote)
-	if err != nil {
-		return nil, err
+	nb, found := s.cfg.Find(p.Id)
+	if !found {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no notebook %q", p.Id))
 	}
 	url := ""
 	if remote != nil {
@@ -432,24 +489,43 @@ func (s *Service) updateNotebook(p *v1.Notebook) (*connect.Response[v1.Notebook]
 	if name := strings.TrimSpace(p.Name); name != "" {
 		nb.Name = name
 	}
-	if a := p.Author; a != nil {
-		nb.Author = config.Author{Name: strings.TrimSpace(a.Name), Email: strings.TrimSpace(a.Email)}
-	}
+	nb.Author = author
 	nb.AutoSync = p.AutoSync
-	nb.NewNoteName = "title"
-	if p.NewNoteName == v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME {
-		nb.NewNoteName = "datetime"
+	nb.SettingsOnDevice = p.SettingsOnDevice
+	if p.SettingsOnDevice || ns.fallback {
+		nb.NewNoteName, nb.DefaultFolder, nb.NoteSettings = want.NewNoteName, want.DefaultFolder, want.NoteSettings
+	} else {
+		// The notebook has them now, or they are the defaults.
+		clearNoteSettings(nb)
 	}
-	folder, err := cleanPath(p.DefaultFolder, true)
-	if err != nil {
-		return nil, err
-	}
-	nb.DefaultFolder = folder
-	nb.NoteSettings = noteSettings
 	if err := s.saveConfig(); err != nil {
 		return nil, err
 	}
 	return ok(toProto(*nb))
+}
+
+// shareNoteSettings makes want the note settings of the notebook nb, in
+// its .githeft/config.yaml, committed as author. A device that kept its own
+// settings so far takes the notebook's instead, unless replace. Without a
+// file the notebook has the defaults, so the file only appears once a
+// setting differs from them.
+func shareNoteSettings(nb config.Notebook, b *book, want config.Notebook, author config.Author, replace bool) error {
+	prev, found := readSharedSettings(nb.Path)
+	if found && nb.SettingsOnDevice && !replace {
+		return nil
+	}
+	var current config.Notebook
+	prev.apply(&current)
+	if sameNoteSettings(current, want) {
+		return nil
+	}
+	if b.repo.Detached() {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("note settings: %w", gitsync.ErrDetached))
+	}
+	if err := writeSharedSettings(nb.Path, want, prev); err != nil {
+		return err
+	}
+	return b.repo.Commit("Changed notebook settings", gitsync.Signature{Name: author.Name, Email: author.Email}, sharedSettingsFile)
 }
 
 func (s *Service) DeleteNotebook(ctx context.Context, req *connect.Request[v1.DeleteNotebookRequest]) (*connect.Response[v1.DeleteNotebookResponse], error) {
@@ -593,24 +669,53 @@ func noteSettingsToProto(n config.NoteSettings, p *v1.Notebook) {
 
 var frontMatterKey = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
 
+// cleanExtension checks a file extension; empty stays empty.
+func cleanExtension(e string) (string, error) {
+	e = strings.ToLower(strings.TrimSpace(e))
+	if e == "" {
+		return "", nil
+	}
+	if !strings.HasPrefix(e, ".") {
+		e = "." + e
+	}
+	if e == "." || strings.ContainsAny(e[1:], `./\ `) {
+		return "", invalid("%q is no file extension", e)
+	}
+	return e, nil
+}
+
+// cleanFrontMatterKey checks a front matter key; empty stays empty.
+func cleanFrontMatterKey(k string) (string, error) {
+	k = strings.TrimSpace(k)
+	if k != "" && !frontMatterKey.MatchString(k) {
+		return "", invalid("%q cannot be a front matter key", k)
+	}
+	return k, nil
+}
+
+// cleanExtraFrontMatter checks the YAML lines new notes get.
+func cleanExtraFrontMatter(extra string) (string, error) {
+	extra = strings.TrimSpace(extra)
+	if extra == "" {
+		return "", nil
+	}
+	var m map[string]any
+	if err := yaml.Unmarshal([]byte(extra), &m); err != nil || m == nil {
+		return "", invalid("the extra front matter is no YAML like \"author: me\"")
+	}
+	return extra, nil
+}
+
 // noteSettingsFromProto checks the note settings of p; defaults are stored
 // as empty values.
 func noteSettingsFromProto(p *v1.Notebook) (config.NoteSettings, error) {
 	var n config.NoteSettings
-	seen := map[string]bool{}
 	for _, e := range p.NoteExtensions {
-		e = strings.ToLower(strings.TrimSpace(e))
-		if e == "" {
-			continue
+		e, err := cleanExtension(e)
+		if err != nil {
+			return n, err
 		}
-		if !strings.HasPrefix(e, ".") {
-			e = "." + e
-		}
-		if e == "." || strings.ContainsAny(e[1:], `./\ `) {
-			return n, invalid("%q is no file extension", e)
-		}
-		if !seen[e] {
-			seen[e] = true
+		if e != "" && !slices.Contains(n.NoteExtensions, e) {
 			n.NoteExtensions = append(n.NoteExtensions, e)
 		}
 	}
@@ -632,20 +737,18 @@ func noteSettingsFromProto(p *v1.Notebook) (config.NoteSettings, error) {
 		{&n.FrontMatter.ModifiedKey, fm.ModifiedKey, "modified"},
 		{&n.FrontMatter.TagsKey, fm.TagsKey, "tags"},
 	} {
-		v := strings.TrimSpace(k.val)
-		if v != "" && !frontMatterKey.MatchString(v) {
-			return n, invalid("%q cannot be a front matter key", v)
+		v, err := cleanFrontMatterKey(k.val)
+		if err != nil {
+			return n, err
 		}
 		if v != k.def {
 			*k.dst = v
 		}
 	}
-	if extra := strings.TrimSpace(fm.Extra); extra != "" {
-		var m map[string]any
-		if err := yaml.Unmarshal([]byte(extra), &m); err != nil || m == nil {
-			return n, invalid("the extra front matter is no YAML like \"author: me\"")
-		}
-		n.FrontMatter.Extra = extra
+	extra, err := cleanExtraFrontMatter(fm.Extra)
+	if err != nil {
+		return n, err
 	}
+	n.FrontMatter.Extra = extra
 	return n, nil
 }

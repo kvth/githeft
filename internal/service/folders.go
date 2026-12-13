@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,17 +124,26 @@ func (s *Service) DeleteFolder(ctx context.Context, req *connect.Request[v1.Dele
 	if err != nil {
 		return nil, err
 	}
-	restore, err := s.restorePoint(nb, b, files)
-	if err != nil {
-		return nil, err
+	res := &v1.DeleteFolderResponse{Paths: files}
+	changed := slices.Clone(files)
+	exts := extensions(nb)
+	for _, f := range files {
+		to, err := moveToTrash(nb.Path, f, exts)
+		if err != nil {
+			return nil, err
+		}
+		res.TrashPaths = append(res.TrashPaths, to)
+		if to != "" {
+			changed = append(changed, path.Join(trashDir, to))
+		}
 	}
 	if err := os.RemoveAll(full); err != nil {
 		return nil, err
 	}
-	if err := b.repo.Commit("Removed Folder "+rel, signature(nb), files...); err != nil {
+	if err := b.repo.Commit("Moved Folder "+rel+" to the trash", signature(nb), changed...); err != nil {
 		return nil, err
 	}
-	return ok(&v1.DeleteFolderResponse{RestoreCommit: restore, Paths: files})
+	return ok(res)
 }
 
 func (s *Service) MoveNotes(ctx context.Context, req *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error) {

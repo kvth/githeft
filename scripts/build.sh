@@ -152,14 +152,14 @@ cmd_analyze() {
     cd app
     flutter pub get >/dev/null
     flutter analyze
-    dart format --output=none --set-exit-if-changed lib/main.dart lib/state.dart lib/backend lib/screens lib/widgets'
+    dart format --output=none --set-exit-if-changed lib/main.dart lib/state.dart lib/backend lib/markdown lib/platform lib/screens lib/widgets test'
 }
 
 cmd_format() {
   in_container '
     export PUB_CACHE=/root/.pub-cache
     cd app
-    dart format lib/main.dart lib/state.dart lib/backend lib/screens lib/widgets'
+    dart format lib/main.dart lib/state.dart lib/backend lib/markdown lib/platform lib/screens lib/widgets test'
 }
 
 cmd_test() {

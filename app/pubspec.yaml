@@ -15,7 +15,9 @@ dependencies:
   file_picker: ^13.4.1
   fixnum: ^1.1.1
   flutter_markdown_plus: ^1.0.12
+  flutter_math_fork: ^0.7.4
   grpc: ^5.2.0
+  highlighting: ^0.9.0+11.8.0
   image_picker: ^1.2.4
   markdown: ^7.3.0
   path: ^1.9.1
@@ -32,3 +34,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # A monospace font for code and tables; the web has no system fonts.
+  fonts:
+    - family: NotoSansMono
+      fonts:
+        - asset: fonts/NotoSansMono-Regular.ttf
+        - asset: fonts/NotoSansMono-Bold.ttf
+          weight: 700

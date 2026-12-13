@@ -239,6 +239,8 @@ class Notebook extends $pb.GeneratedMessage {
     FrontMatter? frontMatter,
     $core.String? webUrl,
     $core.String? webName,
+    $core.bool? settingsOnDevice,
+    $core.bool? hasSharedSettings,
   }) {
     final result = Notebook._();
     if (id != null) result.id = id;
@@ -254,6 +256,8 @@ class Notebook extends $pb.GeneratedMessage {
     if (frontMatter != null) result.frontMatter = frontMatter;
     if (webUrl != null) result.webUrl = webUrl;
     if (webName != null) result.webName = webName;
+    if (settingsOnDevice != null) result.settingsOnDevice = settingsOnDevice;
+    if (hasSharedSettings != null) result.hasSharedSettings = hasSharedSettings;
     return result;
   }
 
@@ -288,6 +292,8 @@ class Notebook extends $pb.GeneratedMessage {
         subBuilder: FrontMatter.$_createMessage)
     ..aOS(12, _omitFieldNames ? '' : 'webUrl')
     ..aOS(13, _omitFieldNames ? '' : 'webName')
+    ..aOB(14, _omitFieldNames ? '' : 'settingsOnDevice')
+    ..aOB(15, _omitFieldNames ? '' : 'hasSharedSettings')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -438,6 +444,28 @@ class Notebook extends $pb.GeneratedMessage {
   $core.bool hasWebName() => $_has(12);
   @$pb.TagNumber(13)
   void clearWebName() => $_clearField(13);
+
+  /// The note settings (new_note_name through front_matter) stay on this
+  /// device. Otherwise they live in the notebook's .githeft/config.yaml and
+  /// apply on every device that syncs it.
+  @$pb.TagNumber(14)
+  $core.bool get settingsOnDevice => $_getBF(13);
+  @$pb.TagNumber(14)
+  set settingsOnDevice($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasSettingsOnDevice() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearSettingsOnDevice() => $_clearField(14);
+
+  /// Responses: the notebook has a .githeft/config.yaml.
+  @$pb.TagNumber(15)
+  $core.bool get hasSharedSettings => $_getBF(14);
+  @$pb.TagNumber(15)
+  set hasSharedSettings($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasHasSharedSettings() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearHasSharedSettings() => $_clearField(15);
 }
 
 class FrontMatter extends $pb.GeneratedMessage {
@@ -831,9 +859,12 @@ class CreateNotebookRequest extends $pb.GeneratedMessage {
 class UpdateNotebookRequest extends $pb.GeneratedMessage {
   factory UpdateNotebookRequest({
     Notebook? notebook,
+    $core.bool? replaceSharedSettings,
   }) {
     final result = UpdateNotebookRequest._();
     if (notebook != null) result.notebook = notebook;
+    if (replaceSharedSettings != null)
+      result.replaceSharedSettings = replaceSharedSettings;
     return result;
   }
 
@@ -852,6 +883,7 @@ class UpdateNotebookRequest extends $pb.GeneratedMessage {
       createEmptyInstance: UpdateNotebookRequest.$_createMessage)
     ..aOM<Notebook>(1, _omitFieldNames ? '' : 'notebook',
         subBuilder: Notebook.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'replaceSharedSettings')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -890,6 +922,18 @@ class UpdateNotebookRequest extends $pb.GeneratedMessage {
   void clearNotebook() => $_clearField(1);
   @$pb.TagNumber(1)
   Notebook ensureNotebook() => $_ensure(0);
+
+  /// When notebook stops keeping its note settings on this device and the
+  /// notebook already has settings: true replaces them with those of the
+  /// request, false takes the notebook's.
+  @$pb.TagNumber(2)
+  $core.bool get replaceSharedSettings => $_getBF(1);
+  @$pb.TagNumber(2)
+  set replaceSharedSettings($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReplaceSharedSettings() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReplaceSharedSettings() => $_clearField(2);
 }
 
 class DeleteNotebookRequest extends $pb.GeneratedMessage {
@@ -4522,10 +4566,10 @@ class DeleteNoteRequest extends $pb.GeneratedMessage {
 
 class DeleteNoteResponse extends $pb.GeneratedMessage {
   factory DeleteNoteResponse({
-    $core.String? restoreCommit,
+    $core.Iterable<$core.String>? trashPaths,
   }) {
     final result = DeleteNoteResponse._();
-    if (restoreCommit != null) result.restoreCommit = restoreCommit;
+    if (trashPaths != null) result.trashPaths.addAll(trashPaths);
     return result;
   }
 
@@ -4542,7 +4586,7 @@ class DeleteNoteResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'DeleteNoteResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: DeleteNoteResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'restoreCommit')
+    ..pPS(2, _omitFieldNames ? '' : 'trashPaths')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4567,16 +4611,10 @@ class DeleteNoteResponse extends $pb.GeneratedMessage {
           DeleteNoteResponse.$_createMessage);
   static DeleteNoteResponse? _defaultInstance;
 
-  /// A commit that still has the deleted files: Restore with it and the
-  /// paths brings them back.
-  @$pb.TagNumber(1)
-  $core.String get restoreCommit => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set restoreCommit($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRestoreCommit() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRestoreCommit() => $_clearField(1);
+  /// Where the files are in the trash, in the order of the request; for
+  /// RestoreTrash.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get trashPaths => $_getList(0);
 }
 
 class MoveNotesRequest extends $pb.GeneratedMessage {
@@ -4904,12 +4942,12 @@ class DeleteFolderRequest extends $pb.GeneratedMessage {
 
 class DeleteFolderResponse extends $pb.GeneratedMessage {
   factory DeleteFolderResponse({
-    $core.String? restoreCommit,
     $core.Iterable<$core.String>? paths,
+    $core.Iterable<$core.String>? trashPaths,
   }) {
     final result = DeleteFolderResponse._();
-    if (restoreCommit != null) result.restoreCommit = restoreCommit;
     if (paths != null) result.paths.addAll(paths);
+    if (trashPaths != null) result.trashPaths.addAll(trashPaths);
     return result;
   }
 
@@ -4926,8 +4964,8 @@ class DeleteFolderResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'DeleteFolderResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: DeleteFolderResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'restoreCommit')
     ..pPS(2, _omitFieldNames ? '' : 'paths')
+    ..pPS(3, _omitFieldNames ? '' : 'trashPaths')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4953,18 +4991,479 @@ class DeleteFolderResponse extends $pb.GeneratedMessage {
           DeleteFolderResponse.$_createMessage);
   static DeleteFolderResponse? _defaultInstance;
 
-  /// As in DeleteNoteResponse; the folder's files are in paths.
-  @$pb.TagNumber(1)
-  $core.String get restoreCommit => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set restoreCommit($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRestoreCommit() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRestoreCommit() => $_clearField(1);
+  /// The folder's files as they were, and where they are in the trash.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get paths => $_getList(0);
 
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get trashPaths => $_getList(1);
+}
+
+class ListTrashRequest extends $pb.GeneratedMessage {
+  factory ListTrashRequest({
+    $core.String? notebookId,
+  }) {
+    final result = ListTrashRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  ListTrashRequest._();
+
+  factory ListTrashRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTrashRequest()..mergeFromBuffer(data, registry);
+  factory ListTrashRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTrashRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListTrashRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListTrashRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTrashRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTrashRequest copyWith(void Function(ListTrashRequest) updates) =>
+      super.copyWith((message) => updates(message as ListTrashRequest))
+          as ListTrashRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListTrashRequest() / ListTrashRequest.new instead')
+  static ListTrashRequest create() => ListTrashRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListTrashRequest._();
+  @$core.override
+  ListTrashRequest createEmptyInstance() => ListTrashRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListTrashRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListTrashRequest>(
+          ListTrashRequest.$_createMessage);
+  static ListTrashRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+class TrashItem extends $pb.GeneratedMessage {
+  factory TrashItem({
+    $core.String? path,
+    $core.String? title,
+    $core.String? excerpt,
+    $core.bool? note,
+    $fixnum.Int64? deleted,
+    $fixnum.Int64? size,
+  }) {
+    final result = TrashItem._();
+    if (path != null) result.path = path;
+    if (title != null) result.title = title;
+    if (excerpt != null) result.excerpt = excerpt;
+    if (note != null) result.note = note;
+    if (deleted != null) result.deleted = deleted;
+    if (size != null) result.size = size;
+    return result;
+  }
+
+  TrashItem._();
+
+  factory TrashItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TrashItem()..mergeFromBuffer(data, registry);
+  factory TrashItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TrashItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TrashItem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: TrashItem.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'excerpt')
+    ..aOB(4, _omitFieldNames ? '' : 'note')
+    ..aInt64(5, _omitFieldNames ? '' : 'deleted')
+    ..aInt64(6, _omitFieldNames ? '' : 'size')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TrashItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TrashItem copyWith(void Function(TrashItem) updates) =>
+      super.copyWith((message) => updates(message as TrashItem)) as TrashItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TrashItem() / TrashItem.new instead')
+  static TrashItem create() => TrashItem._();
+  static $pb.GeneratedMessage $_createMessage() => TrashItem._();
+  @$core.override
+  TrashItem createEmptyInstance() => TrashItem._();
+  @$core.pragma('dart2js:noInline')
+  static TrashItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TrashItem>(TrashItem.$_createMessage);
+  static TrashItem? _defaultInstance;
+
+  /// Path in the trash, relative to .trash/; the same as where it was, unless
+  /// a file of that path was in the trash already.
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// Notes only: title and start of the text.
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get excerpt => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set excerpt($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExcerpt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExcerpt() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get note => $_getBF(3);
+  @$pb.TagNumber(4)
+  set note($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNote() => $_clearField(4);
+
+  /// When it was deleted (Unix seconds), as far as the file's time tells.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get deleted => $_getI64(4);
+  @$pb.TagNumber(5)
+  set deleted($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDeleted() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDeleted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get size => $_getI64(5);
+  @$pb.TagNumber(6)
+  set size($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSize() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSize() => $_clearField(6);
+}
+
+class ListTrashResponse extends $pb.GeneratedMessage {
+  factory ListTrashResponse({
+    $core.Iterable<TrashItem>? items,
+  }) {
+    final result = ListTrashResponse._();
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  ListTrashResponse._();
+
+  factory ListTrashResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTrashResponse()..mergeFromBuffer(data, registry);
+  factory ListTrashResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListTrashResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListTrashResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListTrashResponse.$_createMessage)
+    ..pPM<TrashItem>(1, _omitFieldNames ? '' : 'items',
+        subBuilder: TrashItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTrashResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListTrashResponse copyWith(void Function(ListTrashResponse) updates) =>
+      super.copyWith((message) => updates(message as ListTrashResponse))
+          as ListTrashResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListTrashResponse() / ListTrashResponse.new instead')
+  static ListTrashResponse create() => ListTrashResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListTrashResponse._();
+  @$core.override
+  ListTrashResponse createEmptyInstance() => ListTrashResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListTrashResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListTrashResponse>(
+          ListTrashResponse.$_createMessage);
+  static ListTrashResponse? _defaultInstance;
+
+  /// Newest first.
+  @$pb.TagNumber(1)
+  $pb.PbList<TrashItem> get items => $_getList(0);
+}
+
+class RestoreTrashRequest extends $pb.GeneratedMessage {
+  factory RestoreTrashRequest({
+    $core.String? notebookId,
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = RestoreTrashRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  RestoreTrashRequest._();
+
+  factory RestoreTrashRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreTrashRequest()..mergeFromBuffer(data, registry);
+  factory RestoreTrashRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreTrashRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RestoreTrashRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RestoreTrashRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..pPS(2, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreTrashRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreTrashRequest copyWith(void Function(RestoreTrashRequest) updates) =>
+      super.copyWith((message) => updates(message as RestoreTrashRequest))
+          as RestoreTrashRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RestoreTrashRequest() / RestoreTrashRequest.new instead')
+  static RestoreTrashRequest create() => RestoreTrashRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreTrashRequest._();
+  @$core.override
+  RestoreTrashRequest createEmptyInstance() => RestoreTrashRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreTrashRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RestoreTrashRequest>(
+          RestoreTrashRequest.$_createMessage);
+  static RestoreTrashRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Paths in the trash.
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get paths => $_getList(1);
+}
+
+class RestoreTrashResponse extends $pb.GeneratedMessage {
+  factory RestoreTrashResponse({
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = RestoreTrashResponse._();
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  RestoreTrashResponse._();
+
+  factory RestoreTrashResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreTrashResponse()..mergeFromBuffer(data, registry);
+  factory RestoreTrashResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RestoreTrashResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RestoreTrashResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RestoreTrashResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreTrashResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RestoreTrashResponse copyWith(void Function(RestoreTrashResponse) updates) =>
+      super.copyWith((message) => updates(message as RestoreTrashResponse))
+          as RestoreTrashResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RestoreTrashResponse() / RestoreTrashResponse.new instead')
+  static RestoreTrashResponse create() => RestoreTrashResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RestoreTrashResponse._();
+  @$core.override
+  RestoreTrashResponse createEmptyInstance() => RestoreTrashResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RestoreTrashResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RestoreTrashResponse>(
+          RestoreTrashResponse.$_createMessage);
+  static RestoreTrashResponse? _defaultInstance;
+
+  /// Where the files are now, in the order of the request; another name when
+  /// a file of their path exists meanwhile.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get paths => $_getList(0);
+}
+
+class DeleteTrashRequest extends $pb.GeneratedMessage {
+  factory DeleteTrashRequest({
+    $core.String? notebookId,
+    $core.Iterable<$core.String>? paths,
+    $core.bool? all,
+  }) {
+    final result = DeleteTrashRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (paths != null) result.paths.addAll(paths);
+    if (all != null) result.all = all;
+    return result;
+  }
+
+  DeleteTrashRequest._();
+
+  factory DeleteTrashRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteTrashRequest()..mergeFromBuffer(data, registry);
+  factory DeleteTrashRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteTrashRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteTrashRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteTrashRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..pPS(2, _omitFieldNames ? '' : 'paths')
+    ..aOB(3, _omitFieldNames ? '' : 'all')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteTrashRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteTrashRequest copyWith(void Function(DeleteTrashRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteTrashRequest))
+          as DeleteTrashRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DeleteTrashRequest() / DeleteTrashRequest.new instead')
+  static DeleteTrashRequest create() => DeleteTrashRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteTrashRequest._();
+  @$core.override
+  DeleteTrashRequest createEmptyInstance() => DeleteTrashRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteTrashRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteTrashRequest>(
+          DeleteTrashRequest.$_createMessage);
+  static DeleteTrashRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Paths in the trash.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get paths => $_getList(1);
+
+  /// Everything in the trash.
+  @$pb.TagNumber(3)
+  $core.bool get all => $_getBF(2);
+  @$pb.TagNumber(3)
+  set all($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAll() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAll() => $_clearField(3);
+}
+
+class DeleteTrashResponse extends $pb.GeneratedMessage {
+  factory DeleteTrashResponse() => DeleteTrashResponse._();
+
+  DeleteTrashResponse._();
+
+  factory DeleteTrashResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteTrashResponse()..mergeFromBuffer(data, registry);
+  factory DeleteTrashResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteTrashResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteTrashResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteTrashResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteTrashResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteTrashResponse copyWith(void Function(DeleteTrashResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteTrashResponse))
+          as DeleteTrashResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use DeleteTrashResponse() / DeleteTrashResponse.new instead')
+  static DeleteTrashResponse create() => DeleteTrashResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteTrashResponse._();
+  @$core.override
+  DeleteTrashResponse createEmptyInstance() => DeleteTrashResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteTrashResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteTrashResponse>(
+          DeleteTrashResponse.$_createMessage);
+  static DeleteTrashResponse? _defaultInstance;
 }
 
 class ExportZipRequest extends $pb.GeneratedMessage {

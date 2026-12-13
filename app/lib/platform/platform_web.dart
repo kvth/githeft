@@ -43,6 +43,46 @@ class Device {
 
   static Future<Uint8List> readFile(String path) => throw UnsupportedError('no files on the web');
 
+  /// Reading the clipboard's files takes a paste event on the web: see
+  /// [onPasteFiles].
+  static Future<List<(String, Uint8List)>> clipboardFiles() async => const [];
+
+  /// Calls [handler] with files pasted into the page (screenshots, copied
+  /// images), which handles them when it returns true; text is pasted as
+  /// usual. Returns what stops listening.
+  static void Function() onPasteFiles(bool Function(List<(String, Future<Uint8List>)> files) handler) {
+    final listener = (web.ClipboardEvent e) {
+      final files = e.clipboardData?.files;
+      if (files == null || files.length == 0) return;
+      final list = [
+        for (var i = 0; i < files.length; i++)
+          if (files.item(i) case final f?)
+            (f.name.isEmpty ? 'pasted.png' : f.name, f.arrayBuffer().toDart.then((b) => b.toDart.asUint8List())),
+      ];
+      if (handler(list)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }.toJS;
+    final options = web.AddEventListenerOptions(capture: true);
+    web.window.addEventListener('paste', listener, options);
+    return () => web.window.removeEventListener('paste', listener, web.EventListenerOptions(capture: true));
+  }
+
+  /// Prints a web page from a hidden frame; the browser's print dialog can
+  /// save it as PDF. The page prints itself (noteHtml's print).
+  static Future<void> printHtml(String html, {required String title}) async {
+    final frame = web.HTMLIFrameElement()
+      ..style.position = 'fixed'
+      ..style.width = '0'
+      ..style.height = '0'
+      ..style.border = '0'
+      ..srcdoc = html.toJS;
+    web.document.body!.append(frame);
+    // Long enough for the dialog; the frame goes when the page does anyway.
+    Future.delayed(const Duration(minutes: 5), () => frame.remove());
+  }
+
   /// The browser's share sheet, where it has one (phones, Safari).
   static Future<bool> shareText({required String subject, required String text}) async {
     final navigator = web.window.navigator;

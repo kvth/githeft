@@ -29,21 +29,48 @@ editable with any other tool.
   copies, and notes with git conflict markers, open side by side with the
   note: tick the lines to keep from each version, or keep one of them, and
   the copy is deleted.
-- **Editor** with Markdown highlighting, toolbar, list continuation, preview,
-  tags (front matter and inline `#tags`, completed while typing) and editing
-  of the whole file including front matter. Undo and redo, find in note,
-  zen mode, discard changes, renaming, moving and sharing the note. Saving
-  only touches the lines it changes, so diffs stay small.
+- **Editor** with Markdown highlighting, toolbar, list continuation, preview
+  (beside the text on wide screens), tags (front matter and inline `#tags`,
+  completed while typing) and editing of the whole file including front
+  matter. Undo and redo, find in note, an outline to jump to headings, zen
+  mode, discard changes, renaming, moving and sharing the note. Saving only
+  touches the lines it changes, so diffs stay small.
+- **Writing Markdown** — the toolbar does headings (again for smaller ones),
+  strikethrough, lists and their indentation (also Tab and Shift+Tab), code
+  blocks, tables, lines and a table of contents. In a table, Tab and
+  Shift+Tab move between cells (a new row after the last one), and a bar
+  adds and removes rows and columns and aligns them; the pipes are lined up
+  as you go. Brackets and backticks close themselves, typing `*` `_` `~`
+  `=` or a bracket over selected text wraps it, and pasting a web address
+  over it makes a link. Links open with Ctrl+click or from the button that
+  shows while the cursor is in one. Images pasted from the clipboard are
+  stored next to the note and linked (Ctrl+V on Linux and the web; on
+  Android from the keyboard or the image button).
+- **Preview** — GitHub flavoured Markdown with code blocks highlighted in
+  their language and a copy button, tables that scroll sideways, math
+  (`$…$` and `$$…$$`, KaTeX syntax), footnotes, links to headings
+  (`[text](#heading)`, `[[#Heading]]`), a table of contents (`[TOC]`,
+  `[[_TOC_]]`), `==highlights==`, `~sub~` and `^super^`scripts, `:emoji:`,
+  folded `<details>` and HTML like `<kbd>`, `<u>` and `<br>`. The front
+  matter shows as a small table above the note.
+- **Export and print** — a note as one web page with its images inside, or
+  printed (or saved as PDF from the print dialog), or as its Markdown file.
 - **Notes as you like them** — titles from the first heading (the default),
   the front matter or the file name; new notes are named after their
   heading (`my_note.md`, `my_note_2.md`) or by date and time. Which file
   extensions are notes, the front matter keys, the date format and extra
-  front matter for new notes are set per notebook.
+  front matter for new notes are set per notebook. They live in the
+  notebook's `.githeft/config.yaml`, so every device that syncs it uses the
+  same ones, or, if you prefer, only on this device.
 - **Browsing** — all notes, folders, tags, the archive and search; sort by
   modified, created, title or file name, either way round. Select several
   notes to pin, archive, colour, move or delete them at once; rename, move
   and delete folders. Folders also list their other files, with previews of
   images. Deleting, archiving and moving can be undone right away.
+- **Trash** — deleted notes, files and folders go to `.trash/` in the
+  notebook (as in Obsidian), keeping their paths, and sync like the rest.
+  Look at them there, restore them, or delete them for good one by one or
+  all at once; then only the git history has them.
 - **Archive and colours** — archived notes (`archived: true` in the front
   matter) leave the lists but stay in search and folders; notes can have one
   of eleven colours (`color: teal`).

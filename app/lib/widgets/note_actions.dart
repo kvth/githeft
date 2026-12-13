@@ -217,8 +217,8 @@ Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async 
   }
 }
 
-/// Deletes the notes in one commit; returns whether they are gone. The
-/// deletion can be undone for a moment, and git history keeps them anyway.
+/// Moves the notes to the trash in one commit; returns whether they are
+/// gone. Undo brings them back right away, the trash later.
 Future<bool> deleteNotes(BuildContext context, List<NoteSummary> notes) async {
   final state = AppScope.read(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -228,8 +228,12 @@ Future<bool> deleteNotes(BuildContext context, List<NoteSummary> notes) async {
     final res = await state.api.deleteNote(DeleteNoteRequest(notebookId: nb.id, paths: paths));
     state.changed();
     final what = notes.length == 1 ? '“${notes.single.title}”' : _notes(notes.length);
-    showUndo(messenger, state, 'Deleted $what', () async {
-      await state.api.restore(RestoreRequest(notebookId: nb.id, hash: res.restoreCommit, paths: paths));
+    final trashed = [
+      for (final t in res.trashPaths)
+        if (t.isNotEmpty) t,
+    ];
+    showUndo(messenger, state, 'Moved $what to the trash', () async {
+      if (trashed.isNotEmpty) await state.api.restoreTrash(RestoreTrashRequest(notebookId: nb.id, paths: trashed));
     });
     return true;
   } catch (e) {

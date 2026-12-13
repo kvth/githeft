@@ -13,7 +13,7 @@ String formatSize(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
-IconData _fileIcon(String name) => switch (p.extension(name).toLowerCase()) {
+IconData fileIcon(String name) => switch (p.extension(name).toLowerCase()) {
   '.pdf' => Icons.picture_as_pdf_outlined,
   '.zip' || '.gz' || '.tar' || '.7z' => Icons.folder_zip_outlined,
   '.mp3' || '.ogg' || '.wav' || '.m4a' || '.flac' => Icons.audio_file_outlined,
@@ -42,9 +42,9 @@ class FileTile extends StatelessWidget {
         child: isImageName(name)
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: _Thumbnail(notebookId: notebookId, path: file.path, commit: commit, icon: _fileIcon(name)),
+                child: _Thumbnail(notebookId: notebookId, path: file.path, commit: commit, icon: fileIcon(name)),
               )
-            : Icon(_fileIcon(name)),
+            : Icon(fileIcon(name)),
       ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(formatSize(file.size.toInt())),
@@ -177,9 +177,7 @@ class _FileScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete file?'),
-        content: Text(
-          '“$name” is removed here and, after the next sync, everywhere. Notes linking to it keep their links.',
-        ),
+        content: Text('“$name” goes to the trash. Notes linking to it keep their links.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
@@ -205,7 +203,7 @@ class _FileScreen extends StatelessWidget {
     final info = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(_fileIcon(name), size: 64, color: theme.colorScheme.onSurfaceVariant),
+        Icon(fileIcon(name), size: 64, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(height: 12),
         Text(file.path, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
         const SizedBox(height: 4),

@@ -13,6 +13,7 @@ import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
 import '../widgets/notebook_files.dart' show formatSize, showImage;
+import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
 /// The first seven characters of a commit hash, as git shows them.
 String shortHash(String hash) => hash.length > 7 ? hash.substring(0, 7) : hash;
@@ -362,7 +363,8 @@ class _CommitScreenState extends State<CommitScreen> {
                               child: Text(
                                 c.hash,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  fontFamily: 'monospace',
+                                  fontFamily: monoFont,
+                                  fontFamilyFallback: monoFallback,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -719,7 +721,12 @@ class DiffView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mono = theme.textTheme.bodyMedium!.copyWith(fontFamily: 'monospace', fontSize: 13, height: 1.4);
+    final mono = theme.textTheme.bodyMedium!.copyWith(
+      fontFamily: monoFont,
+      fontFamilyFallback: monoFallback,
+      fontSize: 13,
+      height: 1.4,
+    );
     final dim = mono.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11);
     Widget number(int n) => SizedBox(
       width: 34,
@@ -771,8 +778,6 @@ class DiffView extends StatelessWidget {
   }
 }
 
-final _frontMatter = RegExp(r'^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)');
-
 /// A file as it was at a commit: notes rendered or as text, images, and
 /// the size of anything else.
 class FileVersionView extends StatelessWidget {
@@ -817,7 +822,12 @@ class FileVersionView extends StatelessWidget {
           return SelectionArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [Text(text, style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'))],
+              children: [
+                Text(
+                  text,
+                  style: theme.textTheme.bodyMedium?.copyWith(fontFamily: monoFont, fontFamilyFallback: monoFallback),
+                ),
+              ],
             ),
           );
         }
@@ -826,7 +836,7 @@ class FileVersionView extends StatelessWidget {
           notebookId: nb.id,
           folder: folder,
           commit: commit,
-          text: text.replaceFirst(_frontMatter, ''),
+          text: text,
           backlinks: const [],
           onOpenNote: (_) {},
           onOpenLink: (target) => _openLink(context, target),

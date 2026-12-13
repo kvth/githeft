@@ -9,8 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:grpc/grpc_or_grpcweb.dart' show GrpcError, StatusCode;
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../markdown/note_markdown.dart';
+import '../markdown/syntax.dart' show splitFrontMatter;
+import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable;
 import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/checklist_editor.dart';
@@ -19,6 +23,7 @@ import '../widgets/link_preview.dart';
 import '../widgets/markdown_controller.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_colors.dart';
+import '../widgets/note_export.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
@@ -97,6 +102,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// The image under the mouse or the finger in the text, shown next to it.
   OverlayEntry? _imagePreview;
 
+  /// The preview, to scroll to headings.
+  final _markdownKey = GlobalKey<NoteMarkdownState>();
+
+  /// The link around the cursor, offered to open, and whether the cursor
+  /// is in a table, which shows the table's toolbar.
+  String? _cursorLink;
+  bool _inTable = false;
+
+  /// What the preview next to the text shows, a moment behind the typing.
+  final _previewText = ValueNotifier<String>('');
+  Timer? _previewTimer;
+
+  /// The link under a Ctrl+click, followed when the button goes up.
+  String? _clickLink;
+
+  /// Stops taking pasted files (the web).
+  void Function()? _stopPaste;
+
+  /// Set while the text is adjusted after typing, which changes it again.
+  bool _adjusting = false;
+
   /// The last touch on the text, and a second one that came right after it
   /// but somewhere else: Flutter takes that for a double tap and selects a
   /// word, while it was meant to move the cursor.
@@ -119,6 +145,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _text.addListener(_onText);
     _text.onImageEnter = _showImagePreview;
     _text.onImageExit = _hideImagePreview;
+    _stopPaste = Device.onPasteFiles(_pastedFiles);
     _load();
   }
 
@@ -126,6 +153,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideImagePreview();
+    _stopPaste?.call();
+    _previewTimer?.cancel();
+    _previewText.dispose();
     if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _text.dispose();
     _focus.dispose();
@@ -150,15 +180,149 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       return;
     }
     final changed = _text.value.text != _last.text;
+    if (_adjusting) {
+      _last = _text.value;
+      return;
+    }
     if (changed) {
       final old = _last;
       _last = _text.value;
-      if (_text.continueList(old)) _last = _text.value;
+      _adjusting = true;
+      try {
+        if (_text.continueList(old) ||
+            (AppScope.read(context).autoPair && _text.autoPair(old)) ||
+            _text.linkPastedUrl(old)) {
+          _last = _text.value;
+        }
+      } finally {
+        _adjusting = false;
+      }
+      _previewTimer?.cancel();
+      _previewTimer = Timer(const Duration(milliseconds: 300), () => _previewText.value = _text.text);
     } else {
       _last = _text.value;
     }
     if (changed && _finding) _updateMatches(keep: true);
     _suggestTags();
+    _updateCursorInfo();
+  }
+
+  /// The link and the table around the cursor.
+  void _updateCursorInfo() {
+    final sel = _text.selection;
+    final editing = sel.isValid && !_preview && _type != NoteType.NOTE_TYPE_CHECKLIST;
+    final link = editing && sel.isCollapsed ? _text.linkAt(sel.baseOffset) : null;
+    final inTable = editing && _text.table != null;
+    if (link != _cursorLink || inTable != _inTable) {
+      setState(() {
+        _cursorLink = link;
+        _inTable = inTable;
+      });
+    }
+  }
+
+  /// Files pasted into the page (the web), taken while the text has the
+  /// focus.
+  bool _pastedFiles(List<NewFile> files) {
+    if (!mounted || !_focus.hasFocus || _preview || _loading || _error != null) return false;
+    _attachFiles(files);
+    return true;
+  }
+
+  /// Ctrl+V on Linux: copied files and images are attached, text pasted.
+  Future<void> _paste() async {
+    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
+    try {
+      final files = await Device.clipboardFiles();
+      // An image along with text (as office programs copy) is the text.
+      final image = files.length == 1 && files.single.$1 == 'pasted.png';
+      if (files.isNotEmpty && !(image && await Clipboard.hasStrings())) {
+        await _attachFiles([for (final f in files) (f.$1, Future.value(f.$2))]);
+        return;
+      }
+    } catch (_) {
+      // Then it is text.
+    }
+    editable?.pasteText(SelectionChangedCause.keyboard);
+  }
+
+  /// Tab and Shift+Tab move between table cells and indent list items,
+  /// Tab elsewhere inserts spaces; Ctrl+V pastes images on Linux.
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (e.logicalKey == LogicalKeyboardKey.tab && !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
+      final back = keys.isShiftPressed;
+      // Elsewhere Tab indents as code does; the focus stays in the text.
+      if (!_text.editTable((t) => t.step(back: back)) && !_text.indentList(out: back) && !back) _text.insert('    ');
+      return KeyEventResult.handled;
+    }
+    if (Device.isLinux &&
+        e is KeyDownEvent &&
+        e.logicalKey == LogicalKeyboardKey.keyV &&
+        keys.isControlPressed &&
+        !keys.isShiftPressed &&
+        !keys.isAltPressed) {
+      _paste();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Follows a link of the note: to one of its headings, a web page or
+  /// another note.
+  Future<void> _followLink(String href) async {
+    if (href.startsWith('#')) {
+      _jumpTo(href.substring(1));
+    } else if (href.startsWith('wiki:')) {
+      await _openLink(Uri.decodeComponent(href.substring(5)));
+    } else if (Uri.tryParse(href) case final uri? when uri.hasScheme) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      await _openLink(href);
+    }
+  }
+
+  /// Shows the heading [fragment] (its id or text): scrolled to in the
+  /// preview, the cursor put on it in the text.
+  void _jumpTo(String fragment) {
+    _markdownKey.currentState?.scrollTo(fragment);
+    if (_preview) return;
+    final at = _text.headingOffset(fragment);
+    if (at == null) return;
+    _text.selection = TextSelection.collapsed(offset: at);
+    _focus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focus.context?.findAncestorStateOfType<EditableTextState>()?.bringIntoView(TextPosition(offset: at));
+    });
+  }
+
+  /// The note's headings to jump to.
+  Future<void> _showOutline() async {
+    final headings = _text.outline();
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        if (headings.isEmpty) {
+          return const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 32), child: Text('The note has no headings.'));
+        }
+        final top = headings.map((h) => h.level).reduce(min);
+        return ListView(
+          shrinkWrap: true,
+          children: [
+            for (final h in headings)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.only(left: 24.0 + 20 * (h.level - top), right: 24),
+                title: Text(h.text.isEmpty ? '(empty)' : h.text),
+                onTap: () => Navigator.pop(context, h.id),
+              ),
+          ],
+        );
+      },
+    );
+    if (id != null && mounted) _jumpTo(id);
   }
 
   static final _tagBeforeCursor = RegExp(r'(?:^|\s)#([\p{L}\p{N}_/-]+)$', unicode: true);
@@ -317,6 +481,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _baseContent = _raw ? note.raw : note.body;
     _text.value = TextEditingValue(text: _baseContent);
     _last = _text.value;
+    _previewText.value = _baseContent;
   }
 
   bool get _dirty => _text.text != _baseContent || _tags != null;
@@ -551,6 +716,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         await shareNote(context, title: _title, text: _text.text.trim());
       case 'find':
         _openFind();
+      case 'outline':
+        _showOutline();
+      case 'export':
+        await exportNote(
+          context,
+          notebookId: widget.notebook.id,
+          folder: _folder,
+          title: _title,
+          text: _text.text,
+          frontMatter: _raw ? null : _frontMatter,
+        );
       case 'zen':
         _setZen(true);
       case 'discard':
@@ -586,7 +762,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Future<void> _pickImages() async {
     final picked = <NewFile>[];
     if (Device.isAndroid) {
-      final source = await showModalBottomSheet<ImageSource>(
+      final source = await showModalBottomSheet<Object>(
         context: context,
         builder: (context) => SafeArea(
           child: Column(
@@ -602,11 +778,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 title: const Text('From gallery'),
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
+              ListTile(
+                leading: const Icon(Icons.content_paste),
+                title: const Text('Paste from clipboard'),
+                onTap: () => Navigator.pop(context, 'clipboard'),
+              ),
             ],
           ),
         ),
       );
       if (source == null) return;
+      if (source == 'clipboard') {
+        final files = await Device.clipboardFiles();
+        if (files.isEmpty) {
+          if (mounted) showError(context, 'No image on the clipboard');
+          return;
+        }
+        await _attachFiles([for (final f in files) (f.$1, Future.value(f.$2))]);
+        return;
+      }
+      if (source is! ImageSource) return;
       final picker = ImagePicker();
       final files = source == ImageSource.camera
           ? [?await picker.pickImage(source: source, maxWidth: 2560, maxHeight: 2560, imageQuality: 85)]
@@ -708,6 +899,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _onPointerDown(PointerDownEvent e) {
     _hideImagePreview();
+    final keys = HardwareKeyboard.instance;
+    _clickLink = null;
+    if (e.kind == PointerDeviceKind.mouse && (keys.isControlPressed || keys.isMetaPressed)) {
+      final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
+      if (editable != null) _clickLink = _text.linkAt(editable.renderEditable.getPositionForPoint(e.position).offset);
+    }
     if (!_isTouch(e)) {
       _lastTouch = null;
       return;
@@ -729,6 +926,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _onPointerUp(PointerUpEvent e) {
+    if (_clickLink case final link?) {
+      _clickLink = null;
+      // After the text field has put the cursor where the click was.
+      scheduleMicrotask(() => _followLink(link));
+      return;
+    }
     if (!_isTouch(e)) return;
     // After the text field has handled the tap.
     scheduleMicrotask(() {
@@ -769,6 +972,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// create it.
   Future<void> _openLink(String target) async {
     final state = AppScope.read(context);
+    // [[Note#Heading]] opens the note.
+    if (target.contains('#') && !target.startsWith('#')) target = target.substring(0, target.indexOf('#'));
     final from = _path ?? p.posix.join(_folder, 'new.md');
     try {
       final res = await state.api.resolveLink(
@@ -815,6 +1020,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       unawaited(_loadBacklinks());
     }
   }
+
+  /// Wide enough for the preview beside the text.
+  bool get _wide => MediaQuery.sizeOf(context).width >= 900;
+
+  /// The note's front matter as last saved, for the preview.
+  String? get _frontMatter => _note == null ? null : splitFrontMatter(_note!.raw).$1;
 
   String get _title {
     if (_note != null) return _note!.summary.title;
@@ -889,6 +1100,20 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   ),
                   actions: [
                     if (pinned) const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.push_pin, size: 20)),
+                    if (!checklist && _wide)
+                      IconButton(
+                        tooltip: AppScope.of(context).splitView ? 'Hide the preview beside' : 'Preview beside',
+                        icon: Icon(
+                          AppScope.of(context).splitView ? Icons.vertical_split : Icons.vertical_split_outlined,
+                        ),
+                        onPressed: _loading || _error != null
+                            ? null
+                            : () {
+                                final state = AppScope.read(context);
+                                state.setSplitView(!state.splitView);
+                                setState(() => _preview = false);
+                              },
+                      ),
                     if (!checklist)
                       IconButton(
                         tooltip: _preview ? 'Edit' : 'Preview',
@@ -909,8 +1134,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       onSelected: _menu,
                       itemBuilder: (_) => [
                         if (!checklist) const PopupMenuItem(value: 'find', child: Text('Find in note')),
+                        if (!checklist) const PopupMenuItem(value: 'outline', child: Text('Outline')),
                         if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
                         const PopupMenuItem(value: 'share', child: Text('Share')),
+                        const PopupMenuItem(value: 'export', child: Text('Export or print')),
                         PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
                         PopupMenuItem(
                           value: 'archive',
@@ -1036,45 +1263,64 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     await _reloadIfChanged(always: true);
   }
 
+  Widget _previewOf(String text) => NotePreview(
+    markdownKey: _markdownKey,
+    notebookId: widget.notebook.id,
+    folder: _folder,
+    text: text,
+    frontMatter: _raw ? null : _frontMatter,
+    backlinks: _backlinks,
+    onOpenLink: _openLink,
+    onOpenNote: (n) => _openOther(path: n.path),
+    onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
+  );
+
   Widget _content(bool checklist) {
     if (checklist) return ChecklistEditor(controller: _text);
     if (_preview) {
-      return GestureDetector(
-        onDoubleTap: () => setState(() => _preview = false),
-        child: NotePreview(
-          notebookId: widget.notebook.id,
-          folder: _folder,
-          text: _text.text,
-          backlinks: _backlinks,
-          onOpenLink: _openLink,
-          onOpenNote: (n) => _openOther(path: n.path),
-          onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
-        ),
-      );
+      return GestureDetector(onDoubleTap: () => setState(() => _preview = false), child: _previewOf(_text.text));
     }
     final theme = Theme.of(context);
+    final android = Device.isAndroid;
     Widget field = Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: _onPointerUp,
-      child: TextField(
-        controller: _text,
-        focusNode: _focus,
-        undoController: _undo,
-        expands: true,
-        maxLines: null,
-        minLines: null,
-        keyboardType: TextInputType.multiline,
-        textCapitalization: TextCapitalization.sentences,
-        textAlignVertical: TextAlignVertical.top,
-        style: theme.textTheme.bodyLarge,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          hintText: _path != null
-              ? null
-              : _type == NoteType.NOTE_TYPE_JOURNAL
-              ? 'What happened today?'
-              : '# Title\n\nWrite here…',
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: TextField(
+          controller: _text,
+          focusNode: _focus,
+          undoController: _undo,
+          expands: true,
+          maxLines: null,
+          minLines: null,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          textAlignVertical: TextAlignVertical.top,
+          style: theme.textTheme.bodyLarge,
+          // Images the keyboard inserts, like screenshots from its
+          // clipboard.
+          contentInsertionConfiguration: android
+              ? ContentInsertionConfiguration(
+                  onContentInserted: (c) {
+                    final data = c.data;
+                    if (data == null) return;
+                    final ext = c.mimeType.split('/').last.replaceAll('jpeg', 'jpg');
+                    _attachFiles([('inserted.$ext', Future.value(data))]);
+                  },
+                )
+              : null,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            hintText: _path != null
+                ? null
+                : _type == NoteType.NOTE_TYPE_JOURNAL
+                ? 'What happened today?'
+                : '# Title\n\nWrite here…',
+          ),
         ),
       ),
     );
@@ -1084,43 +1330,81 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: field),
       );
     }
-    return Column(
+    final editor = Column(
       children: [
         if (_finding && !_zen) _findBar(theme),
         Expanded(child: field),
         if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
           LinkPreviewStrip(controller: _text),
-        // Taps on the tag suggestions and the toolbar keep the text focused.
-        if (_tagSuggestions.isNotEmpty)
+        // Taps on these bars and the toolbar keep the text focused.
+        if (_tagSuggestions.isNotEmpty || (_cursorLink != null && !_zen))
           TextFieldTapRegion(
             child: Material(
               color: theme.colorScheme.surfaceContainerLow,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  children: [
-                    for (final t in _tagSuggestions)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ActionChip(
-                          avatar: const Icon(Icons.tag, size: 16),
-                          label: Text(t),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _completeTag(t),
+              child: SizedBox(
+                width: double.infinity,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(
+                    children: [
+                      if (_cursorLink case final link? when !_zen)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            avatar: const Icon(Icons.open_in_new, size: 16),
+                            label: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 260),
+                              child: Text('Open ${_linkLabel(link)}', overflow: TextOverflow.ellipsis),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _followLink(link),
+                          ),
                         ),
-                      ),
-                  ],
+                      for (final t in _tagSuggestions)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            avatar: const Icon(Icons.tag, size: 16),
+                            label: Text(t),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _completeTag(t),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+        if (_inTable && !_zen) TextFieldTapRegion(child: _TableBar(controller: _text)),
         if (!_zen)
           TextFieldTapRegion(
             child: _Toolbar(controller: _text, undo: _undo, onImage: _pickImages, onNoteLink: _insertNoteLink),
           ),
       ],
     );
+    if (_zen || !_wide || !AppScope.of(context).splitView) return editor;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: editor),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: ValueListenableBuilder<String>(
+            valueListenable: _previewText,
+            builder: (context, text, _) => _previewOf(text),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A link as the chip that opens it says it.
+  static String _linkLabel(String href) {
+    if (href.startsWith('wiki:')) return Uri.decodeComponent(href.substring(5));
+    if (href.startsWith('#')) return Uri.decodeComponent(href.substring(1));
+    return href.replaceFirst(RegExp(r'^https?://(www\.)?'), '');
   }
 
   Widget _findBar(ThemeData theme) {
@@ -1206,20 +1490,82 @@ class _Toolbar extends StatelessWidget {
                   ],
                 ),
               ),
-              button(Icons.title, 'Heading', () => controller.toggleLinePrefix('# ')),
+              button(Icons.title, 'Heading (again for smaller)', controller.cycleHeading),
               button(Icons.format_bold, 'Bold', () => controller.wrap('**')),
               button(Icons.format_italic, 'Italic', () => controller.wrap('*')),
+              button(Icons.format_strikethrough, 'Strikethrough', () => controller.wrap('~~')),
               button(Icons.check_box_outlined, 'Checkbox', () => controller.toggleLinePrefix('- [ ] ')),
               button(Icons.format_list_bulleted, 'List', () => controller.toggleLinePrefix('- ')),
+              button(Icons.format_list_numbered, 'Numbered list', () => controller.toggleLinePrefix('1. ')),
+              button(Icons.format_indent_increase, 'Indent list item (Tab)', () => controller.indentList()),
+              button(
+                Icons.format_indent_decrease,
+                'Outdent list item (Shift+Tab)',
+                () => controller.indentList(out: true),
+              ),
               button(Icons.image_outlined, 'Image', onImage),
               button(Icons.note_alt_outlined, 'Link to note', onNoteLink),
               button(Icons.link, 'Link', () => controller.wrap('[', '](https://)')),
-              button(Icons.format_list_numbered, 'Numbered list', () => controller.toggleLinePrefix('1. ')),
               button(Icons.format_quote, 'Quote', () => controller.toggleLinePrefix('> ')),
               button(Icons.code, 'Code', () => controller.wrap('`')),
+              button(Icons.data_object, 'Code block', controller.codeBlock),
+              button(Icons.table_chart_outlined, 'Table', controller.insertTable),
+              button(Icons.horizontal_rule, 'Horizontal line', () => controller.insertBlock('---')),
+              button(Icons.toc, 'Table of contents', () => controller.insertBlock('[TOC]')),
               button(Icons.tag, 'Tag', () => controller.wrap('#', '')),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What to do with the table the cursor is in.
+class _TableBar extends StatelessWidget {
+  const _TableBar({required this.controller});
+
+  final MarkdownController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: controller, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
+    final theme = Theme.of(context);
+    final table = controller.table;
+    final align = table == null ? ColumnAlign.none : table.aligns[table.column];
+    Widget button(IconData icon, String label, void Function(MarkdownTable t) edit) => TextButton.icon(
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+      onPressed: () => controller.editTable(edit),
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            button(Icons.keyboard_tab, 'Next cell', (t) => t.step()),
+            button(Icons.auto_fix_high, 'Line up', (_) {}),
+            button(
+              switch (align) {
+                ColumnAlign.left => Icons.format_align_left,
+                ColumnAlign.center => Icons.format_align_center,
+                ColumnAlign.right => Icons.format_align_right,
+                ColumnAlign.none => Icons.format_align_justify,
+              },
+              'Align',
+              (t) => t.cycleAlign(),
+            ),
+            button(Icons.vertical_align_bottom, 'Row below', (t) => t.insertRow()),
+            button(Icons.vertical_align_top, 'Row above', (t) => t.insertRow(above: true)),
+            button(Icons.east, 'Column right', (t) => t.insertColumn()),
+            button(Icons.west, 'Column left', (t) => t.insertColumn(left: true)),
+            button(Icons.remove, 'Delete row', (t) => t.deleteRow()),
+            button(Icons.remove, 'Delete column', (t) => t.deleteColumn()),
+          ],
         ),
       ),
     );

@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../backend/backend_native.dart' show dataDirectory;
 import 'shared_content.dart';
@@ -131,6 +133,45 @@ WantedBy=timers.target
   }
 
   static Future<Uint8List> readFile(String path) => File(path).readAsBytes();
+
+  /// The files on the clipboard (copied in a file manager), or else the
+  /// image on it, which Flutter's Clipboard does not offer: names and
+  /// contents.
+  static Future<List<(String, Uint8List)>> clipboardFiles() async {
+    if (isAndroid) {
+      final paths = await _channel.invokeListMethod<String>('clipboardFiles') ?? const [];
+      // The copies are named <time>-<index>-<name>.
+      return [
+        for (final path in paths) (p.basename(path).replaceFirst(RegExp(r'^\d+-\d+-'), ''), await readFile(path)),
+      ];
+    }
+    if (!isLinux) return const [];
+    final m = await _channel.invokeMapMethod<String, Object?>('clipboardFiles') ?? const {};
+    if (m['png'] case final Uint8List png) return [('pasted.png', png)];
+    return [
+      for (final path in (m['paths'] as List?)?.cast<String>() ?? const <String>[])
+        if (FileSystemEntity.isFileSync(path)) (p.basename(path), await readFile(path)),
+    ];
+  }
+
+  /// Calls [handler] with files pasted into the page, which handles them
+  /// when it returns true; the web only, elsewhere the editor asks
+  /// [clipboardFiles] on Ctrl+V. Returns what stops listening.
+  static void Function() onPasteFiles(bool Function(List<(String, Future<Uint8List>)> files) handler) => () {};
+
+  /// Shows the system's print dialog for a web page, where it can be saved
+  /// as PDF too. On Linux the page opens in the browser, which prints it
+  /// when the page asks (noteHtml's print).
+  static Future<void> printHtml(String html, {required String title}) async {
+    if (isAndroid) {
+      await _channel.invokeMethod('printHtml', {'html': html, 'title': title});
+      return;
+    }
+    final name = title.replaceAll(RegExp(r'[^\w -]+'), '').trim();
+    final file = File(p.join(Directory.systemTemp.path, 'githeft-${name.isEmpty ? 'note' : name}.html'));
+    await file.writeAsString(html);
+    if (!await launchUrl(Uri.file(file.path))) throw StateError('No browser to print ${file.path} with');
+  }
 
   /// Opens the share sheet with [text]; false where there is none.
   static Future<bool> shareText({required String subject, required String text}) async {

@@ -83,6 +83,12 @@ const (
 	GitheftCompareNotesProcedure = "/githeft.v1.Githeft/CompareNotes"
 	// GitheftResolveConflictProcedure is the fully-qualified name of the Githeft's ResolveConflict RPC.
 	GitheftResolveConflictProcedure = "/githeft.v1.Githeft/ResolveConflict"
+	// GitheftListTrashProcedure is the fully-qualified name of the Githeft's ListTrash RPC.
+	GitheftListTrashProcedure = "/githeft.v1.Githeft/ListTrash"
+	// GitheftRestoreTrashProcedure is the fully-qualified name of the Githeft's RestoreTrash RPC.
+	GitheftRestoreTrashProcedure = "/githeft.v1.Githeft/RestoreTrash"
+	// GitheftDeleteTrashProcedure is the fully-qualified name of the Githeft's DeleteTrash RPC.
+	GitheftDeleteTrashProcedure = "/githeft.v1.Githeft/DeleteTrash"
 	// GitheftImportKeepProcedure is the fully-qualified name of the Githeft's ImportKeep RPC.
 	GitheftImportKeepProcedure = "/githeft.v1.Githeft/ImportKeep"
 	// GitheftAddAttachmentProcedure is the fully-qualified name of the Githeft's AddAttachment RPC.
@@ -163,14 +169,14 @@ type GitheftClient interface {
 	GetNote(context.Context, *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error)
 	SaveNote(context.Context, *connect.Request[v1.SaveNoteRequest]) (*connect.Response[v1.SaveNoteResponse], error)
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
-	// Deletes a note, or any other file such as an attachment.
+	// Moves a note, or any other file such as an attachment, to the trash.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
 	// Moves notes (or other files) into a folder, in one commit.
 	MoveNotes(context.Context, *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
 	// Renames or moves a folder with everything in it.
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
-	// Deletes a folder with everything in it.
+	// Moves a folder with everything in it to the trash.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Renames a tag in every note, in the front matter and as #tag in the
@@ -190,6 +196,14 @@ type GitheftClient interface {
 	// Saves the merged version of a note and deletes its conflict copy, in
 	// one commit.
 	ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error)
+	// The trash: .trash/ in the notebook (as Obsidian has it), where deleted
+	// files keep their paths. It syncs like any other folder.
+	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	// Moves files from the trash back to where they were.
+	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	// Deletes files from the trash for good, or empties it. Only the git
+	// history still has them then.
+	DeleteTrash(context.Context, *connect.Request[v1.DeleteTrashRequest]) (*connect.Response[v1.DeleteTrashResponse], error)
 	// Converts a Google Keep export from Google Takeout into notes.
 	ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error)
 	// Images and other files next to the notes.
@@ -411,6 +425,24 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ResolveConflict")),
 			connect.WithClientOptions(opts...),
 		),
+		listTrash: connect.NewClient[v1.ListTrashRequest, v1.ListTrashResponse](
+			httpClient,
+			baseURL+GitheftListTrashProcedure,
+			connect.WithSchema(githeftMethods.ByName("ListTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreTrash: connect.NewClient[v1.RestoreTrashRequest, v1.RestoreTrashResponse](
+			httpClient,
+			baseURL+GitheftRestoreTrashProcedure,
+			connect.WithSchema(githeftMethods.ByName("RestoreTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTrash: connect.NewClient[v1.DeleteTrashRequest, v1.DeleteTrashResponse](
+			httpClient,
+			baseURL+GitheftDeleteTrashProcedure,
+			connect.WithSchema(githeftMethods.ByName("DeleteTrash")),
+			connect.WithClientOptions(opts...),
+		),
 		importKeep: connect.NewClient[v1.ImportKeepRequest, v1.ImportKeepResponse](
 			httpClient,
 			baseURL+GitheftImportKeepProcedure,
@@ -609,6 +641,9 @@ type githeftClient struct {
 	updateNoteMeta   *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
 	compareNotes     *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
 	resolveConflict  *connect.Client[v1.ResolveConflictRequest, v1.Note]
+	listTrash        *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
+	restoreTrash     *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
+	deleteTrash      *connect.Client[v1.DeleteTrashRequest, v1.DeleteTrashResponse]
 	importKeep       *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
 	addAttachment    *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
 	getFile          *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
@@ -762,6 +797,21 @@ func (c *githeftClient) CompareNotes(ctx context.Context, req *connect.Request[v
 // ResolveConflict calls githeft.v1.Githeft.ResolveConflict.
 func (c *githeftClient) ResolveConflict(ctx context.Context, req *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error) {
 	return c.resolveConflict.CallUnary(ctx, req)
+}
+
+// ListTrash calls githeft.v1.Githeft.ListTrash.
+func (c *githeftClient) ListTrash(ctx context.Context, req *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
+	return c.listTrash.CallUnary(ctx, req)
+}
+
+// RestoreTrash calls githeft.v1.Githeft.RestoreTrash.
+func (c *githeftClient) RestoreTrash(ctx context.Context, req *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error) {
+	return c.restoreTrash.CallUnary(ctx, req)
+}
+
+// DeleteTrash calls githeft.v1.Githeft.DeleteTrash.
+func (c *githeftClient) DeleteTrash(ctx context.Context, req *connect.Request[v1.DeleteTrashRequest]) (*connect.Response[v1.DeleteTrashResponse], error) {
+	return c.deleteTrash.CallUnary(ctx, req)
 }
 
 // ImportKeep calls githeft.v1.Githeft.ImportKeep.
@@ -925,14 +975,14 @@ type GitheftHandler interface {
 	GetNote(context.Context, *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error)
 	SaveNote(context.Context, *connect.Request[v1.SaveNoteRequest]) (*connect.Response[v1.SaveNoteResponse], error)
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
-	// Deletes a note, or any other file such as an attachment.
+	// Moves a note, or any other file such as an attachment, to the trash.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
 	// Moves notes (or other files) into a folder, in one commit.
 	MoveNotes(context.Context, *connect.Request[v1.MoveNotesRequest]) (*connect.Response[v1.MoveNotesResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
 	// Renames or moves a folder with everything in it.
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
-	// Deletes a folder with everything in it.
+	// Moves a folder with everything in it to the trash.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Renames a tag in every note, in the front matter and as #tag in the
@@ -952,6 +1002,14 @@ type GitheftHandler interface {
 	// Saves the merged version of a note and deletes its conflict copy, in
 	// one commit.
 	ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error)
+	// The trash: .trash/ in the notebook (as Obsidian has it), where deleted
+	// files keep their paths. It syncs like any other folder.
+	ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error)
+	// Moves files from the trash back to where they were.
+	RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error)
+	// Deletes files from the trash for good, or empties it. Only the git
+	// history still has them then.
+	DeleteTrash(context.Context, *connect.Request[v1.DeleteTrashRequest]) (*connect.Response[v1.DeleteTrashResponse], error)
 	// Converts a Google Keep export from Google Takeout into notes.
 	ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error)
 	// Images and other files next to the notes.
@@ -1167,6 +1225,24 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		GitheftResolveConflictProcedure,
 		svc.ResolveConflict,
 		connect.WithSchema(githeftMethods.ByName("ResolveConflict")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftListTrashHandler := connect.NewUnaryHandler(
+		GitheftListTrashProcedure,
+		svc.ListTrash,
+		connect.WithSchema(githeftMethods.ByName("ListTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftRestoreTrashHandler := connect.NewUnaryHandler(
+		GitheftRestoreTrashProcedure,
+		svc.RestoreTrash,
+		connect.WithSchema(githeftMethods.ByName("RestoreTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftDeleteTrashHandler := connect.NewUnaryHandler(
+		GitheftDeleteTrashProcedure,
+		svc.DeleteTrash,
+		connect.WithSchema(githeftMethods.ByName("DeleteTrash")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftImportKeepHandler := connect.NewUnaryHandler(
@@ -1389,6 +1465,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftCompareNotesHandler.ServeHTTP(w, r)
 		case GitheftResolveConflictProcedure:
 			githeftResolveConflictHandler.ServeHTTP(w, r)
+		case GitheftListTrashProcedure:
+			githeftListTrashHandler.ServeHTTP(w, r)
+		case GitheftRestoreTrashProcedure:
+			githeftRestoreTrashHandler.ServeHTTP(w, r)
+		case GitheftDeleteTrashProcedure:
+			githeftDeleteTrashHandler.ServeHTTP(w, r)
 		case GitheftImportKeepProcedure:
 			githeftImportKeepHandler.ServeHTTP(w, r)
 		case GitheftAddAttachmentProcedure:
@@ -1552,6 +1634,18 @@ func (UnimplementedGitheftHandler) CompareNotes(context.Context, *connect.Reques
 
 func (UnimplementedGitheftHandler) ResolveConflict(context.Context, *connect.Request[v1.ResolveConflictRequest]) (*connect.Response[v1.Note], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ResolveConflict is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ListTrash(context.Context, *connect.Request[v1.ListTrashRequest]) (*connect.Response[v1.ListTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListTrash is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RestoreTrash(context.Context, *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RestoreTrash is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) DeleteTrash(context.Context, *connect.Request[v1.DeleteTrashRequest]) (*connect.Response[v1.DeleteTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteTrash is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ImportKeep(context.Context, *connect.Request[v1.ImportKeepRequest]) (*connect.Response[v1.ImportKeepResponse], error) {

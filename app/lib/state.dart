@@ -36,6 +36,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     imageTheming = ImageTheming.values.asNameMap()[_prefs.getString('imageTheming')] ?? ImageTheming.off;
     linkPreviews = _prefs.getBool('linkPreviews') ?? true;
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
+    autoPair = _prefs.getBool('autoPair') ?? true;
+    splitView = _prefs.getBool('splitView') ?? true;
   }
 
   final GitheftClient api;
@@ -58,6 +60,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Checklists list checked items below the others.
   late bool checkedToBottom;
+
+  /// The editor closes brackets and backticks as they are typed.
+  late bool autoPair;
+
+  /// Wide screens show the editor and the preview side by side.
+  late bool splitView;
 
   /// Bumped whenever notes may have changed on disk.
   int notesVersion = 0;
@@ -89,6 +97,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     current = notebooks.where((n) => n.id == current?.id).firstOrNull ?? notebooks.firstOrNull;
     notifyListeners();
   }
+
+  /// The notebook's files changed in a way that may bring the note settings
+  /// it keeps in .githeft/config.yaml.
+  void _settingsMayHaveChanged() => unawaited(reloadNotebooks().catchError((_) {}));
 
   Future<void> select(Notebook nb) async {
     current = nb;
@@ -155,6 +167,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     status = res.status;
     notesVersion++;
     notifyListeners();
+    _settingsMayHaveChanged();
     if (hash == null) _autoSync();
   }
 
@@ -167,6 +180,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
     await refreshStatus();
     changed();
+    _settingsMayHaveChanged();
     return res.paths;
   }
 
@@ -189,6 +203,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     status = res.status;
     notesVersion++;
     notifyListeners();
+    _settingsMayHaveChanged();
     _autoSync();
     return res.paths;
   }
@@ -201,6 +216,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
     status = res.status;
     changed();
+    _settingsMayHaveChanged();
     return res;
   }
 
@@ -234,6 +250,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (current?.id == nb.id) {
         status = st;
         if (st.changedPaths.isNotEmpty) notesVersion++;
+        if (st.changedPaths.contains('.githeft/config.yaml')) _settingsMayHaveChanged();
         if (st.conflicts.isNotEmpty) {
           notice =
               '${st.conflicts.length} note(s) were changed here and elsewhere in the same place. '
@@ -289,6 +306,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setAutoPair(bool v) async {
+    autoPair = v;
+    await _prefs.setBool('autoPair', v);
+    notifyListeners();
+  }
+
+  Future<void> setSplitView(bool v) async {
+    splitView = v;
+    await _prefs.setBool('splitView', v);
+    notifyListeners();
+  }
+
   /// The app's own preferences for a settings export.
   Map<String, String> appSettings() => {
     'themeMode': themeMode.name,
@@ -297,6 +326,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'imageTheming': imageTheming.name,
     'linkPreviews': '$linkPreviews',
     'checkedToBottom': '$checkedToBottom',
+    'autoPair': '$autoPair',
+    'splitView': '$splitView',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
 
@@ -309,6 +340,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (ImageTheming.values.asNameMap()[app['imageTheming']] case final v?) await setImageTheming(v);
     if (bool.tryParse(app['linkPreviews'] ?? '') case final v?) await setLinkPreviews(v);
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
+    if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);
+    if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);
     }

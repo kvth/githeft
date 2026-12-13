@@ -5,6 +5,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/note_actions.dart';
 import 'editor_screen.dart';
+import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
 /// Lines both versions have, or a place where they differ.
 class _Segment {
@@ -207,7 +208,10 @@ class _ConflictScreenState extends State<ConflictScreen> {
       content: SizedBox(
         width: 600,
         child: SingleChildScrollView(
-          child: SelectableText(_result, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+          child: SelectableText(
+            _result,
+            style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 13),
+          ),
         ),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
@@ -358,7 +362,7 @@ class _ConflictScreenState extends State<ConflictScreen> {
     );
   }
 
-  static const _mono = TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.35);
+  static const _mono = TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 13, height: 1.35);
 
   Widget _same(_Segment s) {
     final theme = Theme.of(context);

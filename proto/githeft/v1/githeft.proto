@@ -30,14 +30,14 @@ service Githeft {
   rpc GetNote(GetNoteRequest) returns (Note);
   rpc SaveNote(SaveNoteRequest) returns (SaveNoteResponse);
   rpc RenameNote(RenameNoteRequest) returns (Note);
-  // Deletes a note, or any other file such as an attachment.
+  // Moves a note, or any other file such as an attachment, to the trash.
   rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
   // Moves notes (or other files) into a folder, in one commit.
   rpc MoveNotes(MoveNotesRequest) returns (MoveNotesResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
   // Renames or moves a folder with everything in it.
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
-  // Deletes a folder with everything in it.
+  // Moves a folder with everything in it to the trash.
   rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
   // Renames a tag in every note, in the front matter and as #tag in the
@@ -57,6 +57,15 @@ service Githeft {
   // Saves the merged version of a note and deletes its conflict copy, in
   // one commit.
   rpc ResolveConflict(ResolveConflictRequest) returns (Note);
+  // The trash: .trash/ in the notebook (as Obsidian has it), where deleted
+  // files keep their paths. It syncs like any other folder.
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  // Moves files from the trash back to where they were.
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  // Deletes files from the trash for good, or empties it. Only the git
+  // history still has them then.
+  rpc DeleteTrash(DeleteTrashRequest) returns (DeleteTrashResponse);
+
   // Converts a Google Keep export from Google Takeout into notes.
   rpc ImportKeep(ImportKeepRequest) returns (ImportKeepResponse);
 
@@ -181,6 +190,12 @@ message Notebook {
   // the host's name; empty when the remote is not on a known web host.
   string web_url = 12;
   string web_name = 13;
+  // The note settings (new_note_name through front_matter) stay on this
+  // device. Otherwise they live in the notebook's .githeft/config.yaml and
+  // apply on every device that syncs it.
+  bool settings_on_device = 14;
+  // Responses: the notebook has a .githeft/config.yaml.
+  bool has_shared_settings = 15;
 }
 
 enum TitleFrom {
@@ -260,6 +275,10 @@ message UpdateNotebookRequest {
   // Fields of notebook replace the stored ones, except that an empty
   // remote.password keeps the stored password.
   Notebook notebook = 1;
+  // When notebook stops keeping its note settings on this device and the
+  // notebook already has settings: true replaces them with those of the
+  // request, false takes the notebook's.
+  bool replace_shared_settings = 2;
 }
 
 message DeleteNotebookRequest {
@@ -634,9 +653,10 @@ message DeleteNoteRequest {
 }
 
 message DeleteNoteResponse {
-  // A commit that still has the deleted files: Restore with it and the
-  // paths brings them back.
-  string restore_commit = 1;
+  reserved 1;
+  // Where the files are in the trash, in the order of the request; for
+  // RestoreTrash.
+  repeated string trash_paths = 2;
 }
 
 message MoveNotesRequest {
@@ -666,10 +686,55 @@ message DeleteFolderRequest {
 }
 
 message DeleteFolderResponse {
-  // As in DeleteNoteResponse; the folder's files are in paths.
-  string restore_commit = 1;
+  reserved 1;
+  // The folder's files as they were, and where they are in the trash.
+  repeated string paths = 2;
+  repeated string trash_paths = 3;
+}
+
+message ListTrashRequest {
+  string notebook_id = 1;
+}
+
+message TrashItem {
+  // Path in the trash, relative to .trash/; the same as where it was, unless
+  // a file of that path was in the trash already.
+  string path = 1;
+  // Notes only: title and start of the text.
+  string title = 2;
+  string excerpt = 3;
+  bool note = 4;
+  // When it was deleted (Unix seconds), as far as the file's time tells.
+  int64 deleted = 5;
+  int64 size = 6;
+}
+
+message ListTrashResponse {
+  // Newest first.
+  repeated TrashItem items = 1;
+}
+
+message RestoreTrashRequest {
+  string notebook_id = 1;
+  // Paths in the trash.
   repeated string paths = 2;
 }
+
+message RestoreTrashResponse {
+  // Where the files are now, in the order of the request; another name when
+  // a file of their path exists meanwhile.
+  repeated string paths = 1;
+}
+
+message DeleteTrashRequest {
+  string notebook_id = 1;
+  // Paths in the trash.
+  repeated string paths = 2;
+  // Everything in the trash.
+  bool all = 3;
+}
+
+message DeleteTrashResponse {}
 
 message ExportZipRequest {
   string notebook_id = 1;

@@ -133,7 +133,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$renameNote, request, options: options);
   }
 
-  /// Deletes a note, or any other file such as an attachment.
+  /// Moves a note, or any other file such as an attachment, to the trash.
   $grpc.ResponseFuture<$0.DeleteNoteResponse> deleteNote(
     $0.DeleteNoteRequest request, {
     $grpc.CallOptions? options,
@@ -164,7 +164,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$renameFolder, request, options: options);
   }
 
-  /// Deletes a folder with everything in it.
+  /// Moves a folder with everything in it to the trash.
   $grpc.ResponseFuture<$0.DeleteFolderResponse> deleteFolder(
     $0.DeleteFolderRequest request, {
     $grpc.CallOptions? options,
@@ -230,6 +230,32 @@ class GitheftClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$resolveConflict, request, options: options);
+  }
+
+  /// The trash: .trash/ in the notebook (as Obsidian has it), where deleted
+  /// files keep their paths. It syncs like any other folder.
+  $grpc.ResponseFuture<$0.ListTrashResponse> listTrash(
+    $0.ListTrashRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listTrash, request, options: options);
+  }
+
+  /// Moves files from the trash back to where they were.
+  $grpc.ResponseFuture<$0.RestoreTrashResponse> restoreTrash(
+    $0.RestoreTrashRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$restoreTrash, request, options: options);
+  }
+
+  /// Deletes files from the trash for good, or empties it. Only the git
+  /// history still has them then.
+  $grpc.ResponseFuture<$0.DeleteTrashResponse> deleteTrash(
+    $0.DeleteTrashRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteTrash, request, options: options);
   }
 
   /// Converts a Google Keep export from Google Takeout into notes.
@@ -582,6 +608,21 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ResolveConflict',
           ($0.ResolveConflictRequest value) => value.writeToBuffer(),
           $0.Note.fromBuffer);
+  static final _$listTrash =
+      $grpc.ClientMethod<$0.ListTrashRequest, $0.ListTrashResponse>(
+          '/githeft.v1.Githeft/ListTrash',
+          ($0.ListTrashRequest value) => value.writeToBuffer(),
+          $0.ListTrashResponse.fromBuffer);
+  static final _$restoreTrash =
+      $grpc.ClientMethod<$0.RestoreTrashRequest, $0.RestoreTrashResponse>(
+          '/githeft.v1.Githeft/RestoreTrash',
+          ($0.RestoreTrashRequest value) => value.writeToBuffer(),
+          $0.RestoreTrashResponse.fromBuffer);
+  static final _$deleteTrash =
+      $grpc.ClientMethod<$0.DeleteTrashRequest, $0.DeleteTrashResponse>(
+          '/githeft.v1.Githeft/DeleteTrash',
+          ($0.DeleteTrashRequest value) => value.writeToBuffer(),
+          $0.DeleteTrashResponse.fromBuffer);
   static final _$importKeep =
       $grpc.ClientMethod<$0.ImportKeepRequest, $0.ImportKeepResponse>(
           '/githeft.v1.Githeft/ImportKeep',
@@ -925,6 +966,31 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.ResolveConflictRequest.fromBuffer(value),
         ($0.Note value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListTrashRequest, $0.ListTrashResponse>(
+        'ListTrash',
+        listTrash_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.ListTrashRequest.fromBuffer(value),
+        ($0.ListTrashResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.RestoreTrashRequest, $0.RestoreTrashResponse>(
+            'RestoreTrash',
+            restoreTrash_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.RestoreTrashRequest.fromBuffer(value),
+            ($0.RestoreTrashResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteTrashRequest, $0.DeleteTrashResponse>(
+            'DeleteTrash',
+            deleteTrash_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteTrashRequest.fromBuffer(value),
+            ($0.DeleteTrashResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ImportKeepRequest, $0.ImportKeepResponse>(
         'ImportKeep',
         importKeep_Pre,
@@ -1362,6 +1428,31 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.Note> resolveConflict(
       $grpc.ServiceCall call, $0.ResolveConflictRequest request);
+
+  $async.Future<$0.ListTrashResponse> listTrash_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ListTrashRequest> $request) async {
+    return listTrash($call, await $request);
+  }
+
+  $async.Future<$0.ListTrashResponse> listTrash(
+      $grpc.ServiceCall call, $0.ListTrashRequest request);
+
+  $async.Future<$0.RestoreTrashResponse> restoreTrash_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RestoreTrashRequest> $request) async {
+    return restoreTrash($call, await $request);
+  }
+
+  $async.Future<$0.RestoreTrashResponse> restoreTrash(
+      $grpc.ServiceCall call, $0.RestoreTrashRequest request);
+
+  $async.Future<$0.DeleteTrashResponse> deleteTrash_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.DeleteTrashRequest> $request) async {
+    return deleteTrash($call, await $request);
+  }
+
+  $async.Future<$0.DeleteTrashResponse> deleteTrash(
+      $grpc.ServiceCall call, $0.DeleteTrashRequest request);
 
   $async.Future<$0.ImportKeepResponse> importKeep_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ImportKeepRequest> $request) async {

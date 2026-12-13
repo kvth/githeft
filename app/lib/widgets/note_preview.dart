@@ -1,31 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../markdown/note_markdown.dart';
+import '../markdown/syntax.dart';
 import '../state.dart';
 import 'bytes_image.dart';
 import 'link_preview.dart';
+import 'note_views.dart' show formatDateTime;
 import 'notebook_files.dart' show showImage;
 
-/// [[Target]] and [[Target|label]] become links with the href wiki:Target.
-class WikiLinkSyntax extends md.InlineSyntax {
-  WikiLinkSyntax() : super(r'\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]');
-
-  @override
-  bool onMatch(md.InlineParser parser, Match match) {
-    final target = match[1]!.trim();
-    final el = md.Element.text('a', (match[2] ?? match[1]!).trim())
-      ..attributes['href'] = 'wiki:${Uri.encodeComponent(target)}';
-    parser.addNode(el);
-    return true;
-  }
-}
-
-/// The rendered note: images from the notebook, links to other notes and
-/// the notes that link here.
+/// The rendered note: its front matter as a small table, images from the
+/// notebook, links to other notes and the notes that link here.
 class NotePreview extends StatelessWidget {
   const NotePreview({
     super.key,
@@ -35,7 +22,9 @@ class NotePreview extends StatelessWidget {
     required this.backlinks,
     required this.onOpenLink,
     required this.onOpenNote,
+    this.frontMatter,
     this.onToggleCheckbox,
+    this.markdownKey,
     this.commit = '',
   });
 
@@ -46,7 +35,12 @@ class NotePreview extends StatelessWidget {
 
   /// Folder of the note, for relative image paths.
   final String folder;
+
+  /// The note's text; front matter at its start is shown as a table.
   final String text;
+
+  /// The front matter, when [text] is without it.
+  final String? frontMatter;
   final List<NoteSummary> backlinks;
 
   /// A link to another note: a wiki link target or a relative href.
@@ -56,46 +50,41 @@ class NotePreview extends StatelessWidget {
   /// Tapping the n-th checkbox of the note.
   final ValueChanged<int>? onToggleCheckbox;
 
+  /// For scrolling to the note's headings from outside.
+  final GlobalKey<NoteMarkdownState>? markdownKey;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    var checkbox = 0;
-    final links = AppScope.of(context).linkPreviews ? webLinks(text).take(8).toList() : const <String>[];
+    final (ownFront, body) = splitFrontMatter(text);
+    final front = ownFront ?? frontMatter;
+    final links = AppScope.of(context).linkPreviews ? webLinks(body).take(8).toList() : const <String>[];
+    Widget markdown = NoteMarkdown(
+      key: markdownKey,
+      data: body,
+      imageBuilder: (uri, title, alt) =>
+          PreviewImage(notebookId: notebookId, folder: folder, uri: uri, title: title, alt: alt, commit: commit),
+      onToggleCheckbox: onToggleCheckbox,
+      onTapLink: (href) {
+        if (href.startsWith('wiki:')) {
+          onOpenLink(Uri.decodeComponent(href.substring(5)));
+          return;
+        }
+        final uri = Uri.tryParse(href);
+        if (uri != null && uri.hasScheme) {
+          launchUrl(uri, mode: LaunchMode.externalApplication);
+        } else {
+          onOpenLink(href);
+        }
+      },
+    );
+    // Without checkboxes to tick, the text can be selected.
+    if (onToggleCheckbox == null) markdown = SelectionArea(child: markdown);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
-        MarkdownBody(
-          data: text,
-          selectable: onToggleCheckbox == null,
-          inlineSyntaxes: [WikiLinkSyntax()],
-          imageBuilder: (uri, title, alt) =>
-              PreviewImage(notebookId: notebookId, folder: folder, uri: uri, title: title, alt: alt, commit: commit),
-          checkboxBuilder: onToggleCheckbox == null
-              ? null
-              : (value) {
-                  final index = checkbox++;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: SizedBox.square(
-                      dimension: 22,
-                      child: Checkbox(value: value, onChanged: (_) => onToggleCheckbox!(index)),
-                    ),
-                  );
-                },
-          onTapLink: (text, href, title) {
-            if (href == null) return;
-            if (href.startsWith('wiki:')) {
-              onOpenLink(Uri.decodeComponent(href.substring(5)));
-              return;
-            }
-            final uri = Uri.tryParse(href);
-            if (uri != null && uri.hasScheme) {
-              launchUrl(uri, mode: LaunchMode.externalApplication);
-            } else if (!href.startsWith('#')) {
-              onOpenLink(href);
-            }
-          },
-        ),
+        if (front != null) FrontMatterTable(yaml: front),
+        markdown,
         if (links.isNotEmpty) ...[const SizedBox(height: 16), for (final l in links) LinkPreviewCard(url: l)],
         if (backlinks.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -114,6 +103,76 @@ class NotePreview extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// The front matter of a note as a small table of its keys and values,
+/// lists as chips.
+class FrontMatterTable extends StatelessWidget {
+  const FrontMatterTable({super.key, required this.yaml});
+
+  final String yaml;
+
+  /// Dates the way the app shows them; other values as they are.
+  static String _value(String v) {
+    final date = RegExp(r'^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})').hasMatch(v) ? DateTime.tryParse(v) : null;
+    return date == null ? v : formatDateTime(date.toLocal());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = parseFrontMatter(yaml);
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final keyStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final valueStyle = theme.textTheme.bodySmall;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Table(
+        columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          for (final e in entries)
+            TableRow(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 3, 16, 3),
+                  child: Text(e.key, style: keyStyle),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: e.items.isEmpty
+                      ? Text(_value(e.value), style: valueStyle)
+                      : Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final i in e.items)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  i,
+                                  style: valueStyle?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
