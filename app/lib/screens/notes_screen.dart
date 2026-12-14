@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/file_drop.dart';
+import '../widgets/folder_note.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
@@ -14,6 +15,7 @@ import 'conflict_screen.dart';
 import 'editor_screen.dart';
 import 'folder_settings_screen.dart';
 import 'history_screen.dart';
+import 'settings_file_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'tags_screen.dart';
@@ -47,6 +49,9 @@ class _NotesScreenState extends State<NotesScreen> {
   Map<String, String> _tagColors = const {};
   List<Folder> _folders = [];
   List<FileInfo> _files = [];
+
+  /// The folder's README or index note, shown above it.
+  Note? _folderNote;
   bool _loading = true;
   bool _adding = false;
   String? _error;
@@ -124,6 +129,11 @@ class _NotesScreenState extends State<NotesScreen> {
     final state = AppScope.read(context);
     final nb = state.current;
     if (nb == null) return;
+    // A hidden folder is left when hidden files are no longer shown.
+    if (_mode == _Mode.folder && !state.showHidden && _folder.split('/').any((s) => s.startsWith('.'))) {
+      final parts = _folder.split('/');
+      _folder = parts.takeWhile((s) => !s.startsWith('.')).join('/');
+    }
     final request = ++_request;
     NoteImage.clearCache();
     try {
@@ -143,8 +153,17 @@ class _NotesScreenState extends State<NotesScreen> {
               : _mode == _Mode.folder || _searching
               ? ArchiveFilter.ARCHIVE_FILTER_INCLUDE
               : ArchiveFilter.ARCHIVE_FILTER_UNSPECIFIED,
+          hidden: _mode == _Mode.folder && state.showHidden,
         ),
       );
+      Note? folderNote;
+      if (_mode == _Mode.folder && res.folderNote.isNotEmpty) {
+        try {
+          folderNote = await state.api.getNote(GetNoteRequest(notebookId: nb.id, path: res.folderNote));
+        } catch (_) {
+          // The folder shows without it.
+        }
+      }
       final tagColors = {
         for (final t in (await tags).tags)
           if (t.color.isNotEmpty) t.name.toLowerCase(): t.color,
@@ -156,6 +175,7 @@ class _NotesScreenState extends State<NotesScreen> {
         _selected.retainAll(res.notes.map((n) => n.path));
         _folders = _mode == _Mode.folder ? res.folders : [];
         _files = _mode == _Mode.folder ? res.files : [];
+        _folderNote = folderNote;
         _loading = false;
         _error = null;
       });
@@ -215,6 +235,28 @@ class _NotesScreenState extends State<NotesScreen> {
       state.changed();
     } else {
       _reload();
+    }
+  }
+
+  /// Opens what a link in the note [from] points to, a note of the
+  /// notebook.
+  Future<void> _openLink(String from, String target) async {
+    final state = AppScope.read(context);
+    // [[Note#Heading]] opens the note.
+    if (target.contains('#') && !target.startsWith('#')) target = target.substring(0, target.indexOf('#'));
+    if (target.isEmpty || target.startsWith('#')) return;
+    try {
+      final res = await state.api.resolveLink(
+        ResolveLinkRequest(notebookId: state.current!.id, fromPath: from, target: target),
+      );
+      if (!mounted) return;
+      if (res.path.isEmpty) {
+        showError(context, 'No note “${Uri.decodeComponent(target)}”');
+        return;
+      }
+      await _open(NoteSummary(path: res.path));
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -333,13 +375,17 @@ class _NotesScreenState extends State<NotesScreen> {
             if (mounted) showError(context, 'A folder name cannot contain /. Use “Move” to move it.');
             return;
           }
-          await state.api.renameFolder(
+          final res = await state.api.renameFolder(
             RenameFolderRequest(notebookId: id, path: f.path, newPath: join(parent, newName)),
           );
+          if (mounted) showRelinked(ScaffoldMessenger.of(context), res.relinked);
         case 'move':
           final to = await pickFolder(context, title: 'Move “$name” to', exclude: f.path);
           if (to == null || to == parent) return;
-          await state.api.renameFolder(RenameFolderRequest(notebookId: id, path: f.path, newPath: join(to, name)));
+          final res = await state.api.renameFolder(
+            RenameFolderRequest(notebookId: id, path: f.path, newPath: join(to, name)),
+          );
+          if (mounted) showRelinked(ScaffoldMessenger.of(context), res.relinked);
         case 'delete':
           final notes = f.noteCount == 1 ? '1 note' : '${f.noteCount} notes';
           final yes = await confirm(
@@ -484,6 +530,8 @@ class _NotesScreenState extends State<NotesScreen> {
                         setState(() => _reverse = !_reverse);
                         (await SharedPreferences.getInstance()).setBool('sortReverse', _reverse);
                         _reload();
+                      } else if (v == 'hidden') {
+                        await state.setShowHidden(!state.showHidden);
                       }
                     },
                     itemBuilder: (_) => [
@@ -505,6 +553,14 @@ class _NotesScreenState extends State<NotesScreen> {
                           _ => 'Reverse: oldest first',
                         }),
                       ),
+                      if (_mode == _Mode.folder) ...[
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem(
+                          value: 'hidden',
+                          checked: state.showHidden,
+                          child: const Text('Show hidden files'),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -613,6 +669,10 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
+  /// Hidden files and folders look dimmed, as in file managers.
+  Color? _hiddenColor(ThemeData theme, String path) =>
+      path.split('/').last.startsWith('.') ? theme.colorScheme.onSurfaceVariant.withValues(alpha: .6) : null;
+
   Widget _body(ThemeData theme) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final checkedOut = AppScope.of(context).checkedOut;
@@ -655,10 +715,20 @@ class _NotesScreenState extends State<NotesScreen> {
               folder: _folder.contains('/') ? _folder.substring(0, _folder.lastIndexOf('/')) : '',
             ),
           ),
+        if (_folderNote case final note? when !_searching)
+          FolderNoteCard(
+            key: ValueKey(note.summary.path),
+            notebookId: AppScope.read(context).current!.id,
+            path: note.summary.path,
+            text: note.raw,
+            commit: checkedOut?.hash ?? '',
+            onOpen: () => _open(note.summary),
+            onOpenLink: (target) => _openLink(note.summary.path, target),
+          ),
         for (final f in _folders)
           ListTile(
-            leading: const Icon(Icons.folder_outlined),
-            title: Text(f.path.split('/').last),
+            leading: Icon(Icons.folder_outlined, color: _hiddenColor(theme, f.path)),
+            title: Text(f.path.split('/').last, style: TextStyle(color: _hiddenColor(theme, f.path))),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -725,11 +795,21 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
               for (final f in _files)
                 FileTile(
+                  hidden: f.path.split('/').last.startsWith('.'),
                   notebookId: AppScope.read(context).current!.id,
                   file: f,
                   commit: checkedOut?.hash ?? '',
                   onTap: () => checkedOut == null
-                      ? showNotebookFile(context, AppScope.read(context).current!.id, f)
+                      ? f.path.split('/').last == '.githeft.yaml'
+                            ? Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => SettingsFileScreen(
+                                    folder: f.path.contains('/') ? f.path.substring(0, f.path.lastIndexOf('/')) : '',
+                                  ),
+                                ),
+                              )
+                            : showNotebookFile(context, AppScope.read(context).current!.id, f)
                       : Navigator.push(
                           context,
                           MaterialPageRoute(

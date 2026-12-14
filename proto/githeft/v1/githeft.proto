@@ -29,7 +29,7 @@ service Githeft {
   rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
   rpc GetNote(GetNoteRequest) returns (Note);
   rpc SaveNote(SaveNoteRequest) returns (SaveNoteResponse);
-  rpc RenameNote(RenameNoteRequest) returns (Note);
+  rpc RenameNote(RenameNoteRequest) returns (RenameNoteResponse);
   // Moves a note, or any other file such as an attachment, to the trash.
   rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
   // Moves notes (or other files) into a folder, in one commit.
@@ -411,6 +411,9 @@ message ListNotesRequest {
   bool reverse = 7;
   // Whether archived notes are listed.
   ArchiveFilter archived = 8;
+  // Hidden files and folders too, those whose name starts with a dot;
+  // never .git and the trash.
+  bool hidden = 9;
 }
 
 enum ArchiveFilter {
@@ -429,6 +432,9 @@ message ListNotesResponse {
   // The other files in the folder (images, PDFs, …), sorted by name; only
   // when listing one folder without search or tag.
   repeated FileInfo files = 3;
+  // The folder's README or index note, shown above it as on git hosts;
+  // only when listing one folder without search or tag, "" for none.
+  string folder_note = 4;
 }
 
 message FileInfo {
@@ -785,6 +791,13 @@ message RenameNoteRequest {
   string new_path = 3;
 }
 
+message RenameNoteResponse {
+  Note note = 1;
+  // Notes whose links to the moved files were updated, in the same commit:
+  // links to them, and links by path in them.
+  repeated string relinked = 2;
+}
+
 message DeleteNoteRequest {
   string notebook_id = 1;
   string path = 2;
@@ -809,6 +822,8 @@ message MoveNotesRequest {
 message MoveNotesResponse {
   // The new paths, in the order of the request.
   repeated string paths = 1;
+  // As in RenameNoteResponse.
+  repeated string relinked = 2;
 }
 
 message RenameFolderRequest {
@@ -818,7 +833,10 @@ message RenameFolderRequest {
   string new_path = 3;
 }
 
-message RenameFolderResponse {}
+message RenameFolderResponse {
+  // As in RenameNoteResponse.
+  repeated string relinked = 1;
+}
 
 message DeleteFolderRequest {
   string notebook_id = 1;

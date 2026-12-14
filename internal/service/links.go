@@ -43,62 +43,8 @@ func (b *book) index(nb config.Notebook) ([]indexed, error) {
 // a [[wiki link]]: a path, a file name without extension or a title. Notes
 // in from's own folder win when names repeat.
 func resolve(all []indexed, from, target string, exts []string) string {
-	target = strings.TrimSpace(target)
-	if !notes.LocalLink(target) {
-		return ""
-	}
-	if i := strings.IndexByte(target, '#'); i > 0 {
-		target = target[:i]
-	}
-	if u, err := url.PathUnescape(target); err == nil {
-		target = u
-	}
-	dir := path.Dir(from)
-	exists := map[string]bool{}
-	for _, n := range all {
-		exists[n.rel] = true
-	}
-	var candidates []string
-	if strings.HasPrefix(target, "/") {
-		candidates = append(candidates, path.Clean(strings.TrimPrefix(target, "/")))
-	} else {
-		candidates = append(candidates, path.Join(dir, target), path.Clean(target))
-	}
-	for _, c := range candidates {
-		if exists[c] {
-			return c
-		}
-		for _, ext := range exts {
-			if exists[c+ext] {
-				return c + ext
-			}
-		}
-	}
-	// [[Name]]: a file name without extension, then a title.
-	name := strings.ToLower(path.Base(target))
-	best := ""
-	for _, match := range []func(indexed) bool{
-		func(n indexed) bool {
-			return strings.ToLower(strings.TrimSuffix(path.Base(n.rel), path.Ext(n.rel))) == name
-		},
-		func(n indexed) bool { return strings.ToLower(n.info.Title) == strings.ToLower(target) },
-	} {
-		for _, n := range all {
-			if !match(n) {
-				continue
-			}
-			if path.Dir(n.rel) == dir {
-				return n.rel
-			}
-			if best == "" {
-				best = n.rel
-			}
-		}
-		if best != "" {
-			return best
-		}
-	}
-	return ""
+	p, _ := newTargets(all, nil, exts).resolve(from, target)
+	return p
 }
 
 func (s *Service) ResolveLink(ctx context.Context, req *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error) {
@@ -131,13 +77,13 @@ func (s *Service) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetB
 		return nil, err
 	}
 	res := &v1.GetBacklinksResponse{}
-	exts := extensions(nb)
+	targets := newTargets(all, nil, extensions(nb))
 	for _, n := range all {
 		if n.rel == target {
 			continue
 		}
 		for _, l := range n.info.Links {
-			if resolve(all, n.rel, l, exts) == target {
+			if p, _ := targets.resolve(n.rel, l); p == target {
 				res.Notes = append(res.Notes, summary(n.rel, n.info))
 				break
 			}

@@ -172,6 +172,20 @@ func typeFromProto(t v1.NoteType) string {
 // walk calls fn for every note (a file with one of the extensions exts),
 // skipping hidden files and folders.
 func walk(root string, exts []string, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
+	return walkNotes(root, exts, false, fn, dir)
+}
+
+// hiddenName tells whether a file or folder is hidden: its name starts with
+// a dot.
+func hiddenName(name string) bool { return strings.HasPrefix(name, ".") }
+
+// neverShown are the hidden folders that stay hidden even when hidden files
+// are shown: git's own, and the trash, which has a place of its own.
+func neverShown(name string) bool { return name == ".git" || name == trashDir }
+
+// walkNotes is walk, with the hidden files and folders too when hidden is
+// true, except those neverShown.
+func walkNotes(root string, exts []string, hidden bool, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
 	return filepath.WalkDir(root, func(full string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if full == root {
@@ -184,7 +198,7 @@ func walk(root string, exts []string, fn func(rel, full string, fi fs.FileInfo),
 		if rel == "." {
 			return nil
 		}
-		if strings.HasPrefix(d.Name(), ".") {
+		if hiddenName(d.Name()) && (!hidden || neverShown(d.Name())) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -233,7 +247,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		return dir == folder
 	}
 	exts, opts := extensions(nb), noteOptions(nb)
-	err = walk(nb.Path, exts, func(rel, full string, fi fs.FileInfo) {
+	err = walkNotes(nb.Path, exts, m.Hidden, func(rel, full string, fi fs.FileInfo) {
 		// Count notes for every folder they are in, for the folder list.
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
 			if f := folders[dir]; f != nil {
@@ -282,19 +296,35 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 	sort.Slice(res.Folders, func(i, j int) bool { return res.Folders[i].Path < res.Folders[j].Path })
 	sortNotes(res.Notes, m.Sort, m.Reverse)
 	if !m.Recursive && query == "" && tag == "" {
-		res.Files = listFiles(nb.Path, folder, exts)
+		res.Files = listFiles(nb.Path, folder, exts, m.Hidden)
+		res.FolderNote = folderNote(nb.Path, folder, exts)
 	}
 	return ok(res)
 }
 
+// folderNote finds the note that describes a folder, as git hosts show it
+// below the files: README.md (any case, any note extension), else index.md.
+func folderNote(root, folder string, exts []string) string {
+	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
+	for _, stem := range []string{"readme", "index"} {
+		for _, e := range entries {
+			name := e.Name()
+			if e.Type().IsRegular() && notes.IsNote(name, exts) && strings.EqualFold(strings.TrimSuffix(name, path.Ext(name)), stem) {
+				return path.Join(folder, name)
+			}
+		}
+	}
+	return ""
+}
+
 // listFiles returns the files in one folder that are not notes, sorted by
-// name.
-func listFiles(root, folder string, exts []string) []*v1.FileInfo {
+// name; hidden ones only when hidden is true.
+func listFiles(root, folder string, exts []string, hidden bool) []*v1.FileInfo {
 	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
 	var files []*v1.FileInfo
 	for _, e := range entries {
 		name := e.Name()
-		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name, exts) {
+		if !e.Type().IsRegular() || (hiddenName(name) && !hidden) || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name, exts) {
 			continue
 		}
 		fi, err := e.Info()
@@ -539,7 +569,7 @@ func writeFile(root, rel string, data []byte) error {
 	return os.Rename(tmp, full)
 }
 
-func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error) {
+func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error) {
 	nb, b, err := s.writable(req.Msg.NotebookId)
 	if err != nil {
 		return nil, err
@@ -560,7 +590,11 @@ func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.Rename
 		if err != nil {
 			return nil, err
 		}
-		return ok(note)
+		return ok(&v1.RenameNoteResponse{Note: note})
+	}
+	links, err := b.linkState(nb)
+	if err != nil {
+		return nil, err
 	}
 	fromFull := filepath.Join(nb.Path, filepath.FromSlash(from))
 	toFull := filepath.Join(nb.Path, filepath.FromSlash(to))
@@ -576,18 +610,22 @@ func (s *Service) RenameNote(ctx context.Context, req *connect.Request[v1.Rename
 		}
 		return nil, err
 	}
+	relinked, relinkErr := relink(nb.Path, links, map[string]string{from: to})
 	msg := fmt.Sprintf("Renamed Note %s to %s", from, to)
 	if path.Dir(from) != path.Dir(to) {
 		msg = fmt.Sprintf("Moved Note %s to %s", from, to)
 	}
-	if err := b.repo.Commit(msg, signature(nb), from, to); err != nil {
+	if err := b.repo.Commit(relinkMessage(msg, relinked), signature(nb), append([]string{from, to}, relinked...)...); err != nil {
 		return nil, err
+	}
+	if relinkErr != nil {
+		return nil, relinkErr
 	}
 	note, _, err := s.readNote(nb, to)
 	if err != nil {
 		return nil, err
 	}
-	return ok(note)
+	return ok(&v1.RenameNoteResponse{Note: note, Relinked: relinked})
 }
 
 func (s *Service) DeleteNote(ctx context.Context, req *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error) {

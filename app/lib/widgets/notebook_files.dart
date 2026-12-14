@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -24,11 +26,21 @@ IconData fileIcon(String name) => switch (p.extension(name).toLowerCase()) {
 
 /// A file in a folder that is not a note, with a thumbnail for images.
 class FileTile extends StatelessWidget {
-  const FileTile({super.key, required this.notebookId, required this.file, required this.onTap, this.commit = ''});
+  const FileTile({
+    super.key,
+    required this.notebookId,
+    required this.file,
+    required this.onTap,
+    this.commit = '',
+    this.hidden = false,
+  });
 
   final String notebookId;
   final FileInfo file;
   final VoidCallback onTap;
+
+  /// A hidden file, dimmed.
+  final bool hidden;
 
   /// Shows the file as it was at this commit.
   final String commit;
@@ -36,7 +48,7 @@ class FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = p.posix.basename(file.path);
-    return ListTile(
+    final tile = ListTile(
       leading: SizedBox.square(
         dimension: 48,
         child: isImageName(name)
@@ -50,6 +62,7 @@ class FileTile extends StatelessWidget {
       subtitle: Text(formatSize(file.size.toInt())),
       onTap: onTap,
     );
+    return hidden ? Opacity(opacity: .6, child: tile) : tile;
   }
 }
 
@@ -233,14 +246,40 @@ class _FileScreen extends StatelessWidget {
         ),
       );
     }
+    final centered = Center(
+      child: Padding(padding: const EdgeInsets.all(24), child: info),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [delete],
       ),
-      body: Center(
-        child: Padding(padding: const EdgeInsets.all(24), child: info),
-      ),
+      // Small text files, like .gitignore, show their text.
+      body: file.size > _maxText
+          ? centered
+          : FutureBuilder<GetFileResponse>(
+              future: NoteImage.fetch(context, notebookId, file.path),
+              builder: (context, snap) {
+                final text = snap.data == null ? null : _textOf(snap.data!.data);
+                if (text == null) return centered;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: SelectableText(text, style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace')),
+                );
+              },
+            ),
     );
+  }
+
+  static const _maxText = 256 * 1024;
+
+  /// The file's text, or null when it is no UTF-8 text.
+  static String? _textOf(List<int> data) {
+    if (data.contains(0)) return null;
+    try {
+      return utf8.decode(data);
+    } on FormatException {
+      return null;
+    }
   }
 }

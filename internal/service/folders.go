@@ -87,6 +87,10 @@ func (s *Service) RenameFolder(ctx context.Context, req *connect.Request[v1.Rena
 	if err != nil {
 		return nil, err
 	}
+	links, err := b.linkState(nb)
+	if err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(toFull), 0o755); err != nil {
 		return nil, err
 	}
@@ -94,17 +98,23 @@ func (s *Service) RenameFolder(ctx context.Context, req *connect.Request[v1.Rena
 		return nil, err
 	}
 	paths := make([]string, 0, 2*len(files))
+	moved := make(map[string]string, len(files))
 	for _, f := range files {
-		paths = append(paths, f, to+strings.TrimPrefix(f, from))
+		moved[f] = to + strings.TrimPrefix(f, from)
+		paths = append(paths, f, moved[f])
 	}
+	relinked, relinkErr := relink(nb.Path, links, moved)
 	msg := fmt.Sprintf("Renamed Folder %s to %s", from, to)
 	if path.Dir(from) != path.Dir(to) {
 		msg = fmt.Sprintf("Moved Folder %s to %s", from, to)
 	}
-	if err := b.repo.Commit(msg, signature(nb), paths...); err != nil {
+	if err := b.repo.Commit(relinkMessage(msg, relinked), signature(nb), append(paths, relinked...)...); err != nil {
 		return nil, err
 	}
-	return ok(&v1.RenameFolderResponse{})
+	if relinkErr != nil {
+		return nil, relinkErr
+	}
+	return ok(&v1.RenameFolderResponse{Relinked: relinked})
 }
 
 func (s *Service) DeleteFolder(ctx context.Context, req *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
@@ -161,6 +171,10 @@ func (s *Service) MoveNotes(ctx context.Context, req *connect.Request[v1.MoveNot
 			return nil, err
 		}
 	}
+	links, err := b.linkState(nb)
+	if err != nil {
+		return nil, err
+	}
 	res := &v1.MoveNotesResponse{}
 	var changed []string
 	var moveErr error
@@ -193,11 +207,20 @@ func (s *Service) MoveNotes(ctx context.Context, req *connect.Request[v1.MoveNot
 	}
 	// What was moved before an error is committed too.
 	if len(changed) > 0 {
+		moved := make(map[string]string, len(changed)/2)
+		for i := 0; i < len(changed); i += 2 {
+			moved[changed[i]] = changed[i+1]
+		}
+		var relinkErr error
+		res.Relinked, relinkErr = relink(nb.Path, links, moved)
+		if moveErr == nil {
+			moveErr = relinkErr
+		}
 		msg := fmt.Sprintf("Moved %d Notes to %s", len(changed)/2, folderName(folder))
 		if len(changed) == 2 {
 			msg = fmt.Sprintf("Moved Note %s to %s", changed[0], changed[1])
 		}
-		if err := b.repo.Commit(msg, signature(nb), changed...); err != nil {
+		if err := b.repo.Commit(relinkMessage(msg, res.Relinked), signature(nb), append(changed, res.Relinked...)...); err != nil {
 			return nil, err
 		}
 	}

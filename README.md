@@ -90,6 +90,20 @@ editable with any other tool.
   notes to pin, archive, colour, move or delete them at once; rename, move
   and delete folders. Folders also list their other files, with previews of
   images. Deleting, archiving and moving can be undone right away.
+- **Folder notes** — a folder's `README.md` (or else `index.md`) shows above
+  it, rendered as on git hosts, folded when long; its links and images work.
+- **Hidden files** — files and folders whose names start with a dot stay
+  out of the way; **Show hidden files** (in the view menu of the folders,
+  and in Settings) lists them, dimmed. Small text files like `.gitignore`
+  show their text, `.githeft.yaml` opens in its editor. `.git` and the trash
+  are never listed.
+- **Links follow notes** — renaming or moving a note, a file or a folder
+  updates the links to it in every note, and the relative links in what
+  moved, in the same commit: `[[wiki links]]` and `![[embeds]]`, Markdown
+  links and images and reference definitions, keeping `#headings`,
+  `|aliases` and how the link was written (from the note's folder, from the
+  root, with or without extension). Links by name or title stay while they
+  still find their note; code blocks are left alone.
 - **Trash** — deleted notes, files and folders go to `.trash/` in the
   notebook (as in Obsidian), keeping their paths, and sync like the rest.
   Look at them there, restore them, or delete them for good one by one or

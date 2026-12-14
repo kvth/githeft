@@ -726,6 +726,7 @@ const ListNotesRequest$json = {
       '6': '.githeft.v1.ArchiveFilter',
       '10': 'archived'
     },
+    {'1': 'hidden', '3': 9, '4': 1, '5': 8, '10': 'hidden'},
   ],
 };
 
@@ -735,7 +736,8 @@ final $typed_data.Uint8List listNotesRequestDescriptor = $convert.base64Decode(
     'ZvbGRlchgCIAEoCVIGZm9sZGVyEhwKCXJlY3Vyc2l2ZRgDIAEoCFIJcmVjdXJzaXZlEhQKBXF1'
     'ZXJ5GAQgASgJUgVxdWVyeRIQCgN0YWcYBSABKAlSA3RhZxIpCgRzb3J0GAYgASgOMhUuZ2l0aG'
     'VmdC52MS5Tb3J0T3JkZXJSBHNvcnQSGAoHcmV2ZXJzZRgHIAEoCFIHcmV2ZXJzZRI1CghhcmNo'
-    'aXZlZBgIIAEoDjIZLmdpdGhlZnQudjEuQXJjaGl2ZUZpbHRlclIIYXJjaGl2ZWQ=');
+    'aXZlZBgIIAEoDjIZLmdpdGhlZnQudjEuQXJjaGl2ZUZpbHRlclIIYXJjaGl2ZWQSFgoGaGlkZG'
+    'VuGAkgASgIUgZoaWRkZW4=');
 
 @$core.Deprecated('Use listNotesResponseDescriptor instead')
 const ListNotesResponse$json = {
@@ -765,6 +767,7 @@ const ListNotesResponse$json = {
       '6': '.githeft.v1.FileInfo',
       '10': 'files'
     },
+    {'1': 'folder_note', '3': 4, '4': 1, '5': 9, '10': 'folderNote'},
   ],
 };
 
@@ -772,7 +775,8 @@ const ListNotesResponse$json = {
 final $typed_data.Uint8List listNotesResponseDescriptor = $convert.base64Decode(
     'ChFMaXN0Tm90ZXNSZXNwb25zZRItCgVub3RlcxgBIAMoCzIXLmdpdGhlZnQudjEuTm90ZVN1bW'
     '1hcnlSBW5vdGVzEiwKB2ZvbGRlcnMYAiADKAsyEi5naXRoZWZ0LnYxLkZvbGRlclIHZm9sZGVy'
-    'cxIqCgVmaWxlcxgDIAMoCzIULmdpdGhlZnQudjEuRmlsZUluZm9SBWZpbGVz');
+    'cxIqCgVmaWxlcxgDIAMoCzIULmdpdGhlZnQudjEuRmlsZUluZm9SBWZpbGVzEh8KC2ZvbGRlcl'
+    '9ub3RlGAQgASgJUgpmb2xkZXJOb3Rl');
 
 @$core.Deprecated('Use fileInfoDescriptor instead')
 const FileInfo$json = {
@@ -1762,6 +1766,27 @@ final $typed_data.Uint8List renameNoteRequestDescriptor = $convert.base64Decode(
     'ChFSZW5hbWVOb3RlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCg'
     'RwYXRoGAIgASgJUgRwYXRoEhkKCG5ld19wYXRoGAMgASgJUgduZXdQYXRo');
 
+@$core.Deprecated('Use renameNoteResponseDescriptor instead')
+const RenameNoteResponse$json = {
+  '1': 'RenameNoteResponse',
+  '2': [
+    {
+      '1': 'note',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Note',
+      '10': 'note'
+    },
+    {'1': 'relinked', '3': 2, '4': 3, '5': 9, '10': 'relinked'},
+  ],
+};
+
+/// Descriptor for `RenameNoteResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameNoteResponseDescriptor = $convert.base64Decode(
+    'ChJSZW5hbWVOb3RlUmVzcG9uc2USJAoEbm90ZRgBIAEoCzIQLmdpdGhlZnQudjEuTm90ZVIEbm'
+    '90ZRIaCghyZWxpbmtlZBgCIAMoCVIIcmVsaW5rZWQ=');
+
 @$core.Deprecated('Use deleteNoteRequestDescriptor instead')
 const DeleteNoteRequest$json = {
   '1': 'DeleteNoteRequest',
@@ -1813,12 +1838,14 @@ const MoveNotesResponse$json = {
   '1': 'MoveNotesResponse',
   '2': [
     {'1': 'paths', '3': 1, '4': 3, '5': 9, '10': 'paths'},
+    {'1': 'relinked', '3': 2, '4': 3, '5': 9, '10': 'relinked'},
   ],
 };
 
 /// Descriptor for `MoveNotesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List moveNotesResponseDescriptor = $convert
-    .base64Decode('ChFNb3ZlTm90ZXNSZXNwb25zZRIUCgVwYXRocxgBIAMoCVIFcGF0aHM=');
+final $typed_data.Uint8List moveNotesResponseDescriptor = $convert.base64Decode(
+    'ChFNb3ZlTm90ZXNSZXNwb25zZRIUCgVwYXRocxgBIAMoCVIFcGF0aHMSGgoIcmVsaW5rZWQYAi'
+    'ADKAlSCHJlbGlua2Vk');
 
 @$core.Deprecated('Use renameFolderRequestDescriptor instead')
 const RenameFolderRequest$json = {
@@ -1838,11 +1865,15 @@ final $typed_data.Uint8List renameFolderRequestDescriptor = $convert.base64Decod
 @$core.Deprecated('Use renameFolderResponseDescriptor instead')
 const RenameFolderResponse$json = {
   '1': 'RenameFolderResponse',
+  '2': [
+    {'1': 'relinked', '3': 1, '4': 3, '5': 9, '10': 'relinked'},
+  ],
 };
 
 /// Descriptor for `RenameFolderResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List renameFolderResponseDescriptor =
-    $convert.base64Decode('ChRSZW5hbWVGb2xkZXJSZXNwb25zZQ==');
+    $convert.base64Decode(
+        'ChRSZW5hbWVGb2xkZXJSZXNwb25zZRIaCghyZWxpbmtlZBgBIAMoCVIIcmVsaW5rZWQ=');
 
 @$core.Deprecated('Use deleteFolderRequestDescriptor instead')
 const DeleteFolderRequest$json = {

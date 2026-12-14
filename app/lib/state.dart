@@ -43,6 +43,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
     splitView = _prefs.getBool('splitView') ?? true;
+    showHidden = _prefs.getBool('showHidden') ?? false;
   }
 
   final GitheftClient api;
@@ -71,6 +72,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wide screens show the editor and the preview side by side.
   late bool splitView;
+
+  /// Folders list their hidden files and folders too, whose names start
+  /// with a dot.
+  late bool showHidden;
 
   /// Bumped whenever notes may have changed on disk.
   int notesVersion = 0;
@@ -323,6 +328,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setShowHidden(bool v) async {
+    showHidden = v;
+    await _prefs.setBool('showHidden', v);
+    notesVersion++;
+    notifyListeners();
+  }
+
   /// The app's own preferences for a settings export.
   Map<String, String> appSettings() => {
     'themeMode': themeMode.name,
@@ -333,6 +345,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'checkedToBottom': '$checkedToBottom',
     'autoPair': '$autoPair',
     'splitView': '$splitView',
+    'showHidden': '$showHidden',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
 
@@ -347,6 +360,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);
     if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
+    if (bool.tryParse(app['showHidden'] ?? '') case final v?) await setShowHidden(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);
     }

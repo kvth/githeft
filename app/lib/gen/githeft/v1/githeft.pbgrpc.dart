@@ -126,7 +126,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$saveNote, request, options: options);
   }
 
-  $grpc.ResponseFuture<$0.Note> renameNote(
+  $grpc.ResponseFuture<$0.RenameNoteResponse> renameNote(
     $0.RenameNoteRequest request, {
     $grpc.CallOptions? options,
   }) {
@@ -587,10 +587,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/SaveNote',
           ($0.SaveNoteRequest value) => value.writeToBuffer(),
           $0.SaveNoteResponse.fromBuffer);
-  static final _$renameNote = $grpc.ClientMethod<$0.RenameNoteRequest, $0.Note>(
-      '/githeft.v1.Githeft/RenameNote',
-      ($0.RenameNoteRequest value) => value.writeToBuffer(),
-      $0.Note.fromBuffer);
+  static final _$renameNote =
+      $grpc.ClientMethod<$0.RenameNoteRequest, $0.RenameNoteResponse>(
+          '/githeft.v1.Githeft/RenameNote',
+          ($0.RenameNoteRequest value) => value.writeToBuffer(),
+          $0.RenameNoteResponse.fromBuffer);
   static final _$deleteNote =
       $grpc.ClientMethod<$0.DeleteNoteRequest, $0.DeleteNoteResponse>(
           '/githeft.v1.Githeft/DeleteNote',
@@ -931,13 +932,13 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SaveNoteRequest.fromBuffer(value),
         ($0.SaveNoteResponse value) => value.writeToBuffer()));
-    $addMethod($grpc.ServiceMethod<$0.RenameNoteRequest, $0.Note>(
+    $addMethod($grpc.ServiceMethod<$0.RenameNoteRequest, $0.RenameNoteResponse>(
         'RenameNote',
         renameNote_Pre,
         false,
         false,
         ($core.List<$core.int> value) => $0.RenameNoteRequest.fromBuffer(value),
-        ($0.Note value) => value.writeToBuffer()));
+        ($0.RenameNoteResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.DeleteNoteRequest, $0.DeleteNoteResponse>(
         'DeleteNote',
         deleteNote_Pre,
@@ -1432,12 +1433,12 @@ abstract class GitheftServiceBase extends $grpc.Service {
   $async.Future<$0.SaveNoteResponse> saveNote(
       $grpc.ServiceCall call, $0.SaveNoteRequest request);
 
-  $async.Future<$0.Note> renameNote_Pre($grpc.ServiceCall $call,
+  $async.Future<$0.RenameNoteResponse> renameNote_Pre($grpc.ServiceCall $call,
       $async.Future<$0.RenameNoteRequest> $request) async {
     return renameNote($call, await $request);
   }
 
-  $async.Future<$0.Note> renameNote(
+  $async.Future<$0.RenameNoteResponse> renameNote(
       $grpc.ServiceCall call, $0.RenameNoteRequest request);
 
   $async.Future<$0.DeleteNoteResponse> deleteNote_Pre($grpc.ServiceCall $call,

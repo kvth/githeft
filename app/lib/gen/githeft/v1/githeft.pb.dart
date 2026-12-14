@@ -1841,6 +1841,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     SortOrder? sort,
     $core.bool? reverse,
     ArchiveFilter? archived,
+    $core.bool? hidden,
   }) {
     final result = ListNotesRequest._();
     if (notebookId != null) result.notebookId = notebookId;
@@ -1851,6 +1852,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     if (sort != null) result.sort = sort;
     if (reverse != null) result.reverse = reverse;
     if (archived != null) result.archived = archived;
+    if (hidden != null) result.hidden = hidden;
     return result;
   }
 
@@ -1877,6 +1879,7 @@ class ListNotesRequest extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'reverse')
     ..aE<ArchiveFilter>(8, _omitFieldNames ? '' : 'archived',
         enumValues: ArchiveFilter.values)
+    ..aOB(9, _omitFieldNames ? '' : 'hidden')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1978,6 +1981,17 @@ class ListNotesRequest extends $pb.GeneratedMessage {
   $core.bool hasArchived() => $_has(7);
   @$pb.TagNumber(8)
   void clearArchived() => $_clearField(8);
+
+  /// Hidden files and folders too, those whose name starts with a dot;
+  /// never .git and the trash.
+  @$pb.TagNumber(9)
+  $core.bool get hidden => $_getBF(8);
+  @$pb.TagNumber(9)
+  set hidden($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasHidden() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearHidden() => $_clearField(9);
 }
 
 class ListNotesResponse extends $pb.GeneratedMessage {
@@ -1985,11 +1999,13 @@ class ListNotesResponse extends $pb.GeneratedMessage {
     $core.Iterable<NoteSummary>? notes,
     $core.Iterable<Folder>? folders,
     $core.Iterable<FileInfo>? files,
+    $core.String? folderNote,
   }) {
     final result = ListNotesResponse._();
     if (notes != null) result.notes.addAll(notes);
     if (folders != null) result.folders.addAll(folders);
     if (files != null) result.files.addAll(files);
+    if (folderNote != null) result.folderNote = folderNote;
     return result;
   }
 
@@ -2012,6 +2028,7 @@ class ListNotesResponse extends $pb.GeneratedMessage {
         subBuilder: Folder.$_createMessage)
     ..pPM<FileInfo>(3, _omitFieldNames ? '' : 'files',
         subBuilder: FileInfo.$_createMessage)
+    ..aOS(4, _omitFieldNames ? '' : 'folderNote')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2047,6 +2064,17 @@ class ListNotesResponse extends $pb.GeneratedMessage {
   /// when listing one folder without search or tag.
   @$pb.TagNumber(3)
   $pb.PbList<FileInfo> get files => $_getList(2);
+
+  /// The folder's README or index note, shown above it as on git hosts;
+  /// only when listing one folder without search or tag, "" for none.
+  @$pb.TagNumber(4)
+  $core.String get folderNote => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set folderNote($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFolderNote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFolderNote() => $_clearField(4);
 }
 
 class FileInfo extends $pb.GeneratedMessage {
@@ -5646,6 +5674,74 @@ class RenameNoteRequest extends $pb.GeneratedMessage {
   void clearNewPath() => $_clearField(3);
 }
 
+class RenameNoteResponse extends $pb.GeneratedMessage {
+  factory RenameNoteResponse({
+    Note? note,
+    $core.Iterable<$core.String>? relinked,
+  }) {
+    final result = RenameNoteResponse._();
+    if (note != null) result.note = note;
+    if (relinked != null) result.relinked.addAll(relinked);
+    return result;
+  }
+
+  RenameNoteResponse._();
+
+  factory RenameNoteResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameNoteResponse()..mergeFromBuffer(data, registry);
+  factory RenameNoteResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameNoteResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameNoteResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameNoteResponse.$_createMessage)
+    ..aOM<Note>(1, _omitFieldNames ? '' : 'note',
+        subBuilder: Note.$_createMessage)
+    ..pPS(2, _omitFieldNames ? '' : 'relinked')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameNoteResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameNoteResponse copyWith(void Function(RenameNoteResponse) updates) =>
+      super.copyWith((message) => updates(message as RenameNoteResponse))
+          as RenameNoteResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RenameNoteResponse() / RenameNoteResponse.new instead')
+  static RenameNoteResponse create() => RenameNoteResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RenameNoteResponse._();
+  @$core.override
+  RenameNoteResponse createEmptyInstance() => RenameNoteResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RenameNoteResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameNoteResponse>(
+          RenameNoteResponse.$_createMessage);
+  static RenameNoteResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Note get note => $_getN(0);
+  @$pb.TagNumber(1)
+  set note(Note value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNote() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNote() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Note ensureNote() => $_ensure(0);
+
+  /// Notes whose links to the moved files were updated, in the same commit:
+  /// links to them, and links by path in them.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get relinked => $_getList(1);
+}
+
 class DeleteNoteRequest extends $pb.GeneratedMessage {
   factory DeleteNoteRequest({
     $core.String? notebookId,
@@ -5854,9 +5950,11 @@ class MoveNotesRequest extends $pb.GeneratedMessage {
 class MoveNotesResponse extends $pb.GeneratedMessage {
   factory MoveNotesResponse({
     $core.Iterable<$core.String>? paths,
+    $core.Iterable<$core.String>? relinked,
   }) {
     final result = MoveNotesResponse._();
     if (paths != null) result.paths.addAll(paths);
+    if (relinked != null) result.relinked.addAll(relinked);
     return result;
   }
 
@@ -5874,6 +5972,7 @@ class MoveNotesResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: MoveNotesResponse.$_createMessage)
     ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..pPS(2, _omitFieldNames ? '' : 'relinked')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5901,6 +6000,10 @@ class MoveNotesResponse extends $pb.GeneratedMessage {
   /// The new paths, in the order of the request.
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get paths => $_getList(0);
+
+  /// As in RenameNoteResponse.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get relinked => $_getList(1);
 }
 
 class RenameFolderRequest extends $pb.GeneratedMessage {
@@ -5987,7 +6090,13 @@ class RenameFolderRequest extends $pb.GeneratedMessage {
 }
 
 class RenameFolderResponse extends $pb.GeneratedMessage {
-  factory RenameFolderResponse() => RenameFolderResponse._();
+  factory RenameFolderResponse({
+    $core.Iterable<$core.String>? relinked,
+  }) {
+    final result = RenameFolderResponse._();
+    if (relinked != null) result.relinked.addAll(relinked);
+    return result;
+  }
 
   RenameFolderResponse._();
 
@@ -6002,6 +6111,7 @@ class RenameFolderResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'RenameFolderResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: RenameFolderResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'relinked')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6026,6 +6136,10 @@ class RenameFolderResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<RenameFolderResponse>(
           RenameFolderResponse.$_createMessage);
   static RenameFolderResponse? _defaultInstance;
+
+  /// As in RenameNoteResponse.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get relinked => $_getList(0);
 }
 
 class DeleteFolderRequest extends $pb.GeneratedMessage {

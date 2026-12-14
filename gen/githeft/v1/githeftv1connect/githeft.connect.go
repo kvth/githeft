@@ -182,7 +182,7 @@ type GitheftClient interface {
 	ListNotes(context.Context, *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error)
 	GetNote(context.Context, *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error)
 	SaveNote(context.Context, *connect.Request[v1.SaveNoteRequest]) (*connect.Response[v1.SaveNoteResponse], error)
-	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
+	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error)
 	// Moves a note, or any other file such as an attachment, to the trash.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
 	// Moves notes (or other files) into a folder, in one commit.
@@ -374,7 +374,7 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("SaveNote")),
 			connect.WithClientOptions(opts...),
 		),
-		renameNote: connect.NewClient[v1.RenameNoteRequest, v1.Note](
+		renameNote: connect.NewClient[v1.RenameNoteRequest, v1.RenameNoteResponse](
 			httpClient,
 			baseURL+GitheftRenameNoteProcedure,
 			connect.WithSchema(githeftMethods.ByName("RenameNote")),
@@ -685,7 +685,7 @@ type githeftClient struct {
 	listNotes         *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
 	getNote           *connect.Client[v1.GetNoteRequest, v1.Note]
 	saveNote          *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
-	renameNote        *connect.Client[v1.RenameNoteRequest, v1.Note]
+	renameNote        *connect.Client[v1.RenameNoteRequest, v1.RenameNoteResponse]
 	deleteNote        *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
 	moveNotes         *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
 	createFolder      *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
@@ -797,7 +797,7 @@ func (c *githeftClient) SaveNote(ctx context.Context, req *connect.Request[v1.Sa
 }
 
 // RenameNote calls githeft.v1.Githeft.RenameNote.
-func (c *githeftClient) RenameNote(ctx context.Context, req *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error) {
+func (c *githeftClient) RenameNote(ctx context.Context, req *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error) {
 	return c.renameNote.CallUnary(ctx, req)
 }
 
@@ -1061,7 +1061,7 @@ type GitheftHandler interface {
 	ListNotes(context.Context, *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error)
 	GetNote(context.Context, *connect.Request[v1.GetNoteRequest]) (*connect.Response[v1.Note], error)
 	SaveNote(context.Context, *connect.Request[v1.SaveNoteRequest]) (*connect.Response[v1.SaveNoteResponse], error)
-	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error)
+	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error)
 	// Moves a note, or any other file such as an attachment, to the trash.
 	DeleteNote(context.Context, *connect.Request[v1.DeleteNoteRequest]) (*connect.Response[v1.DeleteNoteResponse], error)
 	// Moves notes (or other files) into a folder, in one commit.
@@ -1724,7 +1724,7 @@ func (UnimplementedGitheftHandler) SaveNote(context.Context, *connect.Request[v1
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SaveNote is not implemented"))
 }
 
-func (UnimplementedGitheftHandler) RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.Note], error) {
+func (UnimplementedGitheftHandler) RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RenameNote is not implemented"))
 }
 

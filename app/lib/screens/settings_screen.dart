@@ -477,6 +477,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: state.autoPair,
               onChanged: state.setAutoPair,
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show hidden files'),
+              subtitle: const Text(
+                'Folders list files and folders whose names start with a dot, like .gitignore and .github. '
+                'Never .git and the trash.',
+              ),
+              value: state.showHidden,
+              onChanged: state.setShowHidden,
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Image captions'),

@@ -148,12 +148,14 @@ Future<Note?> renameFile(BuildContext context, String path) async {
     if (context.mounted) showError(context, 'A file name cannot contain /. Use “Move to folder” to move it.');
     return null;
   }
+  final messenger = ScaffoldMessenger.of(context);
   try {
-    final note = await state.api.renameNote(
+    final res = await state.api.renameNote(
       RenameNoteRequest(notebookId: state.current!.id, path: path, newPath: dir == '.' ? newName : '$dir/$newName'),
     );
     state.changed();
-    return note;
+    showRelinked(messenger, res.relinked);
+    return res.note;
   } catch (e) {
     if (context.mounted) showError(context, e);
     return null;
@@ -185,6 +187,17 @@ void showUndo(ScaffoldMessengerState messenger, AppState state, String text, Fut
 
 String _notes(int n) => n == 1 ? '1 note' : '$n notes';
 
+/// Says in which notes a rename or move updated the links, if any.
+String relinkedText(List<String> relinked) =>
+    relinked.isEmpty ? '' : 'Updated links in ${relinked.length == 1 ? relinked.single : _notes(relinked.length)}';
+
+/// Shows [relinkedText] when there is something to say.
+void showRelinked(ScaffoldMessengerState messenger, List<String> relinked) {
+  if (relinked.isEmpty) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(content: Text(relinkedText(relinked))));
+}
+
 /// Asks for a folder and moves the notes there; returns their new paths.
 /// The move can be undone for a moment.
 Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async {
@@ -204,11 +217,17 @@ Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async 
       back.putIfAbsent(dir == '.' ? '' : dir, () => []).add(res.paths[i]);
     }
     if (back.isNotEmpty) {
-      showUndo(messenger, state, 'Moved ${_notes(paths.length)} to ${folder.isEmpty ? nb.name : folder}', () async {
-        for (final MapEntry(key: dir, value: moved) in back.entries) {
-          await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: moved, folder: dir));
-        }
-      });
+      final relinked = res.relinked.isEmpty ? '' : '. ${relinkedText(res.relinked)}';
+      showUndo(
+        messenger,
+        state,
+        'Moved ${_notes(paths.length)} to ${folder.isEmpty ? nb.name : folder}$relinked',
+        () async {
+          for (final MapEntry(key: dir, value: moved) in back.entries) {
+            await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: moved, folder: dir));
+          }
+        },
+      );
     }
     return res.paths;
   } catch (e) {
