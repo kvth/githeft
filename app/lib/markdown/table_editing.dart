@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart' show TextEditingValue, TextRange, TextSelection;
 
 /// Editing Markdown tables in the text: finding the table around the
-/// cursor, moving between its cells, adding and removing rows and columns,
-/// and lining up its pipes.
+/// cursor, moving between its cells, adding, removing, moving and sorting
+/// rows and columns, and lining up its pipes.
 
 /// Column alignment, as the delimiter row writes it: ---, :--, :-: or --:.
 enum ColumnAlign { none, left, center, right }
@@ -248,7 +248,109 @@ class MarkdownTable {
   void cycleAlign() {
     aligns[column] = ColumnAlign.values[(aligns[column].index + 1) % ColumnAlign.values.length];
   }
+
+  /// Moves the cursor's row one up, or down; the header row stays first.
+  void moveRow({bool up = false}) {
+    final to = up ? row - 1 : row + 1;
+    if (row == 0 || to < 1 || to >= rows.length) return;
+    rows.insert(to, rows.removeAt(row));
+    row = to;
+  }
+
+  /// Moves the cursor's column one to the left, or to the right.
+  void moveColumn({bool left = false}) {
+    final to = left ? column - 1 : column + 1;
+    if (to < 0 || to >= columns) return;
+    for (final r in rows) {
+      r.insert(to, r.removeAt(column));
+    }
+    aligns.insert(to, aligns.removeAt(column));
+    column = to;
+  }
+
+  /// Sorts the rows below the header by the cursor's column, as
+  /// [sortByCell] does; the cursor stays in its row.
+  void sort({bool descending = false}) {
+    final current = rows[row];
+    final c = column;
+    rows.replaceRange(1, rows.length, sortByCell(rows.sublist(1), (r) => plainCell(r[c]), descending: descending));
+    row = rows.indexOf(current);
+  }
 }
+
+/// [items] sorted by the text of a cell of each, as [compareCells] compares
+/// them, the other way round with [descending]. Empty cells come last
+/// either way, and items with equal cells keep their order, so sorting by
+/// one column and then another sorts by both.
+List<T> sortByCell<T>(List<T> items, String Function(T item) cell, {bool descending = false}) {
+  final keyed = [for (var i = 0; i < items.length; i++) (i, items[i], cell(items[i]).trim())];
+  keyed.sort((a, b) {
+    if (a.$3.isEmpty != b.$3.isEmpty) return a.$3.isEmpty ? 1 : -1;
+    final c = compareCells(a.$3, b.$3);
+    return c != 0 ? (descending ? -c : c) : a.$1 - b.$1;
+  });
+  return [for (final k in keyed) k.$2];
+}
+
+/// The text of a cell as it reads: links as their text, without emphasis,
+/// code marks and escapes.
+String plainCell(String cell) => cell
+    .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+    .replaceAll(RegExp(r'\*|~~|==|`|^_+|_+$'), '')
+    .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+    .trim();
+
+/// A number with its sign, currency or unit: -5, €1,200.50, 3,5 kg, 12 %.
+final _number = RegExp(
+  r'^([+-]?)\s*\p{Sc}?\s*([+-]?)(\d{1,3}(?:[,\u2019\u00a0 ]\d{3})+|\d+)(?:[.,](\d+))?\s*(?:%|\p{Sc}|\p{L}{1,4}\.?)?$',
+  unicode: true,
+);
+
+double? _numberValue(String s) {
+  final m = _number.firstMatch(s);
+  if (m == null) return null;
+  final whole = m[3]!.replaceAll(RegExp(r'\D'), '');
+  final value = double.parse('$whole.${m[4] ?? '0'}');
+  return m[1] == '-' || m[2] == '-' ? -value : value;
+}
+
+/// Compares two cells the way they read: numbers by their value (with a
+/// sign, decimals, thousands separators, a currency or a unit), before
+/// text; text with the numbers in it by their value too, so that item 9
+/// comes before item 10 and dates and versions sort right, and letters
+/// regardless of their case.
+int compareCells(String a, String b) {
+  final x = _numberValue(a), y = _numberValue(b);
+  if (x != null && y != null) {
+    final c = x.compareTo(y);
+    if (c != 0) return c;
+  } else if (x != null || y != null) {
+    return x != null ? -1 : 1;
+  }
+  return _compareNatural(a.toLowerCase(), b.toLowerCase());
+}
+
+final _chunk = RegExp(r'\d+|\D+');
+
+/// Compares text piece by piece, the runs of digits by their value.
+int _compareNatural(String a, String b) {
+  final x = [for (final m in _chunk.allMatches(a)) m[0]!];
+  final y = [for (final m in _chunk.allMatches(b)) m[0]!];
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final p = x[i], q = y[i];
+    int c;
+    if (_isDigit(p) && _isDigit(q)) {
+      final u = p.replaceFirst(RegExp(r'^0+(?=\d)'), ''), v = q.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+      c = u.length != v.length ? u.length - v.length : u.compareTo(v);
+    } else {
+      c = p.compareTo(q);
+    }
+    if (c != 0) return c;
+  }
+  return x.length - y.length;
+}
+
+bool _isDigit(String s) => s.codeUnitAt(0) >= 0x30 && s.codeUnitAt(0) <= 0x39;
 
 /// [value], after the user changed [old] into it, with the cursor's table
 /// kept lined up: what is typed into a cell takes the place of the spaces

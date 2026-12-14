@@ -273,7 +273,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   /// Tab and Shift+Tab move between table cells and indent list items,
   /// Tab elsewhere inserts spaces or a tab, as the editor settings say;
-  /// Ctrl+V pastes images on Linux.
+  /// Alt and the arrows move table rows and columns; Ctrl+V pastes images
+  /// on Linux.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
@@ -284,6 +285,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         _text.insert(_settings.indentWithTabs ? '\t' : ' ' * (_settings.indentSize > 0 ? _settings.indentSize : 4));
       }
       return KeyEventResult.handled;
+    }
+    // Alt and the arrows move the cursor's table row or column.
+    if (keys.isAltPressed && !keys.isControlPressed && !keys.isMetaPressed && !keys.isShiftPressed) {
+      final void Function(MarkdownTable t)? move = switch (e.logicalKey) {
+        LogicalKeyboardKey.arrowUp => (t) => t.moveRow(up: true),
+        LogicalKeyboardKey.arrowDown => (t) => t.moveRow(),
+        LogicalKeyboardKey.arrowLeft => (t) => t.moveColumn(left: true),
+        LogicalKeyboardKey.arrowRight => (t) => t.moveColumn(),
+        _ => null,
+      };
+      if (move != null && _text.editTable(move)) return KeyEventResult.handled;
     }
     if (Device.isLinux &&
         e is KeyDownEvent &&
@@ -1679,6 +1691,31 @@ class _TableBar extends StatelessWidget {
       style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
       onPressed: () => controller.editTable(edit),
     );
+    // The menus' items count as part of the text, which keeps the focus
+    // (and on phones the keyboard); moving keeps the menu open, to move
+    // on.
+    Widget item(IconData icon, String label, void Function(MarkdownTable t) edit, {bool keepOpen = false}) =>
+        TextFieldTapRegion(
+          child: MenuItemButton(
+            leadingIcon: Icon(icon, size: 18),
+            requestFocusOnHover: false,
+            closeOnActivate: !keepOpen,
+            onPressed: () => controller.editTable(edit),
+            child: Text(label),
+          ),
+        );
+    Widget menu(IconData icon, String label, List<Widget> items) => MenuAnchor(
+      menuChildren: items,
+      builder: (context, menu, _) => TextButton.icon(
+        icon: Icon(icon, size: 18),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [Text(label), const Icon(Icons.arrow_drop_down, size: 18)],
+        ),
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    );
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: SingleChildScrollView(
@@ -1687,7 +1724,22 @@ class _TableBar extends StatelessWidget {
         child: Row(
           children: [
             button(Icons.keyboard_tab, 'Next cell', (t) => t.step()),
-            button(Icons.auto_fix_high, 'Line up', (_) {}),
+            menu(Icons.table_rows_outlined, 'Row', [
+              item(Icons.align_vertical_top, 'Add above', (t) => t.insertRow(above: true)),
+              item(Icons.align_vertical_bottom, 'Add below', (t) => t.insertRow()),
+              item(Icons.arrow_upward, 'Move up', (t) => t.moveRow(up: true), keepOpen: true),
+              item(Icons.arrow_downward, 'Move down', (t) => t.moveRow(), keepOpen: true),
+              item(Icons.delete_outline, 'Delete', (t) => t.deleteRow()),
+            ]),
+            menu(Icons.view_column_outlined, 'Column', [
+              item(Icons.north, 'Sort ascending', (t) => t.sort()),
+              item(Icons.south, 'Sort descending', (t) => t.sort(descending: true)),
+              item(Icons.align_horizontal_left, 'Add left', (t) => t.insertColumn(left: true)),
+              item(Icons.align_horizontal_right, 'Add right', (t) => t.insertColumn()),
+              item(Icons.arrow_back, 'Move left', (t) => t.moveColumn(left: true), keepOpen: true),
+              item(Icons.arrow_forward, 'Move right', (t) => t.moveColumn(), keepOpen: true),
+              item(Icons.delete_outline, 'Delete', (t) => t.deleteColumn()),
+            ]),
             button(
               switch (align) {
                 ColumnAlign.left => Icons.format_align_left,
@@ -1698,12 +1750,7 @@ class _TableBar extends StatelessWidget {
               'Align',
               (t) => t.cycleAlign(),
             ),
-            button(Icons.vertical_align_bottom, 'Row below', (t) => t.insertRow()),
-            button(Icons.vertical_align_top, 'Row above', (t) => t.insertRow(above: true)),
-            button(Icons.east, 'Column right', (t) => t.insertColumn()),
-            button(Icons.west, 'Column left', (t) => t.insertColumn(left: true)),
-            button(Icons.remove, 'Delete row', (t) => t.deleteRow()),
-            button(Icons.remove, 'Delete column', (t) => t.deleteColumn()),
+            button(Icons.auto_fix_high, 'Line up', (_) {}),
           ],
         ),
       ),

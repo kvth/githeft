@@ -7,10 +7,13 @@ import 'package:markdown/markdown.dart' as md;
 
 import 'code_highlight.dart';
 import 'syntax.dart';
+import 'table_editing.dart' show sortByCell;
 
 /// A note rendered: what flutter_markdown_plus shows, plus code blocks with
 /// highlighting and a copy button, math, a table of contents, folded
-/// <details>, links to headings and footnotes, and tables that scroll.
+/// <details>, links to headings and footnotes, and tables that scroll and
+/// sort by a column when its header is tapped (only as shown, the text
+/// stays).
 class NoteMarkdown extends StatefulWidget {
   const NoteMarkdown({
     super.key,
@@ -60,6 +63,11 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
   List<Widget> _children = const [];
   (String, ThemeData, int)? _builtFor;
   int _checkbox = 0;
+
+  /// How the tables are shown sorted, by their place in the note: by the
+  /// column with which header (so that it follows the column when it
+  /// moves), and whether descending.
+  final _sorts = <int, (String, bool)>{};
 
   /// The headings of the note.
   List<Heading> get headings => _parsed?.headings ?? const [];
@@ -115,6 +123,7 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
       _builtFor = key;
       _disposeRecognizers();
       final parsed = _parsed = parseMarkdown(widget.data);
+      _sortTables(parsed.nodes, 0);
       _checkbox = widget.checkboxOffset;
       final styleSheet = noteStyleSheet(theme);
       _children = MarkdownBuilder(
@@ -132,6 +141,7 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
           'sup': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: true)),
           'sub': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: false)),
           'kbd': _Builder(build: (e, _, parent) => _key(e.textContent, parent ?? styleSheet.p, theme)),
+          _sortTag: _Builder(build: (e, _, _) => _sortButton(e, theme)),
         },
         paddingBuilders: const {},
         fitContent: true,
@@ -143,6 +153,96 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
       ).build(parsed.nodes);
     }
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _children);
+  }
+
+  static const _sortTag = 'x-sort';
+
+  /// Sorts the rows of the tables in [nodes] as [_sorts] says and gives
+  /// their headers buttons to sort by them; [index] is the number of tables
+  /// before. Returns that number after them.
+  int _sortTables(List<md.Node> nodes, int index) {
+    for (final node in nodes) {
+      if (node is! md.Element) continue;
+      if (node.tag != 'table') {
+        index = _sortTables(node.children ?? const [], index);
+        continue;
+      }
+      final table = index++;
+      final sort = _sorts[table];
+      int? column;
+      for (final part in node.children ?? const <md.Node>[]) {
+        if (part is! md.Element) continue;
+        final rows = part.children?.whereType<md.Element>().toList() ?? const [];
+        if (part.tag == 'thead') {
+          for (final row in rows) {
+            final cells = row.children?.whereType<md.Element>().toList() ?? const [];
+            for (var c = 0; c < cells.length; c++) {
+              final header = cells[c].textContent;
+              if (column == null && header == sort?.$1) column = c;
+              cells[c].children?.add(
+                md.Element.empty(_sortTag)
+                  ..attributes['table'] = '$table'
+                  ..attributes['header'] = header
+                  ..attributes['sorted'] = column != c
+                      ? ''
+                      : sort!.$2
+                      ? 'down'
+                      : 'up',
+              );
+            }
+          }
+        } else if (part.tag == 'tbody' && column != null) {
+          final c = column;
+          String cell(md.Element row) => row.children?.whereType<md.Element>().elementAtOrNull(c)?.textContent ?? '';
+          part.children!
+            ..clear()
+            ..addAll(sortByCell<md.Element>(rows, cell, descending: sort!.$2));
+        }
+      }
+    }
+    return index;
+  }
+
+  /// The button in a table header that sorts the table by its column:
+  /// ascending, descending, then as written.
+  Widget _sortButton(md.Element e, ThemeData theme) {
+    final table = int.parse(e.attributes['table']!), header = e.attributes['header']!;
+    final sorted = e.attributes['sorted']!;
+    return Text.rich(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Tooltip(
+          message: switch (sorted) {
+            'up' => 'Sort descending',
+            'down' => 'Unsort',
+            _ => 'Sort ascending',
+          },
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              if (sorted == 'down') {
+                _sorts.remove(table);
+              } else {
+                _sorts[table] = (header, sorted == 'up');
+              }
+              _builtFor = null;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(
+                switch (sorted) {
+                  'up' => Icons.arrow_upward,
+                  'down' => Icons.arrow_downward,
+                  _ => Icons.unfold_more,
+                },
+                size: 16,
+                color: sorted.isEmpty ? theme.colorScheme.outline : theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _customBlock(md.Element e, ParsedNote parsed, MarkdownStyleSheet styleSheet) => switch (customKind(e)) {

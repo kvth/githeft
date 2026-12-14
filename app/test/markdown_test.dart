@@ -162,6 +162,68 @@ void main() {
       expect(t.rows.length, 2);
     });
 
+    test('moving rows and columns', () {
+      const t3 = '| a | b |\n|:--|---|\n| 1 | 2 |\n| 3 | 4 |';
+      final t = MarkdownTable.at(t3, t3.indexOf('3'))!..moveRow(up: true);
+      expect(t.row, 1);
+      expect(t.rows.map((r) => r[0]), ['a', '3', '1']);
+      // The header stays first, and the last row last.
+      t.moveRow(up: true);
+      expect(t.rows.map((r) => r[0]), ['a', '3', '1']);
+      t
+        ..row = 2
+        ..moveRow();
+      expect(t.rows.map((r) => r[0]), ['a', '3', '1']);
+      t
+        ..row = 0
+        ..moveRow();
+      expect(t.rows.map((r) => r[0]), ['a', '3', '1']);
+      t.moveColumn();
+      expect(t.column, 1);
+      expect(t.applyTo(t3).text, '| b   | a   |\n| --- | :-- |\n| 4   | 3   |\n| 2   | 1   |');
+      t.moveColumn();
+      expect(t.column, 1);
+      t.moveColumn(left: true);
+      expect(t.rows.first, ['a', 'b']);
+    });
+
+    test('sorting', () {
+      List<String> sorted(List<String> cells, {bool descending = false}) =>
+          sortByCell(cells, (c) => c, descending: descending);
+      expect(sorted(['10', '9', '-2', '1.5', '1.25']), ['-2', '1.25', '1.5', '9', '10']);
+      expect(sorted(['€1,200', '€900.50', '15 %', '3,5 kg']), ['3,5 kg', '15 %', '€900.50', '€1,200']);
+      expect(sorted(['item 10', 'Item 9', 'item 1']), ['item 1', 'Item 9', 'item 10']);
+      expect(sorted(['2026-12-01', '2026-02-10', '2025-12-31']), ['2025-12-31', '2026-02-10', '2026-12-01']);
+      expect(sorted(['v1.10', 'v1.9', 'v1.10.1']), ['v1.9', 'v1.10', 'v1.10.1']);
+      expect(sorted(['banana', 'Apple', 'cherry', '3']), ['3', 'Apple', 'banana', 'cherry']);
+      // Empty cells last, either way; equal ones keep their order.
+      expect(sorted(['b', '', 'a', 'B']), ['a', 'b', 'B', '']);
+      expect(sorted(['b', '', 'a', 'B'], descending: true), ['b', 'B', 'a', '']);
+      expect(plainCell(r'**bold** [link](x.md) `code` a\|b'), 'bold link code a|b');
+
+      const t = '| Name | Qty |\n|---|--:|\n| pears | 10 |\n| **apples** | 9 |\n| figs |  |';
+      final c = MarkdownController()
+        ..value = TextEditingValue(
+          text: t,
+          selection: TextSelection.collapsed(offset: t.indexOf('10')),
+        );
+      c.editTable((t) => t.sort());
+      expect(
+        c.text,
+        '| Name       | Qty |\n| ---------- | --: |\n| **apples** |   9 |\n| pears      |  10 |\n| figs       |     |',
+      );
+      // The cursor stays in its row.
+      expect(c.text.substring(c.selection.start, c.selection.end), '10');
+      c.editTable((t) => t.sort(descending: true));
+      expect(c.text.split('\n').skip(2).map((l) => l.split('|')[1].trim()), ['pears', '**apples**', 'figs']);
+      c.editTable(
+        (t) => t
+          ..column = 0
+          ..sort(),
+      );
+      expect(c.text.split('\n').skip(2).map((l) => l.split('|')[1].trim()), ['**apples**', 'figs', 'pears']);
+    });
+
     test('stays lined up while typing', () {
       // [before] with [typed] typed at the ^, after deleting [delete]
       // characters before it.

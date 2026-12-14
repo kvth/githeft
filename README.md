@@ -39,15 +39,19 @@ editable with any other tool.
   strikethrough, lists and their indentation (also Tab and Shift+Tab), code
   blocks, tables, lines and a table of contents. In a table, Tab and
   Shift+Tab move between cells (a new row after the last one), and a bar
-  adds and removes rows and columns and aligns them; the pipes are lined up
-  as you go. Brackets and backticks close themselves, typing `*` `_` `~`
+  adds, removes and moves rows and columns (also Alt and the arrow keys),
+  aligns them and sorts the rows by a column; the pipes are lined up as you
+  go. Sorting goes by what the cells read: numbers by their value (with
+  currency or unit), `item 9` before `item 10`, letters regardless of case,
+  empty cells last. Brackets and backticks close themselves, typing `*` `_` `~`
   `=` or a bracket over selected text wraps it, and pasting a web address
   over it makes a link. Links open with Ctrl+click or from the button that
   shows while the cursor is in one. Images pasted from the clipboard are
   stored next to the note and linked (Ctrl+V on Linux and the web; on
   Android from the keyboard or the image button).
 - **Preview** — GitHub flavoured Markdown with code blocks highlighted in
-  their language and a copy button, tables that scroll sideways, math
+  their language and a copy button, tables that scroll sideways and sort
+  by a column from its header (only as shown, the note stays as it is), math
   (`$…$` and `$$…$$`, KaTeX syntax), footnotes, links to headings
   (`[text](#heading)`, `[[#Heading]]`), a table of contents (`[TOC]`,
   `[[_TOC_]]`), `==highlights==`, `~sub~` and `^super^`scripts, `:emoji:`,
