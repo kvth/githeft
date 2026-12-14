@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import 'bytes_image.dart';
+import 'pointer_popup.dart';
 
 final _url = RegExp(r'''https?://[^\s<>()\[\]{}"'`|]+(?:\([^\s<>()]*\)[^\s<>()\[\]{}"'`|]*)*''');
 final _image = RegExp(r'!\[[^\]]*\]\(\s*<?(https?://[^)\s>]+)');
@@ -22,6 +23,31 @@ List<String> webLinks(String text) {
   return out;
 }
 
+/// Whether [href] is a web address, which has a preview.
+bool isWebLink(String href) => href.startsWith('https://') || href.startsWith('http://');
+
+/// Shows the preview of the web page [url] in [popup], next to [at]; a
+/// moment later with [delay], as for the mouse passing over links.
+void showLinkPopup(PointerPopup popup, BuildContext context, String url, Offset at, {Duration delay = Duration.zero}) {
+  const width = 360.0;
+  popup.show(
+    context,
+    key: 'link $url',
+    at: at,
+    size: const Size(width, 104),
+    delay: delay,
+    child: SizedBox(
+      width: width,
+      child: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: LinkPreviewCard(url: url, margin: EdgeInsets.zero),
+      ),
+    ),
+  );
+}
+
 /// What the core fetched for each address; null when it has no preview.
 final _previews = <String, Future<LinkPreview?>>{};
 
@@ -33,10 +59,11 @@ Future<LinkPreview?> _fetch(AppState state, String url) => _previews.putIfAbsent
 /// A web page linked from a note, with its title, description and image.
 /// [compact] is the small version for the strip below the editor.
 class LinkPreviewCard extends StatelessWidget {
-  const LinkPreviewCard({super.key, required this.url, this.compact = false});
+  const LinkPreviewCard({super.key, required this.url, this.compact = false, this.margin});
 
   final String url;
   final bool compact;
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +110,7 @@ class LinkPreviewCard extends StatelessWidget {
         );
         final side = compact ? 56.0 : 88.0;
         return Card.outlined(
-          margin: compact ? const EdgeInsets.only(right: 8) : const EdgeInsets.symmetric(vertical: 4),
+          margin: margin ?? (compact ? const EdgeInsets.only(right: 8) : const EdgeInsets.symmetric(vertical: 4)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: uri == null ? null : () => launchUrl(uri, mode: LaunchMode.externalApplication),

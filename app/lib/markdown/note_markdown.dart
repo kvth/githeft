@@ -35,6 +35,20 @@ class NoteMarkdown extends StatefulWidget {
   /// sections, which are notes of their own.
   final int checkboxOffset;
 
+  /// The links' targets, by the recognizers of their text.
+  static final _hrefs = Expando<String>();
+
+  /// The target of the link in a note's text at [position] on the screen,
+  /// as [onTapLink] gets it.
+  static String? linkAt(BuildContext context, Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, position, View.of(context).viewId);
+    for (final entry in result.path) {
+      if (entry.target case TextSpan(:final recognizer?)) return _hrefs[recognizer];
+    }
+    return null;
+  }
+
   @override
   State<NoteMarkdown> createState() => NoteMarkdownState();
 }
@@ -77,6 +91,7 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
   GestureRecognizer createLink(String text, String? href, String title) {
     final r = TapGestureRecognizer()..onTap = () => _tap(href);
     _recognizers.add(r);
+    if (href != null) NoteMarkdown._hrefs[r] = href;
     return r;
   }
 

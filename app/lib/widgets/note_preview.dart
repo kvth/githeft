@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
@@ -10,10 +11,12 @@ import 'bytes_image.dart';
 import 'link_preview.dart';
 import 'note_views.dart' show formatDateTime;
 import 'notebook_files.dart' show showImage;
+import 'pointer_popup.dart';
 
 /// The rendered note: its front matter as a small table, images from the
-/// notebook, links to other notes and the notes that link here.
-class NotePreview extends StatelessWidget {
+/// notebook, links to other notes and the notes that link here. The mouse
+/// over a link to a web page shows a preview of the page.
+class NotePreview extends StatefulWidget {
   const NotePreview({
     super.key,
     required this.notebookId,
@@ -54,7 +57,41 @@ class NotePreview extends StatelessWidget {
   final GlobalKey<NoteMarkdownState>? markdownKey;
 
   @override
+  State<NotePreview> createState() => _NotePreviewState();
+}
+
+class _NotePreviewState extends State<NotePreview> {
+  final _popup = PointerPopup();
+
+  @override
+  void dispose() {
+    _popup.hide();
+    super.dispose();
+  }
+
+  void _hover(PointerHoverEvent e) {
+    final link = NoteMarkdown.linkAt(context, e.position);
+    if (link != null && isWebLink(link) && AppScope.read(context).linkPreviews) {
+      showLinkPopup(_popup, context, link, e.position, delay: const Duration(milliseconds: 400));
+    } else {
+      _popup.hide();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final NotePreview(
+      :notebookId,
+      :folder,
+      :text,
+      :frontMatter,
+      :backlinks,
+      :onOpenLink,
+      :onOpenNote,
+      :onToggleCheckbox,
+      :markdownKey,
+      :commit,
+    ) = widget;
     final theme = Theme.of(context);
     final (ownFront, body) = splitFrontMatter(text);
     final front = ownFront ?? frontMatter;
@@ -80,7 +117,7 @@ class NotePreview extends StatelessWidget {
     );
     // Without checkboxes to tick, the text can be selected.
     if (onToggleCheckbox == null) markdown = SelectionArea(child: markdown);
-    return ListView(
+    final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
         if (front != null) FrontMatterTable(yaml: front),
@@ -104,15 +141,31 @@ class NotePreview extends StatelessWidget {
         ],
       ],
     );
+    return MouseRegion(
+      onHover: _hover,
+      onExit: (_) => _popup.hide(),
+      child: Listener(
+        onPointerDown: (_) => _popup.hide(),
+        onPointerSignal: (e) => e is PointerScrollEvent ? _popup.hide() : null,
+        child: list,
+      ),
+    );
   }
 }
 
 /// The front matter of a note as a small table of its keys and values,
-/// lists as chips.
-class FrontMatterTable extends StatelessWidget {
-  const FrontMatterTable({super.key, required this.yaml});
+/// lists as chips. It folds into one line; at first it is folded when it
+/// has nothing but the dates the app writes.
+class FrontMatterTable extends StatefulWidget {
+  const FrontMatterTable({super.key, required this.yaml, this.onEdit, this.maxHeight = double.infinity});
 
   final String yaml;
+
+  /// Offered as a button to change the front matter.
+  final VoidCallback? onEdit;
+
+  /// Unfolded, the table scrolls beyond this height.
+  final double maxHeight;
 
   /// Dates the way the app shows them; other values as they are.
   static String _value(String v) {
@@ -121,20 +174,65 @@ class FrontMatterTable extends StatelessWidget {
   }
 
   @override
+  State<FrontMatterTable> createState() => _FrontMatterTableState();
+}
+
+class _FrontMatterTableState extends State<FrontMatterTable> {
+  static const _dates = {'created', 'modified'};
+
+  /// Set once folded or unfolded by hand.
+  bool? _open;
+
+  @override
   Widget build(BuildContext context) {
-    final entries = parseFrontMatter(yaml);
+    final entries = parseFrontMatter(widget.yaml);
     if (entries.isEmpty) return const SizedBox.shrink();
+    final open = _open ?? entries.any((e) => !_dates.contains(e.key.toLowerCase()));
     final theme = Theme.of(context);
     final keyStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final valueStyle = theme.textTheme.bodySmall;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+    String value(FrontMatterEntry e) => e.items.isEmpty ? FrontMatterTable._value(e.value) : e.items.join(', ');
+    final header = InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _open = !open),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(open ? Icons.expand_more : Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Expanded(
+              child: open
+                  ? Text('Front matter', style: keyStyle)
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          for (final (i, e) in entries.indexed) ...[
+                            if (i > 0) TextSpan(text: '  ·  ', style: keyStyle),
+                            TextSpan(text: '${e.key} ', style: keyStyle),
+                            TextSpan(text: value(e), style: valueStyle),
+                          ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+            ),
+            if (widget.onEdit != null)
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                tooltip: 'Edit front matter',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                padding: EdgeInsets.zero,
+                onPressed: widget.onEdit,
+              ),
+          ],
+        ),
       ),
+    );
+    Widget table = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Table(
         columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -149,7 +247,7 @@ class FrontMatterTable extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: e.items.isEmpty
-                      ? Text(_value(e.value), style: valueStyle)
+                      ? Text(FrontMatterTable._value(e.value), style: valueStyle)
                       : Wrap(
                           spacing: 4,
                           runSpacing: 4,
@@ -172,6 +270,25 @@ class FrontMatterTable extends StatelessWidget {
               ],
             ),
         ],
+      ),
+    );
+    if (widget.maxHeight.isFinite) {
+      table = ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        child: SingleChildScrollView(child: table),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [header, if (open) table],
       ),
     );
   }

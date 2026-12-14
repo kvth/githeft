@@ -31,6 +31,10 @@ class MarkdownController extends TextEditingController {
   void Function(String target, Offset position)? onImageEnter;
   VoidCallback? onImageExit;
 
+  /// The same for links to web pages, to show a preview of the page.
+  void Function(String url, Offset position)? onLinkEnter;
+  VoidCallback? onLinkExit;
+
   /// Ranges to mark, sorted, like the matches of a search; the one at
   /// [current] stands out.
   List<TextRange> _highlights = const [];
@@ -284,14 +288,33 @@ class MarkdownController extends TextEditingController {
         st = style.copyWith(fontStyle: FontStyle.italic);
       } else if (m.group(4) != null) {
         st = style.copyWith(color: colors.primary, decoration: TextDecoration.underline);
-        final target = m.start > 0 && s[m.start - 1] == '!' ? _imageTarget(t) : null;
-        if (target != null) {
+        final image = m.start > 0 && s[m.start - 1] == '!';
+        final target = image
+            ? _imageTarget(t)
+            : t.startsWith('http')
+            ? t.replaceFirst(RegExp(r'[.,;:!?)>*_~]+$'), '')
+            : t.startsWith('[[')
+            ? null
+            : _imageTarget(t);
+        if (image && target != null) {
           out.add(
             TextSpan(
               text: t,
               style: st,
               onEnter: (e) => onImageEnter?.call(target, e.position),
               onExit: (_) => onImageExit?.call(),
+            ),
+          );
+          pos = m.end;
+          continue;
+        }
+        if (target != null && RegExp(r'^https?://').hasMatch(target)) {
+          out.add(
+            TextSpan(
+              text: t,
+              style: st,
+              onEnter: (e) => onLinkEnter?.call(target, e.position),
+              onExit: (_) => onLinkExit?.call(),
             ),
           );
           pos = m.end;

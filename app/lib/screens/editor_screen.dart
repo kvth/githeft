@@ -29,6 +29,7 @@ import '../widgets/note_export.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
+import '../widgets/pointer_popup.dart';
 import 'conflict_screen.dart';
 import 'history_screen.dart';
 
@@ -101,8 +102,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   bool _attaching = false;
   String? _error;
 
-  /// The image under the mouse or the finger in the text, shown next to it.
-  OverlayEntry? _imagePreview;
+  /// The image or web page behind the link under the mouse or the finger
+  /// in the text, shown next to it.
+  final _popup = PointerPopup();
+
+  /// The link whose popup a tap or a click showed.
+  String? _tappedLink;
 
   /// The preview, to scroll to headings.
   final _markdownKey = GlobalKey<NoteMarkdownState>();
@@ -155,7 +160,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (widget.tags.isNotEmpty) _tags = List.of(widget.tags);
     _text.addListener(_onText);
     _text.onImageEnter = _showImagePreview;
-    _text.onImageExit = _hideImagePreview;
+    _text.onImageExit = _hidePopup;
+    _text.onLinkEnter = (url, at) => _showLinkPreview(url, at, hover: true);
+    _text.onLinkExit = _hidePopup;
     _stopPaste = Device.onPasteFiles(_pastedFiles);
     _load();
   }
@@ -163,7 +170,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _hideImagePreview();
+    _hidePopup();
     _stopPaste?.call();
     _previewTimer?.cancel();
     _previewText.dispose();
@@ -185,7 +192,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _onText() {
-    _hideImagePreview();
+    // A link's popup from a tap or a click stays while the cursor is in
+    // the link; on the web the cursor gets there after the click.
+    if (_text.value.text != _last.text ||
+        !_text.selection.isCollapsed ||
+        (_tappedLink != null && _linkTargetAt(_text.selection.baseOffset) != _tappedLink)) {
+      _hidePopup();
+    }
     if (_farSecondTap case final at? when !_text.selection.isCollapsed) {
       _farSecondTap = null;
       _moveCursorTo(at);
@@ -449,7 +462,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (Device.isAndroid) {
       SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
     }
-    if (on) _hideImagePreview();
+    if (on) _hidePopup();
   }
 
   Future<void> _load() async {
@@ -920,42 +933,39 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _showImagePreview(String target, Offset at) {
-    _hideImagePreview();
     final uri = Uri.tryParse(target);
     if (uri == null || !mounted) return;
-    const width = 240.0, height = 180.0, gap = 16.0;
-    final screen = MediaQuery.sizeOf(context);
-    final bottom = screen.height - MediaQuery.viewInsetsOf(context).bottom;
-    final left = min(at.dx + gap, max(8.0, screen.width - width - 8));
-    final top = at.dy + gap + height < bottom - 8 ? at.dy + gap : max(8.0, at.dy - gap - height);
-    final entry = OverlayEntry(
-      builder: (context) => Positioned(
-        left: left,
-        top: top,
-        child: IgnorePointer(
-          child: Material(
-            elevation: 6,
-            borderRadius: BorderRadius.circular(8),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: width, maxHeight: height, minWidth: 48, minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: NoteImage(notebookId: widget.notebook.id, folder: _folder, uri: uri, fit: BoxFit.contain),
-              ),
-            ),
+    _popup.show(
+      context,
+      key: 'image $target',
+      at: at,
+      size: const Size(240, 180),
+      child: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: NoteImage(notebookId: widget.notebook.id, folder: _folder, uri: uri, fit: BoxFit.contain),
           ),
         ),
       ),
     );
-    Overlay.of(context).insert(entry);
-    _imagePreview = entry;
+  }
+
+  /// The page behind a web link; for the mouse a moment after it stopped
+  /// on the link.
+  void _showLinkPreview(String url, Offset at, {bool hover = false}) {
+    if (!mounted || !AppScope.read(context).linkPreviews) return;
+    showLinkPopup(_popup, context, url, at, delay: hover ? const Duration(milliseconds: 400) : Duration.zero);
   }
 
   static bool _isTouch(PointerEvent e) => e.kind == PointerDeviceKind.touch || e.kind == PointerDeviceKind.stylus;
 
   void _onPointerDown(PointerDownEvent e) {
-    _hideImagePreview();
+    _hidePopup();
     final keys = HardwareKeyboard.instance;
     _clickLink = null;
     if (e.kind == PointerDeviceKind.mouse && (keys.isControlPressed || keys.isMetaPressed)) {
@@ -989,11 +999,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       scheduleMicrotask(() => _followLink(link));
       return;
     }
-    if (!_isTouch(e)) return;
-    // After the text field has handled the tap.
+    final touch = _isTouch(e);
+    if (!touch && e.kind != PointerDeviceKind.mouse) return;
+    // After the text field has handled the tap or click.
     scheduleMicrotask(() {
-      _farSecondTap = null;
-      _showTappedImage(e.position);
+      if (touch) _farSecondTap = null;
+      _showTappedLink(e.position);
     });
   }
 
@@ -1006,17 +1017,28 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.addPostFrameCallback((_) => editable.hideToolbar());
   }
 
-  /// Phones have no hover: tapping into an image link shows the image.
-  void _showTappedImage(Offset at) {
+  /// Tapping or clicking into an image link shows the image, into a web
+  /// link a preview of the page; phones have no hover.
+  void _showTappedLink(Offset at) {
     final sel = _text.selection;
-    if (!mounted || _preview || !sel.isValid || !sel.isCollapsed) return;
-    final target = _text.imageLinkAt(sel.baseOffset);
-    if (target != null) _showImagePreview(target, at);
+    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>();
+    if (!mounted || _preview || editable == null || (sel.isValid && !sel.isCollapsed)) return;
+    final offset = editable.renderEditable.getPositionForPoint(at).offset;
+    if (_text.imageLinkAt(offset) case final image?) {
+      _showImagePreview(image, at);
+      _tappedLink = image;
+    } else if (_text.linkAt(offset) case final link? when isWebLink(link)) {
+      _showLinkPreview(link, at);
+      _tappedLink = link;
+    }
   }
 
-  void _hideImagePreview() {
-    _imagePreview?.remove();
-    _imagePreview = null;
+  /// The image or the page behind the link at [offset] in the text.
+  String? _linkTargetAt(int offset) => _text.imageLinkAt(offset) ?? _text.linkAt(offset);
+
+  void _hidePopup() {
+    _popup.hide();
+    _tappedLink = null;
   }
 
   Future<void> _insertNoteLink() async {
@@ -1094,9 +1116,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final checklist = _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw;
-    if (_imagePreview != null && (_preview || checklist)) {
+    if (_popup.key != null && (_preview || checklist)) {
       // The text with the link is gone; its exit event will not come.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _hideImagePreview());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hidePopup());
     }
     final pinned = _note?.summary.pinned ?? false;
     final theme = Theme.of(context);
@@ -1332,8 +1354,30 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
   );
 
+  /// The front matter above the text, which leaves it out; not when the
+  /// preview [beside] the text shows it.
+  Widget? _frontMatterPanel({bool beside = false}) {
+    final front = _raw || _zen ? null : _frontMatter;
+    if (front == null || beside) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: FrontMatterTable(yaml: front, onEdit: _toggleRaw, maxHeight: MediaQuery.sizeOf(context).height / 4),
+    );
+  }
+
   Widget _content(bool checklist) {
-    if (checklist) return ChecklistEditor(controller: _text, listMarker: _listMarker);
+    if (checklist) {
+      final panel = _frontMatterPanel();
+      final list = ChecklistEditor(controller: _text, listMarker: _listMarker);
+      return panel == null
+          ? list
+          : Column(
+              children: [
+                panel,
+                Expanded(child: list),
+              ],
+            );
+    }
     if (_preview) {
       return GestureDetector(onDoubleTap: () => setState(() => _preview = false), child: _previewOf(_text.text));
     }
@@ -1412,6 +1456,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final editor = Column(
       children: [
         if (_finding && !_zen) _findBar(theme),
+        ?_frontMatterPanel(beside: _wide && AppScope.of(context).splitView),
         Expanded(child: field),
         if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
           LinkPreviewStrip(controller: _text),
