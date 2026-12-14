@@ -160,6 +160,50 @@ void main() {
       expect(t.rows.length, 2);
     });
 
+    test('stays lined up while typing', () {
+      // [before] with [typed] typed at the ^, after deleting [delete]
+      // characters before it.
+      String type(String before, String typed, {int delete = 0}) {
+        final at = before.indexOf('^');
+        final text = before.replaceFirst('^', '');
+        final after = text.replaceRange(at - delete, at, typed);
+        final v = keepTableAligned(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: at),
+          ),
+          TextEditingValue(
+            text: after,
+            selection: TextSelection.collapsed(offset: at - delete + typed.length),
+          ),
+        );
+        return v.text.replaceRange(v.selection.baseOffset, v.selection.baseOffset, '^');
+      }
+
+      const delimiter = '\n| ----- | --: |\n';
+      // Typing takes the padding's place; deleting leaves padding behind.
+      expect(type('| ab^    | c   |$delimiter', 'Z'), '| abZ^   | c   |$delimiter');
+      expect(type('| ab^    | c   |$delimiter', ' '), '| ab ^   | c   |$delimiter');
+      expect(type('| ab^    | c   |$delimiter', '', delete: 1), '| a^     | c   |$delimiter');
+      // Right aligned cells are padded before their text.
+      expect(type('| ab    |   y^ |$delimiter', 'z'), '| ab    |  yz^ |$delimiter');
+      expect(type('| ab    |   y^ |$delimiter', '', delete: 1), '| ab    |    ^ |$delimiter');
+      // Outgrowing the column lines the table up.
+      expect(
+        type('| ab^    | c   |$delimiter| x     |   y |', 'cdefg'),
+        '| abcdefg^ |   c |\n| ------- | --: |\n| x       |   y |',
+      );
+      // A space at the end of a cell's text stays when there is no room.
+      expect(type('| abcde^ |\n| --- |', ' '), '| abcde ^ |\n| --- |');
+      // Left alone: pipes, line breaks, the delimiter row, cells no pipe
+      // closes yet and text outside tables.
+      expect(type('| a^ | b |\n|---|---|', '|'), '| a|^ | b |\n|---|---|');
+      expect(type('| a^ | b |\n|---|---|', '\n'), '| a\n^ | b |\n|---|---|');
+      expect(type('| a | b |\n|--^-|---|', '-'), '| a | b |\n|---^-|---|');
+      expect(type('| a | b |\n|---|---|\n| x^', 'y'), '| a | b |\n|---|---|\n| xy^');
+      expect(type('no | ta^ble |', 'x'), 'no | tax^ble |');
+    });
+
     test('new table', () {
       final c = at('text|');
       c.insertTable();
@@ -317,6 +361,43 @@ void main() {
     expect(page, contains('<tr><th>tags</th><td>a, b</td></tr>'));
     expect(page, isNot(contains('x-kind')));
     expect(page, isNot(contains('window.print')));
+  });
+
+  testWidgets('tables wider than the text are laid out small and invisible', (tester) async {
+    const table = '| a | b |\n|---|---|\n| 1 | 2 |';
+    final c = MarkdownController(text: 'text\n\n$table\n\nmore');
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) {
+            context = ctx;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    List<TextStyle?> rowStyles() {
+      final spans = c.buildTextSpan(context: context, style: const TextStyle(fontSize: 16), withComposing: false);
+      return [
+        for (final s in spans.children!.cast<TextSpan>())
+          if (s.text!.startsWith('|')) s.style,
+      ];
+    }
+
+    c.wrapWidth = 1000;
+    expect(rowStyles().every((s) => s!.color != const Color(0x00000000)), isTrue);
+    expect(c.wideTables, isEmpty);
+    c.wrapWidth = 40;
+    final styles = rowStyles();
+    expect(styles, hasLength(3));
+    expect(styles.every((s) => s!.color == const Color(0x00000000) && s.fontSize! < 16), isTrue);
+    expect(c.wideTables.single.start, 'text\n\n'.length);
+    expect(c.wideTables.single.end, 'text\n\n$table'.length);
+    // Each row as high as in the strip, and room for the scrollbar.
+    final row = c.wideTables.single.rowHeight;
+    expect(styles.first!.fontSize! * styles.first!.height!, moreOrLessEquals(row));
+    expect(styles.last!.fontSize! * styles.last!.height!, moreOrLessEquals(row + MarkdownController.tableBarSpace));
   });
 
   testWidgets('the preview renders everything and follows heading links', (tester) async {

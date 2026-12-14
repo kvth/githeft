@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart' show TextEditingValue, TextSelection;
+import 'package:flutter/services.dart' show TextEditingValue, TextRange, TextSelection;
 
 /// Editing Markdown tables in the text: finding the table around the
 /// cursor, moving between its cells, adding and removing rows and columns,
@@ -248,6 +248,91 @@ class MarkdownTable {
   void cycleAlign() {
     aligns[column] = ColumnAlign.values[(aligns[column].index + 1) % ColumnAlign.values.length];
   }
+}
+
+/// [value], after the user changed [old] into it, with the cursor's table
+/// kept lined up: what is typed into a cell takes the place of the spaces
+/// that pad it, and what is deleted leaves spaces behind, so that the pipes
+/// stay where they are. When a cell outgrows its column, the table is lined
+/// up anew. Edits of pipes and line breaks, of the delimiter row and of
+/// cells that no pipe closes yet are left as they are.
+TextEditingValue keepTableAligned(TextEditingValue old, TextEditingValue value) {
+  final a = old.text, b = value.text;
+  if (a == b) return value;
+  // What changed, ending at the cursor: typing a space next to others
+  // then counts as typed where the cursor is.
+  final cursor = value.selection.baseOffset;
+  if (cursor < 0) return value;
+  var p = 0;
+  while (p < a.length && p < cursor && a.codeUnitAt(p) == b.codeUnitAt(p)) {
+    p++;
+  }
+  var s = 0;
+  while (s < a.length - p &&
+      s < b.length - cursor &&
+      a.codeUnitAt(a.length - 1 - s) == b.codeUnitAt(b.length - 1 - s)) {
+    s++;
+  }
+  final removed = a.substring(p, a.length - s), inserted = b.substring(p, b.length - s);
+  if (RegExp(r'[\n|\\]').hasMatch(removed + inserted)) return value;
+  final delta = inserted.length - removed.length;
+  if (delta == 0) return value;
+  final editEnd = p + inserted.length;
+  final lineStart = p == 0 ? 0 : b.lastIndexOf('\n', p - 1) + 1;
+  var lineEnd = b.indexOf('\n', p);
+  if (lineEnd < 0) lineEnd = b.length;
+  final line = b.substring(lineStart, lineEnd);
+  if (_isDelimiter(line)) return value;
+  // The pipes around the edited cell.
+  final pipes = [for (final m in RegExp(r'(?<!\\)\|').allMatches(line)) lineStart + m.start];
+  final close = pipes.where((i) => i >= editEnd).firstOrNull;
+  if (close == null) return value;
+  final open = pipes.lastWhere((i) => i < p, orElse: () => lineStart - 1);
+  if (cursor <= open || cursor > close) return value;
+  final table = MarkdownTable.at(b, editEnd);
+  if (table == null) return value;
+  final right = table.aligns[table.column] == ColumnAlign.right;
+
+  /// [value] with [count] spaces put in at [at], or taken out there when
+  /// negative, and the selection moved along.
+  TextEditingValue pad(int at, int count) {
+    int move(int i) => i < at ? i : i + count;
+    final sel = value.selection, comp = value.composing;
+    return TextEditingValue(
+      text: count > 0 ? b.replaceRange(at, at, ' ' * count) : b.replaceRange(at, at - count, ''),
+      selection: sel.copyWith(baseOffset: move(sel.baseOffset), extentOffset: move(sel.extentOffset)),
+      composing: comp.isValid ? TextRange(start: move(comp.start), end: move(comp.end)) : comp,
+    );
+  }
+
+  // Right aligned cells are padded before their text, the others after it.
+  if (delta < 0) return pad(right ? open + 1 : close, -delta);
+  var spaces = 0;
+  if (right) {
+    while (open + 1 + spaces < p && b[open + 1 + spaces] == ' ') {
+      spaces++;
+    }
+  } else {
+    while (close - 1 - spaces >= editEnd && b[close - 1 - spaces] == ' ') {
+      spaces++;
+    }
+  }
+  // One space stays between the text and the pipe.
+  if (spaces > delta) return pad(right ? open + 1 : close - delta, -delta);
+  // Lining up would drop spaces typed at the end of the text.
+  if (inserted.trim().isEmpty) return value;
+  final cell = b.substring(open + 1, close);
+  final inText = (cursor - (open + 1) - (cell.length - cell.trimLeft().length)).clamp(0, cell.trim().length);
+  final (text, starts) = table._format();
+  final at = table.start + starts[table.row][table.column] + inText;
+  final comp = value.composing;
+  return TextEditingValue(
+    text: b.replaceRange(table.start, table.end, text),
+    selection: TextSelection.collapsed(offset: at),
+    composing: comp.isValid && comp.end <= cursor && comp.start > open
+        ? TextRange(start: at - (cursor - comp.start), end: at - (cursor - comp.end))
+        : TextRange.empty,
+  );
 }
 
 /// A new table to insert, with [columns] columns and [rows] empty rows.

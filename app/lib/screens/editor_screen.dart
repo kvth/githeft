@@ -14,12 +14,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../markdown/note_markdown.dart';
 import '../markdown/syntax.dart' show splitFrontMatter;
-import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable;
+import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
 import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/checklist_editor.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/link_preview.dart';
+import '../widgets/wide_tables.dart';
 import '../widgets/markdown_controller.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_colors.dart';
@@ -120,6 +121,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// Stops taking pasted files (the web).
   void Function()? _stopPaste;
 
+  /// The scrolling of the text, which tables too wide for it follow.
+  final _textScroll = ScrollController();
+
   /// Set while the text is adjusted after typing, which changes it again.
   bool _adjusting = false;
 
@@ -158,6 +162,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _previewText.dispose();
     if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _text.dispose();
+    _textScroll.dispose();
     _focus.dispose();
     _undo.dispose();
     _find.dispose();
@@ -1293,6 +1298,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           controller: _text,
           focusNode: _focus,
           undoController: _undo,
+          scrollController: _textScroll,
           expands: true,
           maxLines: null,
           minLines: null,
@@ -1300,6 +1306,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           textCapitalization: TextCapitalization.sentences,
           textAlignVertical: TextAlignVertical.top,
           style: theme.textTheme.bodyLarge,
+          inputFormatters: [TextInputFormatter.withFunction(keepTableAligned)],
           // Images the keyboard inserts, like screenshots from its
           // clipboard.
           contentInsertionConfiguration: android
@@ -1323,6 +1330,26 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ),
         ),
       ),
+    );
+    final textField = field;
+    field = LayoutBuilder(
+      builder: (context, constraints) {
+        // Within the padding, less the room for the cursor at the end.
+        _text.wrapWidth = constraints.maxWidth - 32 - 3;
+        return Stack(
+          children: [
+            Positioned.fill(child: textField),
+            Positioned.fill(
+              child: WideTables(
+                controller: _text,
+                focus: _focus,
+                scroll: _textScroll,
+                background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (_zen) {
       // Lines of a readable length on wide screens.

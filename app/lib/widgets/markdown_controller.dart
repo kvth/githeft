@@ -42,23 +42,52 @@ class MarkdownController extends TextEditingController {
     notifyListeners();
   }
 
+  /// The width the text is laid out in. Tables wider than it are laid out
+  /// small and invisible, one line a row, and the editor shows them over
+  /// that at their size, in strips that scroll sideways ([wideTables]).
+  double? wrapWidth;
+
+  /// The tables of the last layout wider than [wrapWidth].
+  List<WideTable> wideTables = const [];
+
+  /// Room below a wide table for its scrollbar.
+  static const tableBarSpace = 14.0;
+
+  /// The widths of table rows, measured for [_measured].
+  final _widths = <String, double>{};
+  (TextStyle, TextScaler)? _measured;
+
+  /// The style of tables, which are in monospace so that lined up pipes
+  /// look lined up; with a fixed line height, which wide tables keep.
+  static TextStyle tableStyle(TextStyle base) => base.copyWith(
+    fontFamily: monoFont,
+    fontFamilyFallback: monoFallback,
+    fontSize: (base.fontSize ?? 16) * 0.92,
+    height: base.height ?? 1.4,
+  );
+
+  /// The spans of a table row in [style], coloured as in the text.
+  List<InlineSpan> rowSpans(String row, TextStyle style, ColorScheme colors) {
+    final spans = <InlineSpan>[];
+    _inlineSpans(row, style, style, colors, spans);
+    return spans;
+  }
+
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
     final base = style ?? const TextStyle();
     if (text.length > _limit) {
+      wideTables = const [];
       return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
     }
     final colors = Theme.of(context).colorScheme;
     final muted = base.copyWith(color: colors.onSurfaceVariant);
-    final mono = base.copyWith(
-      fontFamily: monoFont,
-      fontFamilyFallback: monoFallback,
-      fontSize: (base.fontSize ?? 16) * 0.92,
-    );
+    final mono = tableStyle(base);
     final spans = <InlineSpan>[];
 
     final lines = text.split('\n');
     final tables = _tableLines(lines);
+    final small = _wideTables(lines, tables, mono, MediaQuery.textScalerOf(context));
     var inFence = false;
     var inFront = lines.isNotEmpty && lines.first.trimRight() == '---';
     for (var i = 0; i < lines.length; i++) {
@@ -83,8 +112,11 @@ class MarkdownController extends TextEditingController {
         spans.add(TextSpan(text: line + nl, style: mono));
         continue;
       }
+      if (small[i] case final style?) {
+        spans.add(TextSpan(text: line + nl, style: style));
+        continue;
+      }
       if (tables.contains(i)) {
-        // In monospace, so that lined up pipes look lined up.
         _inlineSpans(line, mono, mono, colors, spans);
         if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
         continue;
@@ -120,6 +152,71 @@ class MarkdownController extends TextEditingController {
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
     return TextSpan(style: base, children: _highlights.isEmpty ? spans : _marked(spans, base));
+  }
+
+  /// Finds the tables wider than [wrapWidth] for [wideTables], and returns
+  /// the styles their lines are laid out in, by line.
+  Map<int, TextStyle> _wideTables(List<String> lines, Set<int> tables, TextStyle mono, TextScaler scaler) {
+    final width = wrapWidth;
+    final found = <WideTable>[];
+    final styles = <int, TextStyle>{};
+    if (width == null || width <= 0 || tables.isEmpty) {
+      wideTables = const [];
+      return styles;
+    }
+    if (_measured != (mono, scaler)) {
+      _measured = (mono, scaler);
+      _widths.clear();
+    }
+    if (_widths.length > 2000) _widths.clear();
+    double measure(String line) => _widths[line] ??= (TextPainter(
+      text: TextSpan(text: line, style: mono),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout()).width;
+    final rowHeight = scaler.scale(mono.fontSize!) * mono.height!;
+    var offset = 0, i = 0;
+    final starts = <int>[];
+    for (final l in lines) {
+      starts.add(offset);
+      offset += l.length + 1;
+    }
+    while (i < lines.length) {
+      if (!tables.contains(i)) {
+        i++;
+        continue;
+      }
+      var last = i;
+      while (tables.contains(last + 1)) {
+        last++;
+      }
+      var widest = 0.0;
+      for (var j = i; j <= last; j++) {
+        widest = max(widest, measure(lines[j]));
+      }
+      if (widest > width) {
+        // Small enough for the rows to fit, with room for rounding.
+        final size = mono.fontSize! * width / widest * 0.9;
+        final scaled = scaler.scale(size);
+        final small = mono.copyWith(
+          fontSize: size,
+          letterSpacing: (mono.letterSpacing ?? 0) * size / mono.fontSize!,
+          color: const Color(0x00000000),
+          leadingDistribution: TextLeadingDistribution.even,
+        );
+        for (var j = i; j <= last; j++) {
+          final height = j == last ? rowHeight + tableBarSpace : rowHeight;
+          styles[j] = small.copyWith(height: height / scaled);
+        }
+        found.add(
+          WideTable(start: starts[i], end: starts[last] + lines[last].length, rowHeight: rowHeight, style: mono),
+        );
+      }
+      i = last + 1;
+    }
+    wideTables = found;
+    return styles;
   }
 
   static final _delimiterRow = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
@@ -633,4 +730,14 @@ class MarkdownController extends TextEditingController {
     );
     return true;
   }
+}
+
+/// A table wider than the text, from [start] to [end] in it, with rows
+/// [rowHeight] high, to show in [style].
+class WideTable {
+  const WideTable({required this.start, required this.end, required this.rowHeight, required this.style});
+
+  final int start, end;
+  final double rowHeight;
+  final TextStyle style;
 }
