@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// The colours notes and tags can have, by the names stored in the front
-/// matter (color: red) and in .githeft/tags.yaml; the same names Google
+/// matter (color: red) and in the notebook's .githeft.yaml; the same names Google
 /// Keep's colours are imported as.
 const noteColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'darkblue', 'purple', 'pink', 'brown', 'gray'];
 

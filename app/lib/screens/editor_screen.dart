@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../markdown/formatting.dart';
 import '../markdown/note_markdown.dart';
 import '../markdown/syntax.dart' show splitFrontMatter;
 import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
@@ -136,6 +137,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// What the editor started from, to merge with changes made meanwhile.
   String _baseRevision = '', _baseContent = '';
 
+  /// How the note is written: from .editorconfig, the .githeft.yaml files
+  /// and its front matter.
+  EditorSettings _settings = EditorSettings(alignTables: true, indentSize: 4);
+
+  String get _listMarker => _settings.hasListMarker() ? _settings.listMarker : '-';
+
   String get _folder => _path == null ? widget.folder : p.posix.dirname(_path!).replaceFirst(RegExp(r'^\.$'), '');
 
   @override
@@ -252,14 +259,17 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   /// Tab and Shift+Tab move between table cells and indent list items,
-  /// Tab elsewhere inserts spaces; Ctrl+V pastes images on Linux.
+  /// Tab elsewhere inserts spaces or a tab, as the editor settings say;
+  /// Ctrl+V pastes images on Linux.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     if (e.logicalKey == LogicalKeyboardKey.tab && !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
       final back = keys.isShiftPressed;
       // Elsewhere Tab indents as code does; the focus stays in the text.
-      if (!_text.editTable((t) => t.step(back: back)) && !_text.indentList(out: back) && !back) _text.insert('    ');
+      if (!_text.editTable((t) => t.step(back: back)) && !_text.indentList(out: back) && !back) {
+        _text.insert(_settings.indentWithTabs ? '\t' : ' ' * (_settings.indentSize > 0 ? _settings.indentSize : 4));
+      }
       return KeyEventResult.handled;
     }
     if (Device.isLinux &&
@@ -448,6 +458,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (path == null) {
       _text.text = widget.initialText;
       setState(() => _loading = false);
+      unawaited(_loadFolderSettings());
       if (widget.initialFiles.isNotEmpty) await _attachFiles(widget.initialFiles);
       if (_type != NoteType.NOTE_TYPE_CHECKLIST) _focus.requestFocus();
       return;
@@ -467,6 +478,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     }
   }
 
+  /// For a new note: the editor settings of the folder it goes into.
+  Future<void> _loadFolderSettings() async {
+    try {
+      final res = await AppScope.read(context).api.getFolderSettings(
+        GetFolderSettingsRequest(
+          notebookId: widget.notebook.id,
+          folder: widget.folder.isEmpty ? widget.notebook.defaultFolder : widget.folder,
+        ),
+      );
+      if (mounted && _path == null) {
+        setState(() => _settings = res.inherited.editor.deepCopy()..mergeFromMessage(res.own.editor));
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadBacklinks() async {
     final path = _path;
     if (path == null) return;
@@ -482,6 +508,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _note = note;
     _path = note.summary.path;
     _type = note.summary.type;
+    if (note.hasEditor()) _settings = note.editor;
     _baseRevision = note.revision;
     _baseContent = _raw ? note.raw : note.body;
     _text.value = TextEditingValue(text: _baseContent);
@@ -510,6 +537,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   Future<bool> _save() async {
     if (!_dirty || _saving || _error != null) return true;
     if (_path == null && _text.text.trim().isEmpty) return true;
+    _tidy();
     final state = AppScope.read(context);
     _saving = true;
     final content = _text.text;
@@ -530,6 +558,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _savedSomething = true;
       _tags = null;
       _note = res.note;
+      if (res.note.hasEditor()) _settings = res.note.editor;
       _path = res.note.summary.path;
       _baseRevision = res.note.revision;
       final saved = _raw ? res.note.raw : res.note.body;
@@ -561,6 +590,29 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       return false;
     } finally {
       _saving = false;
+    }
+  }
+
+  /// Tidies the text as the editor settings say, the cursor staying on its
+  /// line.
+  void _tidy() {
+    final old = _text.value;
+    final tidied = tidyNote(old.text, _settings, raw: _raw);
+    if (tidied == old.text) return;
+    final sel = old.selection;
+    _adjusting = true;
+    try {
+      _text.value = TextEditingValue(
+        text: tidied,
+        selection: sel.isValid
+            ? TextSelection(
+                baseOffset: keepLine(old.text, tidied, sel.baseOffset),
+                extentOffset: keepLine(old.text, tidied, sel.extentOffset),
+              )
+            : sel,
+      );
+    } finally {
+      _adjusting = false;
     }
   }
 
@@ -1281,7 +1333,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   );
 
   Widget _content(bool checklist) {
-    if (checklist) return ChecklistEditor(controller: _text);
+    if (checklist) return ChecklistEditor(controller: _text, listMarker: _listMarker);
     if (_preview) {
       return GestureDetector(onDoubleTap: () => setState(() => _preview = false), child: _previewOf(_text.text));
     }
@@ -1306,7 +1358,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           textCapitalization: TextCapitalization.sentences,
           textAlignVertical: TextAlignVertical.top,
           style: theme.textTheme.bodyLarge,
-          inputFormatters: [TextInputFormatter.withFunction(keepTableAligned)],
+          inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
           // Images the keyboard inserts, like screenshots from its
           // clipboard.
           contentInsertionConfiguration: android
@@ -1407,7 +1459,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (_inTable && !_zen) TextFieldTapRegion(child: _TableBar(controller: _text)),
         if (!_zen)
           TextFieldTapRegion(
-            child: _Toolbar(controller: _text, undo: _undo, onImage: _pickImages, onNoteLink: _insertNoteLink),
+            child: _Toolbar(
+              controller: _text,
+              undo: _undo,
+              listMarker: _listMarker,
+              onImage: _pickImages,
+              onNoteLink: _insertNoteLink,
+            ),
           ),
       ],
     );
@@ -1479,10 +1537,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.controller, required this.undo, required this.onImage, required this.onNoteLink});
+  const _Toolbar({
+    required this.controller,
+    required this.undo,
+    required this.listMarker,
+    required this.onImage,
+    required this.onNoteLink,
+  });
 
   final MarkdownController controller;
   final UndoHistoryController undo;
+
+  /// "-", "*" or "+".
+  final String listMarker;
   final VoidCallback onImage, onNoteLink;
 
   @override
@@ -1521,8 +1588,8 @@ class _Toolbar extends StatelessWidget {
               button(Icons.format_bold, 'Bold', () => controller.wrap('**')),
               button(Icons.format_italic, 'Italic', () => controller.wrap('*')),
               button(Icons.format_strikethrough, 'Strikethrough', () => controller.wrap('~~')),
-              button(Icons.check_box_outlined, 'Checkbox', () => controller.toggleLinePrefix('- [ ] ')),
-              button(Icons.format_list_bulleted, 'List', () => controller.toggleLinePrefix('- ')),
+              button(Icons.check_box_outlined, 'Checkbox', () => controller.toggleLinePrefix('$listMarker [ ] ')),
+              button(Icons.format_list_bulleted, 'List', () => controller.toggleLinePrefix('$listMarker ')),
               button(Icons.format_list_numbered, 'Numbered list', () => controller.toggleLinePrefix('1. ')),
               button(Icons.format_indent_increase, 'Indent list item (Tab)', () => controller.indentList()),
               button(

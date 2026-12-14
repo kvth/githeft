@@ -39,6 +39,19 @@ service Githeft {
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
   // Moves a folder with everything in it to the trash.
   rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+  // The settings a folder's .githeft.yaml sets for the notes in it and its
+  // subfolders, and those it inherits.
+  rpc GetFolderSettings(GetFolderSettingsRequest) returns (GetFolderSettingsResponse);
+  rpc SetFolderSettings(SetFolderSettingsRequest) returns (GetFolderSettingsResponse);
+  // A folder's .githeft.yaml as text, to edit it by hand: with a template
+  // of recommended settings when there is none, what is wrong in it, and
+  // help on every setting.
+  rpc GetSettingsFile(GetSettingsFileRequest) returns (SettingsFile);
+  // Checks a text for a .githeft.yaml without saving it.
+  rpc CheckSettingsFile(CheckSettingsFileRequest) returns (SettingsFile);
+  // Saves a .githeft.yaml as typed, in a commit; refused when it is no
+  // YAML mapping. Empty text removes the file.
+  rpc SaveSettingsFile(SaveSettingsFileRequest) returns (SettingsFile);
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
   // Renames a tag in every note, in the front matter and as #tag in the
   // text; renaming it to a tag that exists merges the two.
@@ -46,7 +59,7 @@ service Githeft {
   // Removes a tag from every note: from the front matter, and #tag in the
   // text becomes the plain word.
   rpc DeleteTag(DeleteTagRequest) returns (DeleteTagResponse);
-  // Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+  // Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
   rpc SetTagColor(SetTagColorRequest) returns (SetTagColorResponse);
   // Pins, archives or colours a note or changes its editor type, stored in
   // the front matter (pinned: true, archived: true, color: red, type:
@@ -191,10 +204,11 @@ message Notebook {
   string web_url = 12;
   string web_name = 13;
   // The note settings (new_note_name through front_matter) stay on this
-  // device. Otherwise they live in the notebook's .githeft/config.yaml and
-  // apply on every device that syncs it.
+  // device. Otherwise they live in the .githeft.yaml in the notebook's root
+  // and apply on every device that syncs it. Either way, the .githeft.yaml
+  // of a folder can change them for the notes in it.
   bool settings_on_device = 14;
-  // Responses: the notebook has a .githeft/config.yaml.
+  // Responses: the notebook has a .githeft.yaml in its root.
   bool has_shared_settings = 15;
 }
 
@@ -439,6 +453,132 @@ message Note {
   repeated string conflict_copies = 7;
   // For a conflict copy: the note it is a copy of, when that still exists.
   string conflict_of = 8;
+  // How the editor writes this note.
+  EditorSettings editor = 9;
+}
+
+// How the editor writes notes: the defaults, then .editorconfig, then the
+// .githeft.yaml files from the notebook's root down to the note's folder,
+// then the githeft: key of the note's front matter. In a FolderSettings,
+// unset fields are inherited; in a Note, unset fields leave the text as it
+// is.
+message EditorSettings {
+  // Keep tables lined up while typing (default true).
+  optional bool align_tables = 1;
+  // On saving, line up every table (with align_tables) and write bullets
+  // with list_marker.
+  optional bool format_on_save = 2;
+  // "-", "*" or "+": the bullet of new lists and, with format_on_save, of
+  // every list.
+  optional string list_marker = 3;
+  // On saving, remove spaces at the ends of lines, except a Markdown line
+  // break.
+  optional bool trim_trailing_whitespace = 4;
+  // On saving, end the note with a line break (true) or without one.
+  optional bool final_newline = 5;
+  // What Tab inserts outside lists and tables: a tab or indent_size
+  // spaces (default 4).
+  optional bool indent_with_tabs = 6;
+  optional int32 indent_size = 7;
+}
+
+// What a .githeft.yaml sets for the notes in its folder and below. Unset
+// fields are inherited from the folders above.
+message FolderSettings {
+  optional NewNoteName new_note_name = 1;
+  optional TitleFrom title_from = 2;
+  optional bool front_matter_disabled = 3;
+  optional string created_key = 4;
+  optional string modified_key = 5;
+  optional string tags_key = 6;
+  optional DateFormat date_format = 7;
+  optional string extra_front_matter = 8;
+  EditorSettings editor = 9;
+}
+
+message GetFolderSettingsRequest {
+  string notebook_id = 1;
+  // "" is the notebook's root.
+  string folder = 2;
+}
+
+message GetFolderSettingsResponse {
+  // What the folder's own .githeft.yaml sets.
+  FolderSettings own = 1;
+  // What applies without it: the defaults, .editorconfig (for a note
+  // named like a new one) and the folders above, all fields set but those
+  // of EditorSettings that leave the text as it is.
+  FolderSettings inherited = 2;
+  // For the fields of inherited: the file that sets it, by the field's key
+  // in .githeft.yaml (like "titleFrom", "frontMatter.dateFormat",
+  // "editor.alignTables"). Missing for the defaults.
+  map<string, string> inherited_from = 3;
+}
+
+message GetSettingsFileRequest {
+  string notebook_id = 1;
+  // "" is the notebook's root.
+  string folder = 2;
+}
+
+message SaveSettingsFileRequest {
+  string notebook_id = 1;
+  string folder = 2;
+  string text = 3;
+}
+
+message CheckSettingsFileRequest {
+  string notebook_id = 1;
+  string folder = 2;
+  string text = 3;
+}
+
+message SettingsFile {
+  string folder = 1;
+  // The file's path in the notebook, like "journal/.githeft.yaml".
+  string path = 2;
+  // The file, or a template of recommended settings when it does not
+  // exist yet.
+  string text = 3;
+  bool exists = 4;
+  // What is wrong in text; saving still works unless it is no YAML.
+  repeated SettingsProblem problems = 5;
+  // Every setting a .githeft.yaml can have, for help while typing.
+  repeated SettingsKey keys = 6;
+}
+
+message SettingsProblem {
+  // 1-based; 0 for the whole file.
+  int32 line = 1;
+  // The setting, like "editor.listMarker".
+  string key = 2;
+  string message = 3;
+  // The app cannot read the file at all; it cannot be saved.
+  bool fatal = 4;
+}
+
+message SettingsKey {
+  // Like "editor.listMarker"; a section like "editor" has settings below it.
+  string key = 1;
+  bool section = 2;
+  string help = 3;
+  // The values it can have, when there are few.
+  repeated string values = 4;
+  // What applies without it; empty when the text is left as it is.
+  string default_value = 5;
+  // A recommended value, as YAML.
+  string example = 6;
+  // Only read from the notebook's root .githeft.yaml.
+  bool root_only = 7;
+}
+
+message SetFolderSettingsRequest {
+  string notebook_id = 1;
+  string folder = 2;
+  // Replaces what the folder's .githeft.yaml sets; the file goes when it
+  // sets nothing any more. For the root, only the editor settings: the
+  // others are the notebook's (UpdateNotebook).
+  FolderSettings settings = 3;
 }
 
 message GetNoteRequest {

@@ -342,3 +342,32 @@ String newTable({int columns = 3, int rows = 2}) {
   final row = '| ${List.filled(columns, '        ').join(' | ')} |';
   return [header, delimiter, for (var r = 0; r < rows; r++) row].join('\n');
 }
+
+/// [text] with every table lined up, but those starting on a line that
+/// [keep] says to leave as it is.
+String lineUpTables(String text, {bool Function(int line)? keep}) {
+  var lines = text.split('\n');
+  var start = 0;
+  for (var i = 0; i + 1 < lines.length; i++) {
+    final line = lines[i];
+    if ((keep?.call(i) ?? false) || !_hasPipe(line) || !_isDelimiter(lines[i + 1])) {
+      start += line.length + 1;
+      continue;
+    }
+    final t = MarkdownTable.at(text, start);
+    if (t == null || t.start != start) {
+      start += line.length + 1;
+      continue;
+    }
+    final (table, _) = t._format();
+    text = text.replaceRange(t.start, t.end, table);
+    lines = text.split('\n');
+    // On after the table, whose lines stay as many.
+    final rows = '\n'.allMatches(table).length;
+    for (var j = i; j <= i + rows; j++) {
+      start += lines[j].length + 1;
+    }
+    i += rows;
+  }
+  return text;
+}

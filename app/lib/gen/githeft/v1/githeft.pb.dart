@@ -446,8 +446,9 @@ class Notebook extends $pb.GeneratedMessage {
   void clearWebName() => $_clearField(13);
 
   /// The note settings (new_note_name through front_matter) stay on this
-  /// device. Otherwise they live in the notebook's .githeft/config.yaml and
-  /// apply on every device that syncs it.
+  /// device. Otherwise they live in the .githeft.yaml in the notebook's root
+  /// and apply on every device that syncs it. Either way, the .githeft.yaml
+  /// of a folder can change them for the notes in it.
   @$pb.TagNumber(14)
   $core.bool get settingsOnDevice => $_getBF(13);
   @$pb.TagNumber(14)
@@ -457,7 +458,7 @@ class Notebook extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   void clearSettingsOnDevice() => $_clearField(14);
 
-  /// Responses: the notebook has a .githeft/config.yaml.
+  /// Responses: the notebook has a .githeft.yaml in its root.
   @$pb.TagNumber(15)
   $core.bool get hasSharedSettings => $_getBF(14);
   @$pb.TagNumber(15)
@@ -2125,6 +2126,7 @@ class Note extends $pb.GeneratedMessage {
     $core.String? webUrl,
     $core.Iterable<$core.String>? conflictCopies,
     $core.String? conflictOf,
+    EditorSettings? editor,
   }) {
     final result = Note._();
     if (summary != null) result.summary = summary;
@@ -2135,6 +2137,7 @@ class Note extends $pb.GeneratedMessage {
     if (webUrl != null) result.webUrl = webUrl;
     if (conflictCopies != null) result.conflictCopies.addAll(conflictCopies);
     if (conflictOf != null) result.conflictOf = conflictOf;
+    if (editor != null) result.editor = editor;
     return result;
   }
 
@@ -2160,6 +2163,8 @@ class Note extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'webUrl')
     ..pPS(7, _omitFieldNames ? '' : 'conflictCopies')
     ..aOS(8, _omitFieldNames ? '' : 'conflictOf')
+    ..aOM<EditorSettings>(9, _omitFieldNames ? '' : 'editor',
+        subBuilder: EditorSettings.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2251,6 +2256,1159 @@ class Note extends $pb.GeneratedMessage {
   $core.bool hasConflictOf() => $_has(7);
   @$pb.TagNumber(8)
   void clearConflictOf() => $_clearField(8);
+
+  /// How the editor writes this note.
+  @$pb.TagNumber(9)
+  EditorSettings get editor => $_getN(8);
+  @$pb.TagNumber(9)
+  set editor(EditorSettings value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEditor() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEditor() => $_clearField(9);
+  @$pb.TagNumber(9)
+  EditorSettings ensureEditor() => $_ensure(8);
+}
+
+/// How the editor writes notes: the defaults, then .editorconfig, then the
+/// .githeft.yaml files from the notebook's root down to the note's folder,
+/// then the githeft: key of the note's front matter. In a FolderSettings,
+/// unset fields are inherited; in a Note, unset fields leave the text as it
+/// is.
+class EditorSettings extends $pb.GeneratedMessage {
+  factory EditorSettings({
+    $core.bool? alignTables,
+    $core.bool? formatOnSave,
+    $core.String? listMarker,
+    $core.bool? trimTrailingWhitespace,
+    $core.bool? finalNewline,
+    $core.bool? indentWithTabs,
+    $core.int? indentSize,
+  }) {
+    final result = EditorSettings._();
+    if (alignTables != null) result.alignTables = alignTables;
+    if (formatOnSave != null) result.formatOnSave = formatOnSave;
+    if (listMarker != null) result.listMarker = listMarker;
+    if (trimTrailingWhitespace != null)
+      result.trimTrailingWhitespace = trimTrailingWhitespace;
+    if (finalNewline != null) result.finalNewline = finalNewline;
+    if (indentWithTabs != null) result.indentWithTabs = indentWithTabs;
+    if (indentSize != null) result.indentSize = indentSize;
+    return result;
+  }
+
+  EditorSettings._();
+
+  factory EditorSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditorSettings()..mergeFromBuffer(data, registry);
+  factory EditorSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditorSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditorSettings',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: EditorSettings.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'alignTables')
+    ..aOB(2, _omitFieldNames ? '' : 'formatOnSave')
+    ..aOS(3, _omitFieldNames ? '' : 'listMarker')
+    ..aOB(4, _omitFieldNames ? '' : 'trimTrailingWhitespace')
+    ..aOB(5, _omitFieldNames ? '' : 'finalNewline')
+    ..aOB(6, _omitFieldNames ? '' : 'indentWithTabs')
+    ..aI(7, _omitFieldNames ? '' : 'indentSize')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditorSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditorSettings copyWith(void Function(EditorSettings) updates) =>
+      super.copyWith((message) => updates(message as EditorSettings))
+          as EditorSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EditorSettings() / EditorSettings.new instead')
+  static EditorSettings create() => EditorSettings._();
+  static $pb.GeneratedMessage $_createMessage() => EditorSettings._();
+  @$core.override
+  EditorSettings createEmptyInstance() => EditorSettings._();
+  @$core.pragma('dart2js:noInline')
+  static EditorSettings getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EditorSettings>(
+          EditorSettings.$_createMessage);
+  static EditorSettings? _defaultInstance;
+
+  /// Keep tables lined up while typing (default true).
+  @$pb.TagNumber(1)
+  $core.bool get alignTables => $_getBF(0);
+  @$pb.TagNumber(1)
+  set alignTables($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAlignTables() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAlignTables() => $_clearField(1);
+
+  /// On saving, line up every table (with align_tables) and write bullets
+  /// with list_marker.
+  @$pb.TagNumber(2)
+  $core.bool get formatOnSave => $_getBF(1);
+  @$pb.TagNumber(2)
+  set formatOnSave($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFormatOnSave() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFormatOnSave() => $_clearField(2);
+
+  /// "-", "*" or "+": the bullet of new lists and, with format_on_save, of
+  /// every list.
+  @$pb.TagNumber(3)
+  $core.String get listMarker => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set listMarker($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasListMarker() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearListMarker() => $_clearField(3);
+
+  /// On saving, remove spaces at the ends of lines, except a Markdown line
+  /// break.
+  @$pb.TagNumber(4)
+  $core.bool get trimTrailingWhitespace => $_getBF(3);
+  @$pb.TagNumber(4)
+  set trimTrailingWhitespace($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTrimTrailingWhitespace() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTrimTrailingWhitespace() => $_clearField(4);
+
+  /// On saving, end the note with a line break (true) or without one.
+  @$pb.TagNumber(5)
+  $core.bool get finalNewline => $_getBF(4);
+  @$pb.TagNumber(5)
+  set finalNewline($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFinalNewline() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFinalNewline() => $_clearField(5);
+
+  /// What Tab inserts outside lists and tables: a tab or indent_size
+  /// spaces (default 4).
+  @$pb.TagNumber(6)
+  $core.bool get indentWithTabs => $_getBF(5);
+  @$pb.TagNumber(6)
+  set indentWithTabs($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIndentWithTabs() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIndentWithTabs() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get indentSize => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set indentSize($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIndentSize() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIndentSize() => $_clearField(7);
+}
+
+/// What a .githeft.yaml sets for the notes in its folder and below. Unset
+/// fields are inherited from the folders above.
+class FolderSettings extends $pb.GeneratedMessage {
+  factory FolderSettings({
+    NewNoteName? newNoteName,
+    TitleFrom? titleFrom,
+    $core.bool? frontMatterDisabled,
+    $core.String? createdKey,
+    $core.String? modifiedKey,
+    $core.String? tagsKey,
+    DateFormat? dateFormat,
+    $core.String? extraFrontMatter,
+    EditorSettings? editor,
+  }) {
+    final result = FolderSettings._();
+    if (newNoteName != null) result.newNoteName = newNoteName;
+    if (titleFrom != null) result.titleFrom = titleFrom;
+    if (frontMatterDisabled != null)
+      result.frontMatterDisabled = frontMatterDisabled;
+    if (createdKey != null) result.createdKey = createdKey;
+    if (modifiedKey != null) result.modifiedKey = modifiedKey;
+    if (tagsKey != null) result.tagsKey = tagsKey;
+    if (dateFormat != null) result.dateFormat = dateFormat;
+    if (extraFrontMatter != null) result.extraFrontMatter = extraFrontMatter;
+    if (editor != null) result.editor = editor;
+    return result;
+  }
+
+  FolderSettings._();
+
+  factory FolderSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FolderSettings()..mergeFromBuffer(data, registry);
+  factory FolderSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FolderSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FolderSettings',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FolderSettings.$_createMessage)
+    ..aE<NewNoteName>(1, _omitFieldNames ? '' : 'newNoteName',
+        enumValues: NewNoteName.values)
+    ..aE<TitleFrom>(2, _omitFieldNames ? '' : 'titleFrom',
+        enumValues: TitleFrom.values)
+    ..aOB(3, _omitFieldNames ? '' : 'frontMatterDisabled')
+    ..aOS(4, _omitFieldNames ? '' : 'createdKey')
+    ..aOS(5, _omitFieldNames ? '' : 'modifiedKey')
+    ..aOS(6, _omitFieldNames ? '' : 'tagsKey')
+    ..aE<DateFormat>(7, _omitFieldNames ? '' : 'dateFormat',
+        enumValues: DateFormat.values)
+    ..aOS(8, _omitFieldNames ? '' : 'extraFrontMatter')
+    ..aOM<EditorSettings>(9, _omitFieldNames ? '' : 'editor',
+        subBuilder: EditorSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FolderSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FolderSettings copyWith(void Function(FolderSettings) updates) =>
+      super.copyWith((message) => updates(message as FolderSettings))
+          as FolderSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FolderSettings() / FolderSettings.new instead')
+  static FolderSettings create() => FolderSettings._();
+  static $pb.GeneratedMessage $_createMessage() => FolderSettings._();
+  @$core.override
+  FolderSettings createEmptyInstance() => FolderSettings._();
+  @$core.pragma('dart2js:noInline')
+  static FolderSettings getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<FolderSettings>(
+          FolderSettings.$_createMessage);
+  static FolderSettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  NewNoteName get newNoteName => $_getN(0);
+  @$pb.TagNumber(1)
+  set newNoteName(NewNoteName value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNewNoteName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNewNoteName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  TitleFrom get titleFrom => $_getN(1);
+  @$pb.TagNumber(2)
+  set titleFrom(TitleFrom value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitleFrom() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitleFrom() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get frontMatterDisabled => $_getBF(2);
+  @$pb.TagNumber(3)
+  set frontMatterDisabled($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFrontMatterDisabled() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFrontMatterDisabled() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get createdKey => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set createdKey($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreatedKey() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreatedKey() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get modifiedKey => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set modifiedKey($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasModifiedKey() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearModifiedKey() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get tagsKey => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set tagsKey($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTagsKey() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTagsKey() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  DateFormat get dateFormat => $_getN(6);
+  @$pb.TagNumber(7)
+  set dateFormat(DateFormat value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDateFormat() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDateFormat() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get extraFrontMatter => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set extraFrontMatter($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasExtraFrontMatter() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearExtraFrontMatter() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  EditorSettings get editor => $_getN(8);
+  @$pb.TagNumber(9)
+  set editor(EditorSettings value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEditor() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEditor() => $_clearField(9);
+  @$pb.TagNumber(9)
+  EditorSettings ensureEditor() => $_ensure(8);
+}
+
+class GetFolderSettingsRequest extends $pb.GeneratedMessage {
+  factory GetFolderSettingsRequest({
+    $core.String? notebookId,
+    $core.String? folder,
+  }) {
+    final result = GetFolderSettingsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (folder != null) result.folder = folder;
+    return result;
+  }
+
+  GetFolderSettingsRequest._();
+
+  factory GetFolderSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFolderSettingsRequest()..mergeFromBuffer(data, registry);
+  factory GetFolderSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFolderSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetFolderSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetFolderSettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFolderSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFolderSettingsRequest copyWith(
+          void Function(GetFolderSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetFolderSettingsRequest))
+          as GetFolderSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetFolderSettingsRequest() / GetFolderSettingsRequest.new instead')
+  static GetFolderSettingsRequest create() => GetFolderSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetFolderSettingsRequest._();
+  @$core.override
+  GetFolderSettingsRequest createEmptyInstance() =>
+      GetFolderSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetFolderSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetFolderSettingsRequest>(
+          GetFolderSettingsRequest.$_createMessage);
+  static GetFolderSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// "" is the notebook's root.
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+}
+
+class GetFolderSettingsResponse extends $pb.GeneratedMessage {
+  factory GetFolderSettingsResponse({
+    FolderSettings? own,
+    FolderSettings? inherited,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? inheritedFrom,
+  }) {
+    final result = GetFolderSettingsResponse._();
+    if (own != null) result.own = own;
+    if (inherited != null) result.inherited = inherited;
+    if (inheritedFrom != null) result.inheritedFrom.addEntries(inheritedFrom);
+    return result;
+  }
+
+  GetFolderSettingsResponse._();
+
+  factory GetFolderSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFolderSettingsResponse()..mergeFromBuffer(data, registry);
+  factory GetFolderSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFolderSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetFolderSettingsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetFolderSettingsResponse.$_createMessage)
+    ..aOM<FolderSettings>(1, _omitFieldNames ? '' : 'own',
+        subBuilder: FolderSettings.$_createMessage)
+    ..aOM<FolderSettings>(2, _omitFieldNames ? '' : 'inherited',
+        subBuilder: FolderSettings.$_createMessage)
+    ..m<$core.String, $core.String>(3, _omitFieldNames ? '' : 'inheritedFrom',
+        entryClassName: 'GetFolderSettingsResponse.InheritedFromEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('githeft.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFolderSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFolderSettingsResponse copyWith(
+          void Function(GetFolderSettingsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetFolderSettingsResponse))
+          as GetFolderSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetFolderSettingsResponse() / GetFolderSettingsResponse.new instead')
+  static GetFolderSettingsResponse create() => GetFolderSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetFolderSettingsResponse._();
+  @$core.override
+  GetFolderSettingsResponse createEmptyInstance() =>
+      GetFolderSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetFolderSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetFolderSettingsResponse>(
+          GetFolderSettingsResponse.$_createMessage);
+  static GetFolderSettingsResponse? _defaultInstance;
+
+  /// What the folder's own .githeft.yaml sets.
+  @$pb.TagNumber(1)
+  FolderSettings get own => $_getN(0);
+  @$pb.TagNumber(1)
+  set own(FolderSettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOwn() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOwn() => $_clearField(1);
+  @$pb.TagNumber(1)
+  FolderSettings ensureOwn() => $_ensure(0);
+
+  /// What applies without it: the defaults, .editorconfig (for a note
+  /// named like a new one) and the folders above, all fields set but those
+  /// of EditorSettings that leave the text as it is.
+  @$pb.TagNumber(2)
+  FolderSettings get inherited => $_getN(1);
+  @$pb.TagNumber(2)
+  set inherited(FolderSettings value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasInherited() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearInherited() => $_clearField(2);
+  @$pb.TagNumber(2)
+  FolderSettings ensureInherited() => $_ensure(1);
+
+  /// For the fields of inherited: the file that sets it, by the field's key
+  /// in .githeft.yaml (like "titleFrom", "frontMatter.dateFormat",
+  /// "editor.alignTables"). Missing for the defaults.
+  @$pb.TagNumber(3)
+  $pb.PbMap<$core.String, $core.String> get inheritedFrom => $_getMap(2);
+}
+
+class GetSettingsFileRequest extends $pb.GeneratedMessage {
+  factory GetSettingsFileRequest({
+    $core.String? notebookId,
+    $core.String? folder,
+  }) {
+    final result = GetSettingsFileRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (folder != null) result.folder = folder;
+    return result;
+  }
+
+  GetSettingsFileRequest._();
+
+  factory GetSettingsFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSettingsFileRequest()..mergeFromBuffer(data, registry);
+  factory GetSettingsFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSettingsFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetSettingsFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetSettingsFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSettingsFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSettingsFileRequest copyWith(
+          void Function(GetSettingsFileRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSettingsFileRequest))
+          as GetSettingsFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetSettingsFileRequest() / GetSettingsFileRequest.new instead')
+  static GetSettingsFileRequest create() => GetSettingsFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSettingsFileRequest._();
+  @$core.override
+  GetSettingsFileRequest createEmptyInstance() => GetSettingsFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSettingsFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSettingsFileRequest>(
+          GetSettingsFileRequest.$_createMessage);
+  static GetSettingsFileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// "" is the notebook's root.
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+}
+
+class SaveSettingsFileRequest extends $pb.GeneratedMessage {
+  factory SaveSettingsFileRequest({
+    $core.String? notebookId,
+    $core.String? folder,
+    $core.String? text,
+  }) {
+    final result = SaveSettingsFileRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (folder != null) result.folder = folder;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  SaveSettingsFileRequest._();
+
+  factory SaveSettingsFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveSettingsFileRequest()..mergeFromBuffer(data, registry);
+  factory SaveSettingsFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveSettingsFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveSettingsFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SaveSettingsFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveSettingsFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveSettingsFileRequest copyWith(
+          void Function(SaveSettingsFileRequest) updates) =>
+      super.copyWith((message) => updates(message as SaveSettingsFileRequest))
+          as SaveSettingsFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveSettingsFileRequest() / SaveSettingsFileRequest.new instead')
+  static SaveSettingsFileRequest create() => SaveSettingsFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SaveSettingsFileRequest._();
+  @$core.override
+  SaveSettingsFileRequest createEmptyInstance() => SaveSettingsFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveSettingsFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveSettingsFileRequest>(
+          SaveSettingsFileRequest.$_createMessage);
+  static SaveSettingsFileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class CheckSettingsFileRequest extends $pb.GeneratedMessage {
+  factory CheckSettingsFileRequest({
+    $core.String? notebookId,
+    $core.String? folder,
+    $core.String? text,
+  }) {
+    final result = CheckSettingsFileRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (folder != null) result.folder = folder;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  CheckSettingsFileRequest._();
+
+  factory CheckSettingsFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSettingsFileRequest()..mergeFromBuffer(data, registry);
+  factory CheckSettingsFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSettingsFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckSettingsFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CheckSettingsFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSettingsFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSettingsFileRequest copyWith(
+          void Function(CheckSettingsFileRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckSettingsFileRequest))
+          as CheckSettingsFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CheckSettingsFileRequest() / CheckSettingsFileRequest.new instead')
+  static CheckSettingsFileRequest create() => CheckSettingsFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckSettingsFileRequest._();
+  @$core.override
+  CheckSettingsFileRequest createEmptyInstance() =>
+      CheckSettingsFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckSettingsFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckSettingsFileRequest>(
+          CheckSettingsFileRequest.$_createMessage);
+  static CheckSettingsFileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class SettingsFile extends $pb.GeneratedMessage {
+  factory SettingsFile({
+    $core.String? folder,
+    $core.String? path,
+    $core.String? text,
+    $core.bool? exists,
+    $core.Iterable<SettingsProblem>? problems,
+    $core.Iterable<SettingsKey>? keys,
+  }) {
+    final result = SettingsFile._();
+    if (folder != null) result.folder = folder;
+    if (path != null) result.path = path;
+    if (text != null) result.text = text;
+    if (exists != null) result.exists = exists;
+    if (problems != null) result.problems.addAll(problems);
+    if (keys != null) result.keys.addAll(keys);
+    return result;
+  }
+
+  SettingsFile._();
+
+  factory SettingsFile.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsFile()..mergeFromBuffer(data, registry);
+  factory SettingsFile.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsFile()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsFile',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SettingsFile.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'folder')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aOB(4, _omitFieldNames ? '' : 'exists')
+    ..pPM<SettingsProblem>(5, _omitFieldNames ? '' : 'problems',
+        subBuilder: SettingsProblem.$_createMessage)
+    ..pPM<SettingsKey>(6, _omitFieldNames ? '' : 'keys',
+        subBuilder: SettingsKey.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsFile clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsFile copyWith(void Function(SettingsFile) updates) =>
+      super.copyWith((message) => updates(message as SettingsFile))
+          as SettingsFile;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsFile() / SettingsFile.new instead')
+  static SettingsFile create() => SettingsFile._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsFile._();
+  @$core.override
+  SettingsFile createEmptyInstance() => SettingsFile._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsFile getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsFile>(
+          SettingsFile.$_createMessage);
+  static SettingsFile? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get folder => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set folder($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFolder() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFolder() => $_clearField(1);
+
+  /// The file's path in the notebook, like "journal/.githeft.yaml".
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// The file, or a template of recommended settings when it does not
+  /// exist yet.
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get exists => $_getBF(3);
+  @$pb.TagNumber(4)
+  set exists($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasExists() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearExists() => $_clearField(4);
+
+  /// What is wrong in text; saving still works unless it is no YAML.
+  @$pb.TagNumber(5)
+  $pb.PbList<SettingsProblem> get problems => $_getList(4);
+
+  /// Every setting a .githeft.yaml can have, for help while typing.
+  @$pb.TagNumber(6)
+  $pb.PbList<SettingsKey> get keys => $_getList(5);
+}
+
+class SettingsProblem extends $pb.GeneratedMessage {
+  factory SettingsProblem({
+    $core.int? line,
+    $core.String? key,
+    $core.String? message,
+    $core.bool? fatal,
+  }) {
+    final result = SettingsProblem._();
+    if (line != null) result.line = line;
+    if (key != null) result.key = key;
+    if (message != null) result.message = message;
+    if (fatal != null) result.fatal = fatal;
+    return result;
+  }
+
+  SettingsProblem._();
+
+  factory SettingsProblem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsProblem()..mergeFromBuffer(data, registry);
+  factory SettingsProblem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsProblem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsProblem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SettingsProblem.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'line')
+    ..aOS(2, _omitFieldNames ? '' : 'key')
+    ..aOS(3, _omitFieldNames ? '' : 'message')
+    ..aOB(4, _omitFieldNames ? '' : 'fatal')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsProblem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsProblem copyWith(void Function(SettingsProblem) updates) =>
+      super.copyWith((message) => updates(message as SettingsProblem))
+          as SettingsProblem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsProblem() / SettingsProblem.new instead')
+  static SettingsProblem create() => SettingsProblem._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsProblem._();
+  @$core.override
+  SettingsProblem createEmptyInstance() => SettingsProblem._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsProblem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsProblem>(
+          SettingsProblem.$_createMessage);
+  static SettingsProblem? _defaultInstance;
+
+  /// 1-based; 0 for the whole file.
+  @$pb.TagNumber(1)
+  $core.int get line => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set line($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLine() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLine() => $_clearField(1);
+
+  /// The setting, like "editor.listMarker".
+  @$pb.TagNumber(2)
+  $core.String get key => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set key($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKey() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get message => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set message($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessage() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessage() => $_clearField(3);
+
+  /// The app cannot read the file at all; it cannot be saved.
+  @$pb.TagNumber(4)
+  $core.bool get fatal => $_getBF(3);
+  @$pb.TagNumber(4)
+  set fatal($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFatal() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFatal() => $_clearField(4);
+}
+
+class SettingsKey extends $pb.GeneratedMessage {
+  factory SettingsKey({
+    $core.String? key,
+    $core.bool? section,
+    $core.String? help,
+    $core.Iterable<$core.String>? values,
+    $core.String? defaultValue,
+    $core.String? example,
+    $core.bool? rootOnly,
+  }) {
+    final result = SettingsKey._();
+    if (key != null) result.key = key;
+    if (section != null) result.section = section;
+    if (help != null) result.help = help;
+    if (values != null) result.values.addAll(values);
+    if (defaultValue != null) result.defaultValue = defaultValue;
+    if (example != null) result.example = example;
+    if (rootOnly != null) result.rootOnly = rootOnly;
+    return result;
+  }
+
+  SettingsKey._();
+
+  factory SettingsKey.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsKey()..mergeFromBuffer(data, registry);
+  factory SettingsKey.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SettingsKey()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SettingsKey',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SettingsKey.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..aOB(2, _omitFieldNames ? '' : 'section')
+    ..aOS(3, _omitFieldNames ? '' : 'help')
+    ..pPS(4, _omitFieldNames ? '' : 'values')
+    ..aOS(5, _omitFieldNames ? '' : 'defaultValue')
+    ..aOS(6, _omitFieldNames ? '' : 'example')
+    ..aOB(7, _omitFieldNames ? '' : 'rootOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsKey clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SettingsKey copyWith(void Function(SettingsKey) updates) =>
+      super.copyWith((message) => updates(message as SettingsKey))
+          as SettingsKey;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SettingsKey() / SettingsKey.new instead')
+  static SettingsKey create() => SettingsKey._();
+  static $pb.GeneratedMessage $_createMessage() => SettingsKey._();
+  @$core.override
+  SettingsKey createEmptyInstance() => SettingsKey._();
+  @$core.pragma('dart2js:noInline')
+  static SettingsKey getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SettingsKey>(
+          SettingsKey.$_createMessage);
+  static SettingsKey? _defaultInstance;
+
+  /// Like "editor.listMarker"; a section like "editor" has settings below it.
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get section => $_getBF(1);
+  @$pb.TagNumber(2)
+  set section($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSection() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSection() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get help => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set help($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHelp() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHelp() => $_clearField(3);
+
+  /// The values it can have, when there are few.
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get values => $_getList(3);
+
+  /// What applies without it; empty when the text is left as it is.
+  @$pb.TagNumber(5)
+  $core.String get defaultValue => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set defaultValue($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDefaultValue() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDefaultValue() => $_clearField(5);
+
+  /// A recommended value, as YAML.
+  @$pb.TagNumber(6)
+  $core.String get example => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set example($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExample() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExample() => $_clearField(6);
+
+  /// Only read from the notebook's root .githeft.yaml.
+  @$pb.TagNumber(7)
+  $core.bool get rootOnly => $_getBF(6);
+  @$pb.TagNumber(7)
+  set rootOnly($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRootOnly() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRootOnly() => $_clearField(7);
+}
+
+class SetFolderSettingsRequest extends $pb.GeneratedMessage {
+  factory SetFolderSettingsRequest({
+    $core.String? notebookId,
+    $core.String? folder,
+    FolderSettings? settings,
+  }) {
+    final result = SetFolderSettingsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (folder != null) result.folder = folder;
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  SetFolderSettingsRequest._();
+
+  factory SetFolderSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetFolderSettingsRequest()..mergeFromBuffer(data, registry);
+  factory SetFolderSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetFolderSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetFolderSettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SetFolderSettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..aOM<FolderSettings>(3, _omitFieldNames ? '' : 'settings',
+        subBuilder: FolderSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetFolderSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetFolderSettingsRequest copyWith(
+          void Function(SetFolderSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as SetFolderSettingsRequest))
+          as SetFolderSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetFolderSettingsRequest() / SetFolderSettingsRequest.new instead')
+  static SetFolderSettingsRequest create() => SetFolderSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetFolderSettingsRequest._();
+  @$core.override
+  SetFolderSettingsRequest createEmptyInstance() =>
+      SetFolderSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetFolderSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetFolderSettingsRequest>(
+          SetFolderSettingsRequest.$_createMessage);
+  static SetFolderSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+
+  /// Replaces what the folder's .githeft.yaml sets; the file goes when it
+  /// sets nothing any more. For the root, only the editor settings: the
+  /// others are the notebook's (UpdateNotebook).
+  @$pb.TagNumber(3)
+  FolderSettings get settings => $_getN(2);
+  @$pb.TagNumber(3)
+  set settings(FolderSettings value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSettings() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSettings() => $_clearField(3);
+  @$pb.TagNumber(3)
+  FolderSettings ensureSettings() => $_ensure(2);
 }
 
 class GetNoteRequest extends $pb.GeneratedMessage {

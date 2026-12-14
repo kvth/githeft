@@ -31,7 +31,7 @@ func (b *book) index(nb config.Notebook) ([]indexed, error) {
 	var all []indexed
 	opts := noteOptions(nb)
 	err := walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-		if info, err := b.cache.get(rel, full, fi, opts); err == nil {
+		if info, err := b.cache.get(rel, full, fi, opts(rel)); err == nil {
 			all = append(all, indexed{rel, info})
 		}
 	}, nil)

@@ -806,6 +806,14 @@ const Note$json = {
     {'1': 'web_url', '3': 6, '4': 1, '5': 9, '10': 'webUrl'},
     {'1': 'conflict_copies', '3': 7, '4': 3, '5': 9, '10': 'conflictCopies'},
     {'1': 'conflict_of', '3': 8, '4': 1, '5': 9, '10': 'conflictOf'},
+    {
+      '1': 'editor',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.EditorSettings',
+      '10': 'editor'
+    },
   ],
 };
 
@@ -815,7 +823,421 @@ final $typed_data.Uint8List noteDescriptor = $convert.base64Decode(
     'J5EhIKBGJvZHkYAiABKAlSBGJvZHkSEAoDcmF3GAMgASgJUgNyYXcSGgoIcmV2aXNpb24YBCAB'
     'KAlSCHJldmlzaW9uEioKEWZyb250X21hdHRlcl90YWdzGAUgAygJUg9mcm9udE1hdHRlclRhZ3'
     'MSFwoHd2ViX3VybBgGIAEoCVIGd2ViVXJsEicKD2NvbmZsaWN0X2NvcGllcxgHIAMoCVIOY29u'
-    'ZmxpY3RDb3BpZXMSHwoLY29uZmxpY3Rfb2YYCCABKAlSCmNvbmZsaWN0T2Y=');
+    'ZmxpY3RDb3BpZXMSHwoLY29uZmxpY3Rfb2YYCCABKAlSCmNvbmZsaWN0T2YSMgoGZWRpdG9yGA'
+    'kgASgLMhouZ2l0aGVmdC52MS5FZGl0b3JTZXR0aW5nc1IGZWRpdG9y');
+
+@$core.Deprecated('Use editorSettingsDescriptor instead')
+const EditorSettings$json = {
+  '1': 'EditorSettings',
+  '2': [
+    {
+      '1': 'align_tables',
+      '3': 1,
+      '4': 1,
+      '5': 8,
+      '9': 0,
+      '10': 'alignTables',
+      '17': true
+    },
+    {
+      '1': 'format_on_save',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'formatOnSave',
+      '17': true
+    },
+    {
+      '1': 'list_marker',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '9': 2,
+      '10': 'listMarker',
+      '17': true
+    },
+    {
+      '1': 'trim_trailing_whitespace',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '9': 3,
+      '10': 'trimTrailingWhitespace',
+      '17': true
+    },
+    {
+      '1': 'final_newline',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 4,
+      '10': 'finalNewline',
+      '17': true
+    },
+    {
+      '1': 'indent_with_tabs',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '9': 5,
+      '10': 'indentWithTabs',
+      '17': true
+    },
+    {
+      '1': 'indent_size',
+      '3': 7,
+      '4': 1,
+      '5': 5,
+      '9': 6,
+      '10': 'indentSize',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_align_tables'},
+    {'1': '_format_on_save'},
+    {'1': '_list_marker'},
+    {'1': '_trim_trailing_whitespace'},
+    {'1': '_final_newline'},
+    {'1': '_indent_with_tabs'},
+    {'1': '_indent_size'},
+  ],
+};
+
+/// Descriptor for `EditorSettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List editorSettingsDescriptor = $convert.base64Decode(
+    'Cg5FZGl0b3JTZXR0aW5ncxImCgxhbGlnbl90YWJsZXMYASABKAhIAFILYWxpZ25UYWJsZXOIAQ'
+    'ESKQoOZm9ybWF0X29uX3NhdmUYAiABKAhIAVIMZm9ybWF0T25TYXZliAEBEiQKC2xpc3RfbWFy'
+    'a2VyGAMgASgJSAJSCmxpc3RNYXJrZXKIAQESPQoYdHJpbV90cmFpbGluZ193aGl0ZXNwYWNlGA'
+    'QgASgISANSFnRyaW1UcmFpbGluZ1doaXRlc3BhY2WIAQESKAoNZmluYWxfbmV3bGluZRgFIAEo'
+    'CEgEUgxmaW5hbE5ld2xpbmWIAQESLQoQaW5kZW50X3dpdGhfdGFicxgGIAEoCEgFUg5pbmRlbn'
+    'RXaXRoVGFic4gBARIkCgtpbmRlbnRfc2l6ZRgHIAEoBUgGUgppbmRlbnRTaXpliAEBQg8KDV9h'
+    'bGlnbl90YWJsZXNCEQoPX2Zvcm1hdF9vbl9zYXZlQg4KDF9saXN0X21hcmtlckIbChlfdHJpbV'
+    '90cmFpbGluZ193aGl0ZXNwYWNlQhAKDl9maW5hbF9uZXdsaW5lQhMKEV9pbmRlbnRfd2l0aF90'
+    'YWJzQg4KDF9pbmRlbnRfc2l6ZQ==');
+
+@$core.Deprecated('Use folderSettingsDescriptor instead')
+const FolderSettings$json = {
+  '1': 'FolderSettings',
+  '2': [
+    {
+      '1': 'new_note_name',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.NewNoteName',
+      '9': 0,
+      '10': 'newNoteName',
+      '17': true
+    },
+    {
+      '1': 'title_from',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.TitleFrom',
+      '9': 1,
+      '10': 'titleFrom',
+      '17': true
+    },
+    {
+      '1': 'front_matter_disabled',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '9': 2,
+      '10': 'frontMatterDisabled',
+      '17': true
+    },
+    {
+      '1': 'created_key',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'createdKey',
+      '17': true
+    },
+    {
+      '1': 'modified_key',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '9': 4,
+      '10': 'modifiedKey',
+      '17': true
+    },
+    {
+      '1': 'tags_key',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '9': 5,
+      '10': 'tagsKey',
+      '17': true
+    },
+    {
+      '1': 'date_format',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.DateFormat',
+      '9': 6,
+      '10': 'dateFormat',
+      '17': true
+    },
+    {
+      '1': 'extra_front_matter',
+      '3': 8,
+      '4': 1,
+      '5': 9,
+      '9': 7,
+      '10': 'extraFrontMatter',
+      '17': true
+    },
+    {
+      '1': 'editor',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.EditorSettings',
+      '10': 'editor'
+    },
+  ],
+  '8': [
+    {'1': '_new_note_name'},
+    {'1': '_title_from'},
+    {'1': '_front_matter_disabled'},
+    {'1': '_created_key'},
+    {'1': '_modified_key'},
+    {'1': '_tags_key'},
+    {'1': '_date_format'},
+    {'1': '_extra_front_matter'},
+  ],
+};
+
+/// Descriptor for `FolderSettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List folderSettingsDescriptor = $convert.base64Decode(
+    'Cg5Gb2xkZXJTZXR0aW5ncxJACg1uZXdfbm90ZV9uYW1lGAEgASgOMhcuZ2l0aGVmdC52MS5OZX'
+    'dOb3RlTmFtZUgAUgtuZXdOb3RlTmFtZYgBARI5Cgp0aXRsZV9mcm9tGAIgASgOMhUuZ2l0aGVm'
+    'dC52MS5UaXRsZUZyb21IAVIJdGl0bGVGcm9tiAEBEjcKFWZyb250X21hdHRlcl9kaXNhYmxlZB'
+    'gDIAEoCEgCUhNmcm9udE1hdHRlckRpc2FibGVkiAEBEiQKC2NyZWF0ZWRfa2V5GAQgASgJSANS'
+    'CmNyZWF0ZWRLZXmIAQESJgoMbW9kaWZpZWRfa2V5GAUgASgJSARSC21vZGlmaWVkS2V5iAEBEh'
+    '4KCHRhZ3Nfa2V5GAYgASgJSAVSB3RhZ3NLZXmIAQESPAoLZGF0ZV9mb3JtYXQYByABKA4yFi5n'
+    'aXRoZWZ0LnYxLkRhdGVGb3JtYXRIBlIKZGF0ZUZvcm1hdIgBARIxChJleHRyYV9mcm9udF9tYX'
+    'R0ZXIYCCABKAlIB1IQZXh0cmFGcm9udE1hdHRlcogBARIyCgZlZGl0b3IYCSABKAsyGi5naXRo'
+    'ZWZ0LnYxLkVkaXRvclNldHRpbmdzUgZlZGl0b3JCEAoOX25ld19ub3RlX25hbWVCDQoLX3RpdG'
+    'xlX2Zyb21CGAoWX2Zyb250X21hdHRlcl9kaXNhYmxlZEIOCgxfY3JlYXRlZF9rZXlCDwoNX21v'
+    'ZGlmaWVkX2tleUILCglfdGFnc19rZXlCDgoMX2RhdGVfZm9ybWF0QhUKE19leHRyYV9mcm9udF'
+    '9tYXR0ZXI=');
+
+@$core.Deprecated('Use getFolderSettingsRequestDescriptor instead')
+const GetFolderSettingsRequest$json = {
+  '1': 'GetFolderSettingsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'folder', '3': 2, '4': 1, '5': 9, '10': 'folder'},
+  ],
+};
+
+/// Descriptor for `GetFolderSettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getFolderSettingsRequestDescriptor =
+    $convert.base64Decode(
+        'ChhHZXRGb2xkZXJTZXR0aW5nc1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib2'
+        '9rSWQSFgoGZm9sZGVyGAIgASgJUgZmb2xkZXI=');
+
+@$core.Deprecated('Use getFolderSettingsResponseDescriptor instead')
+const GetFolderSettingsResponse$json = {
+  '1': 'GetFolderSettingsResponse',
+  '2': [
+    {
+      '1': 'own',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.FolderSettings',
+      '10': 'own'
+    },
+    {
+      '1': 'inherited',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.FolderSettings',
+      '10': 'inherited'
+    },
+    {
+      '1': 'inherited_from',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.GetFolderSettingsResponse.InheritedFromEntry',
+      '10': 'inheritedFrom'
+    },
+  ],
+  '3': [GetFolderSettingsResponse_InheritedFromEntry$json],
+};
+
+@$core.Deprecated('Use getFolderSettingsResponseDescriptor instead')
+const GetFolderSettingsResponse_InheritedFromEntry$json = {
+  '1': 'InheritedFromEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `GetFolderSettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getFolderSettingsResponseDescriptor = $convert.base64Decode(
+    'ChlHZXRGb2xkZXJTZXR0aW5nc1Jlc3BvbnNlEiwKA293bhgBIAEoCzIaLmdpdGhlZnQudjEuRm'
+    '9sZGVyU2V0dGluZ3NSA293bhI4Cglpbmhlcml0ZWQYAiABKAsyGi5naXRoZWZ0LnYxLkZvbGRl'
+    'clNldHRpbmdzUglpbmhlcml0ZWQSXwoOaW5oZXJpdGVkX2Zyb20YAyADKAsyOC5naXRoZWZ0Ln'
+    'YxLkdldEZvbGRlclNldHRpbmdzUmVzcG9uc2UuSW5oZXJpdGVkRnJvbUVudHJ5Ug1pbmhlcml0'
+    'ZWRGcm9tGkAKEkluaGVyaXRlZEZyb21FbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZR'
+    'gCIAEoCVIFdmFsdWU6AjgB');
+
+@$core.Deprecated('Use getSettingsFileRequestDescriptor instead')
+const GetSettingsFileRequest$json = {
+  '1': 'GetSettingsFileRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'folder', '3': 2, '4': 1, '5': 9, '10': 'folder'},
+  ],
+};
+
+/// Descriptor for `GetSettingsFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSettingsFileRequestDescriptor =
+    $convert.base64Decode(
+        'ChZHZXRTZXR0aW5nc0ZpbGVSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0'
+        'lkEhYKBmZvbGRlchgCIAEoCVIGZm9sZGVy');
+
+@$core.Deprecated('Use saveSettingsFileRequestDescriptor instead')
+const SaveSettingsFileRequest$json = {
+  '1': 'SaveSettingsFileRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'folder', '3': 2, '4': 1, '5': 9, '10': 'folder'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `SaveSettingsFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveSettingsFileRequestDescriptor =
+    $convert.base64Decode(
+        'ChdTYXZlU2V0dGluZ3NGaWxlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2'
+        'tJZBIWCgZmb2xkZXIYAiABKAlSBmZvbGRlchISCgR0ZXh0GAMgASgJUgR0ZXh0');
+
+@$core.Deprecated('Use checkSettingsFileRequestDescriptor instead')
+const CheckSettingsFileRequest$json = {
+  '1': 'CheckSettingsFileRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'folder', '3': 2, '4': 1, '5': 9, '10': 'folder'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `CheckSettingsFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkSettingsFileRequestDescriptor =
+    $convert.base64Decode(
+        'ChhDaGVja1NldHRpbmdzRmlsZVJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib2'
+        '9rSWQSFgoGZm9sZGVyGAIgASgJUgZmb2xkZXISEgoEdGV4dBgDIAEoCVIEdGV4dA==');
+
+@$core.Deprecated('Use settingsFileDescriptor instead')
+const SettingsFile$json = {
+  '1': 'SettingsFile',
+  '2': [
+    {'1': 'folder', '3': 1, '4': 1, '5': 9, '10': 'folder'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'exists', '3': 4, '4': 1, '5': 8, '10': 'exists'},
+    {
+      '1': 'problems',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.SettingsProblem',
+      '10': 'problems'
+    },
+    {
+      '1': 'keys',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.SettingsKey',
+      '10': 'keys'
+    },
+  ],
+};
+
+/// Descriptor for `SettingsFile`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsFileDescriptor = $convert.base64Decode(
+    'CgxTZXR0aW5nc0ZpbGUSFgoGZm9sZGVyGAEgASgJUgZmb2xkZXISEgoEcGF0aBgCIAEoCVIEcG'
+    'F0aBISCgR0ZXh0GAMgASgJUgR0ZXh0EhYKBmV4aXN0cxgEIAEoCFIGZXhpc3RzEjcKCHByb2Js'
+    'ZW1zGAUgAygLMhsuZ2l0aGVmdC52MS5TZXR0aW5nc1Byb2JsZW1SCHByb2JsZW1zEisKBGtleX'
+    'MYBiADKAsyFy5naXRoZWZ0LnYxLlNldHRpbmdzS2V5UgRrZXlz');
+
+@$core.Deprecated('Use settingsProblemDescriptor instead')
+const SettingsProblem$json = {
+  '1': 'SettingsProblem',
+  '2': [
+    {'1': 'line', '3': 1, '4': 1, '5': 5, '10': 'line'},
+    {'1': 'key', '3': 2, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
+    {'1': 'fatal', '3': 4, '4': 1, '5': 8, '10': 'fatal'},
+  ],
+};
+
+/// Descriptor for `SettingsProblem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsProblemDescriptor = $convert.base64Decode(
+    'Cg9TZXR0aW5nc1Byb2JsZW0SEgoEbGluZRgBIAEoBVIEbGluZRIQCgNrZXkYAiABKAlSA2tleR'
+    'IYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdlEhQKBWZhdGFsGAQgASgIUgVmYXRhbA==');
+
+@$core.Deprecated('Use settingsKeyDescriptor instead')
+const SettingsKey$json = {
+  '1': 'SettingsKey',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'section', '3': 2, '4': 1, '5': 8, '10': 'section'},
+    {'1': 'help', '3': 3, '4': 1, '5': 9, '10': 'help'},
+    {'1': 'values', '3': 4, '4': 3, '5': 9, '10': 'values'},
+    {'1': 'default_value', '3': 5, '4': 1, '5': 9, '10': 'defaultValue'},
+    {'1': 'example', '3': 6, '4': 1, '5': 9, '10': 'example'},
+    {'1': 'root_only', '3': 7, '4': 1, '5': 8, '10': 'rootOnly'},
+  ],
+};
+
+/// Descriptor for `SettingsKey`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List settingsKeyDescriptor = $convert.base64Decode(
+    'CgtTZXR0aW5nc0tleRIQCgNrZXkYASABKAlSA2tleRIYCgdzZWN0aW9uGAIgASgIUgdzZWN0aW'
+    '9uEhIKBGhlbHAYAyABKAlSBGhlbHASFgoGdmFsdWVzGAQgAygJUgZ2YWx1ZXMSIwoNZGVmYXVs'
+    'dF92YWx1ZRgFIAEoCVIMZGVmYXVsdFZhbHVlEhgKB2V4YW1wbGUYBiABKAlSB2V4YW1wbGUSGw'
+    'oJcm9vdF9vbmx5GAcgASgIUghyb290T25seQ==');
+
+@$core.Deprecated('Use setFolderSettingsRequestDescriptor instead')
+const SetFolderSettingsRequest$json = {
+  '1': 'SetFolderSettingsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'folder', '3': 2, '4': 1, '5': 9, '10': 'folder'},
+    {
+      '1': 'settings',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.FolderSettings',
+      '10': 'settings'
+    },
+  ],
+};
+
+/// Descriptor for `SetFolderSettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setFolderSettingsRequestDescriptor = $convert.base64Decode(
+    'ChhTZXRGb2xkZXJTZXR0aW5nc1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib2'
+    '9rSWQSFgoGZm9sZGVyGAIgASgJUgZmb2xkZXISNgoIc2V0dGluZ3MYAyABKAsyGi5naXRoZWZ0'
+    'LnYxLkZvbGRlclNldHRpbmdzUghzZXR0aW5ncw==');
 
 @$core.Deprecated('Use getNoteRequestDescriptor instead')
 const GetNoteRequest$json = {

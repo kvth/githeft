@@ -117,7 +117,7 @@ func (s *Service) ImportKeep(ctx context.Context, req *connect.Request[v1.Import
 	}
 	sort.Slice(export.notes, func(i, j int) bool { return export.notes[i].name < export.notes[j].name })
 
-	opts := noteOptions(nb)
+	opts := noteOptions(nb)(path.Join(folder, "note"))
 	ext := extensions(nb)[0]
 	res := &v1.ImportKeepResponse{}
 	var written []string

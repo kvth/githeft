@@ -12,9 +12,12 @@ import '../state.dart';
 /// checked with it. Checked items can be listed at the bottom; that only
 /// changes how they are shown, the file keeps its order.
 class ChecklistEditor extends StatefulWidget {
-  const ChecklistEditor({super.key, required this.controller});
+  const ChecklistEditor({super.key, required this.controller, this.listMarker = '-'});
 
   final TextEditingController controller;
+
+  /// The bullet of new items while the list has none.
+  final String listMarker;
 
   @override
   State<ChecklistEditor> createState() => _ChecklistEditorState();
@@ -120,7 +123,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     if (text != widget.controller.text) widget.controller.text = text;
   }
 
-  String get _marker => _lines.where((l) => l.isItem).firstOrNull?.prefix.trimLeft() ?? '- ';
+  String get _marker => _lines.where((l) => l.isItem).firstOrNull?.prefix.trimLeft() ?? '${widget.listMarker} ';
 
   /// Where the item at [i] and its sub-items end (exclusive).
   int _blockEnd(int i) {

@@ -596,16 +596,25 @@ func (r *Repo) blob(hash plumbing.Hash) ([]byte, error) {
 	return io.ReadAll(rd)
 }
 
-// SettingsDir holds the settings the app keeps in a notebook. When both
-// sides changed a file there and the lines cannot be merged, the local
-// version stays without a conflict copy.
-const SettingsDir = ".githeft"
+// SettingsFile holds the settings the app keeps in a notebook, in its root
+// and in any folder; notebooks kept them in LegacySettingsDir before. When
+// both sides changed one and the lines cannot be merged, the local version
+// stays without a conflict copy.
+const (
+	SettingsFile      = ".githeft.yaml"
+	LegacySettingsDir = ".githeft"
+)
+
+// IsSettings tells whether the file p holds the app's settings.
+func IsSettings(p string) bool {
+	return path.Base(p) == SettingsFile || strings.HasPrefix(p, LegacySettingsDir+"/")
+}
 
 // merge creates a merge commit named msg of the local and the other branch
 // (the remote's, or another one). Files only
 // one side changed take that side. Text files both changed are merged line
 // by line; when that fails, or for binary files, the local version stays and
-// the remote one becomes a conflict copy (except in SettingsDir). A file
+// the remote one becomes a conflict copy (except for settings, IsSettings). A file
 // deleted on one side and changed on the other is kept, so no edit is ever
 // lost.
 func (r *Repo) merge(ours, theirs *object.Commit, msg string, author Signature, res *SyncResult) error {
@@ -697,7 +706,7 @@ func (r *Repo) mergeFile(p string, bh, oh, th plumbing.Hash, stamp string, res *
 			return r.write(p, []byte(merged))
 		}
 	}
-	if strings.HasPrefix(p, SettingsDir+"/") {
+	if IsSettings(p) {
 		// Nobody would see a conflict copy of the app's settings: ours stay.
 		return nil
 	}

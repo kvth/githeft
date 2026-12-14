@@ -73,7 +73,7 @@ func (s *Service) CompareNotes(ctx context.Context, req *connect.Request[v1.Comp
 		texts[i] = string(data)
 	}
 	// Both nearly always have another modified date; the later one stays.
-	ours, theirs := notes.AlignModified(texts[0], texts[1], nb.FrontMatter.ModifiedKey)
+	ours, theirs := notes.AlignModified(texts[0], texts[1], noteOptions(nb)(req.Msg.Path).ModifiedKey)
 	res := &v1.CompareNotesResponse{}
 	for _, l := range gitsync.CompareText(ours, theirs) {
 		res.Lines = append(res.Lines, &v1.DiffLine{

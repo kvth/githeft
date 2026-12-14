@@ -26,7 +26,7 @@ type Notebook struct {
 	// AutoSync syncs after changes and when the app starts.
 	AutoSync bool `json:"autoSync"`
 	// SettingsOnDevice keeps the note settings below here. Otherwise the
-	// notebook's .githeft/config.yaml has them, and these only apply while
+	// .githeft.yaml in the notebook's root has them, and these only apply while
 	// it has none, as they did before notebooks kept their settings.
 	SettingsOnDevice bool   `json:"settingsOnDevice,omitempty"`
 	NewNoteName      string `json:"newNoteName"` // "title" or "datetime"

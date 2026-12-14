@@ -69,6 +69,20 @@ const (
 	GitheftRenameFolderProcedure = "/githeft.v1.Githeft/RenameFolder"
 	// GitheftDeleteFolderProcedure is the fully-qualified name of the Githeft's DeleteFolder RPC.
 	GitheftDeleteFolderProcedure = "/githeft.v1.Githeft/DeleteFolder"
+	// GitheftGetFolderSettingsProcedure is the fully-qualified name of the Githeft's GetFolderSettings
+	// RPC.
+	GitheftGetFolderSettingsProcedure = "/githeft.v1.Githeft/GetFolderSettings"
+	// GitheftSetFolderSettingsProcedure is the fully-qualified name of the Githeft's SetFolderSettings
+	// RPC.
+	GitheftSetFolderSettingsProcedure = "/githeft.v1.Githeft/SetFolderSettings"
+	// GitheftGetSettingsFileProcedure is the fully-qualified name of the Githeft's GetSettingsFile RPC.
+	GitheftGetSettingsFileProcedure = "/githeft.v1.Githeft/GetSettingsFile"
+	// GitheftCheckSettingsFileProcedure is the fully-qualified name of the Githeft's CheckSettingsFile
+	// RPC.
+	GitheftCheckSettingsFileProcedure = "/githeft.v1.Githeft/CheckSettingsFile"
+	// GitheftSaveSettingsFileProcedure is the fully-qualified name of the Githeft's SaveSettingsFile
+	// RPC.
+	GitheftSaveSettingsFileProcedure = "/githeft.v1.Githeft/SaveSettingsFile"
 	// GitheftListTagsProcedure is the fully-qualified name of the Githeft's ListTags RPC.
 	GitheftListTagsProcedure = "/githeft.v1.Githeft/ListTags"
 	// GitheftRenameTagProcedure is the fully-qualified name of the Githeft's RenameTag RPC.
@@ -178,6 +192,19 @@ type GitheftClient interface {
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
 	// Moves a folder with everything in it to the trash.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
+	// The settings a folder's .githeft.yaml sets for the notes in it and its
+	// subfolders, and those it inherits.
+	GetFolderSettings(context.Context, *connect.Request[v1.GetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error)
+	SetFolderSettings(context.Context, *connect.Request[v1.SetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error)
+	// A folder's .githeft.yaml as text, to edit it by hand: with a template
+	// of recommended settings when there is none, what is wrong in it, and
+	// help on every setting.
+	GetSettingsFile(context.Context, *connect.Request[v1.GetSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
+	// Checks a text for a .githeft.yaml without saving it.
+	CheckSettingsFile(context.Context, *connect.Request[v1.CheckSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
+	// Saves a .githeft.yaml as typed, in a commit; refused when it is no
+	// YAML mapping. Empty text removes the file.
+	SaveSettingsFile(context.Context, *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Renames a tag in every note, in the front matter and as #tag in the
 	// text; renaming it to a tag that exists merges the two.
@@ -185,7 +212,7 @@ type GitheftClient interface {
 	// Removes a tag from every note: from the front matter, and #tag in the
 	// text becomes the plain word.
 	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
-	// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+	// Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
 	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
 	// Pins, archives or colours a note or changes its editor type, stored in
 	// the front matter (pinned: true, archived: true, color: red, type:
@@ -381,6 +408,36 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			httpClient,
 			baseURL+GitheftDeleteFolderProcedure,
 			connect.WithSchema(githeftMethods.ByName("DeleteFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		getFolderSettings: connect.NewClient[v1.GetFolderSettingsRequest, v1.GetFolderSettingsResponse](
+			httpClient,
+			baseURL+GitheftGetFolderSettingsProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetFolderSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		setFolderSettings: connect.NewClient[v1.SetFolderSettingsRequest, v1.GetFolderSettingsResponse](
+			httpClient,
+			baseURL+GitheftSetFolderSettingsProcedure,
+			connect.WithSchema(githeftMethods.ByName("SetFolderSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getSettingsFile: connect.NewClient[v1.GetSettingsFileRequest, v1.SettingsFile](
+			httpClient,
+			baseURL+GitheftGetSettingsFileProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetSettingsFile")),
+			connect.WithClientOptions(opts...),
+		),
+		checkSettingsFile: connect.NewClient[v1.CheckSettingsFileRequest, v1.SettingsFile](
+			httpClient,
+			baseURL+GitheftCheckSettingsFileProcedure,
+			connect.WithSchema(githeftMethods.ByName("CheckSettingsFile")),
+			connect.WithClientOptions(opts...),
+		),
+		saveSettingsFile: connect.NewClient[v1.SaveSettingsFileRequest, v1.SettingsFile](
+			httpClient,
+			baseURL+GitheftSaveSettingsFileProcedure,
+			connect.WithSchema(githeftMethods.ByName("SaveSettingsFile")),
 			connect.WithClientOptions(opts...),
 		),
 		listTags: connect.NewClient[v1.ListTagsRequest, v1.ListTagsResponse](
@@ -616,62 +673,67 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 
 // githeftClient implements GitheftClient.
 type githeftClient struct {
-	listNotebooks    *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
-	createNotebook   *connect.Client[v1.CreateNotebookRequest, v1.Notebook]
-	updateNotebook   *connect.Client[v1.UpdateNotebookRequest, v1.Notebook]
-	deleteNotebook   *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
-	generateSshKey   *connect.Client[v1.GenerateSshKeyRequest, v1.SshKey]
-	importSshKey     *connect.Client[v1.ImportSshKeyRequest, v1.SshKey]
-	getSshKey        *connect.Client[v1.GetSshKeyRequest, v1.SshKey]
-	testRemote       *connect.Client[v1.TestRemoteRequest, v1.TestRemoteResponse]
-	forgetHostKey    *connect.Client[v1.ForgetHostKeyRequest, v1.ForgetHostKeyResponse]
-	listNotes        *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
-	getNote          *connect.Client[v1.GetNoteRequest, v1.Note]
-	saveNote         *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
-	renameNote       *connect.Client[v1.RenameNoteRequest, v1.Note]
-	deleteNote       *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
-	moveNotes        *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
-	createFolder     *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
-	renameFolder     *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
-	deleteFolder     *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
-	listTags         *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
-	renameTag        *connect.Client[v1.RenameTagRequest, v1.RenameTagResponse]
-	deleteTag        *connect.Client[v1.DeleteTagRequest, v1.DeleteTagResponse]
-	setTagColor      *connect.Client[v1.SetTagColorRequest, v1.SetTagColorResponse]
-	updateNoteMeta   *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
-	compareNotes     *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
-	resolveConflict  *connect.Client[v1.ResolveConflictRequest, v1.Note]
-	listTrash        *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
-	restoreTrash     *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
-	deleteTrash      *connect.Client[v1.DeleteTrashRequest, v1.DeleteTrashResponse]
-	importKeep       *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
-	addAttachment    *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
-	getFile          *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
-	exportZip        *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
-	resolveLink      *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
-	getBacklinks     *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
-	getLinkPreview   *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
-	takeShare        *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
-	hostInfo         *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
-	hostLoginStart   *connect.Client[v1.HostLoginStartRequest, v1.HostLoginStartResponse]
-	hostLoginPoll    *connect.Client[v1.HostLoginPollRequest, v1.HostLoginPollResponse]
-	hostListRepos    *connect.Client[v1.HostListReposRequest, v1.HostListReposResponse]
-	hostCreateRepo   *connect.Client[v1.HostCreateRepoRequest, v1.HostRepo]
-	hostAddDeployKey *connect.Client[v1.HostAddDeployKeyRequest, v1.HostAddDeployKeyResponse]
-	sync             *connect.Client[v1.SyncRequest, v1.SyncStatus]
-	getSyncStatus    *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
-	syncAll          *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
-	exportSettings   *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
-	importSettings   *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
-	listCommits      *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
-	getCommit        *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
-	getFileDiff      *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
-	checkout         *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
-	restore          *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
-	listBranches     *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
-	switchBranch     *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
-	mergeBranch      *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
-	deleteBranch     *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
+	listNotebooks     *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
+	createNotebook    *connect.Client[v1.CreateNotebookRequest, v1.Notebook]
+	updateNotebook    *connect.Client[v1.UpdateNotebookRequest, v1.Notebook]
+	deleteNotebook    *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
+	generateSshKey    *connect.Client[v1.GenerateSshKeyRequest, v1.SshKey]
+	importSshKey      *connect.Client[v1.ImportSshKeyRequest, v1.SshKey]
+	getSshKey         *connect.Client[v1.GetSshKeyRequest, v1.SshKey]
+	testRemote        *connect.Client[v1.TestRemoteRequest, v1.TestRemoteResponse]
+	forgetHostKey     *connect.Client[v1.ForgetHostKeyRequest, v1.ForgetHostKeyResponse]
+	listNotes         *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
+	getNote           *connect.Client[v1.GetNoteRequest, v1.Note]
+	saveNote          *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
+	renameNote        *connect.Client[v1.RenameNoteRequest, v1.Note]
+	deleteNote        *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
+	moveNotes         *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
+	createFolder      *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
+	renameFolder      *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
+	deleteFolder      *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
+	getFolderSettings *connect.Client[v1.GetFolderSettingsRequest, v1.GetFolderSettingsResponse]
+	setFolderSettings *connect.Client[v1.SetFolderSettingsRequest, v1.GetFolderSettingsResponse]
+	getSettingsFile   *connect.Client[v1.GetSettingsFileRequest, v1.SettingsFile]
+	checkSettingsFile *connect.Client[v1.CheckSettingsFileRequest, v1.SettingsFile]
+	saveSettingsFile  *connect.Client[v1.SaveSettingsFileRequest, v1.SettingsFile]
+	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
+	renameTag         *connect.Client[v1.RenameTagRequest, v1.RenameTagResponse]
+	deleteTag         *connect.Client[v1.DeleteTagRequest, v1.DeleteTagResponse]
+	setTagColor       *connect.Client[v1.SetTagColorRequest, v1.SetTagColorResponse]
+	updateNoteMeta    *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
+	compareNotes      *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
+	resolveConflict   *connect.Client[v1.ResolveConflictRequest, v1.Note]
+	listTrash         *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
+	restoreTrash      *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
+	deleteTrash       *connect.Client[v1.DeleteTrashRequest, v1.DeleteTrashResponse]
+	importKeep        *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
+	addAttachment     *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
+	getFile           *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
+	exportZip         *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
+	resolveLink       *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
+	getBacklinks      *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
+	getLinkPreview    *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
+	takeShare         *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
+	hostInfo          *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
+	hostLoginStart    *connect.Client[v1.HostLoginStartRequest, v1.HostLoginStartResponse]
+	hostLoginPoll     *connect.Client[v1.HostLoginPollRequest, v1.HostLoginPollResponse]
+	hostListRepos     *connect.Client[v1.HostListReposRequest, v1.HostListReposResponse]
+	hostCreateRepo    *connect.Client[v1.HostCreateRepoRequest, v1.HostRepo]
+	hostAddDeployKey  *connect.Client[v1.HostAddDeployKeyRequest, v1.HostAddDeployKeyResponse]
+	sync              *connect.Client[v1.SyncRequest, v1.SyncStatus]
+	getSyncStatus     *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
+	syncAll           *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
+	exportSettings    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
+	importSettings    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	listCommits       *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
+	getCommit         *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
+	getFileDiff       *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
+	checkout          *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
+	restore           *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
+	listBranches      *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
+	switchBranch      *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
+	mergeBranch       *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
+	deleteBranch      *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
 }
 
 // ListNotebooks calls githeft.v1.Githeft.ListNotebooks.
@@ -762,6 +824,31 @@ func (c *githeftClient) RenameFolder(ctx context.Context, req *connect.Request[v
 // DeleteFolder calls githeft.v1.Githeft.DeleteFolder.
 func (c *githeftClient) DeleteFolder(ctx context.Context, req *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
 	return c.deleteFolder.CallUnary(ctx, req)
+}
+
+// GetFolderSettings calls githeft.v1.Githeft.GetFolderSettings.
+func (c *githeftClient) GetFolderSettings(ctx context.Context, req *connect.Request[v1.GetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error) {
+	return c.getFolderSettings.CallUnary(ctx, req)
+}
+
+// SetFolderSettings calls githeft.v1.Githeft.SetFolderSettings.
+func (c *githeftClient) SetFolderSettings(ctx context.Context, req *connect.Request[v1.SetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error) {
+	return c.setFolderSettings.CallUnary(ctx, req)
+}
+
+// GetSettingsFile calls githeft.v1.Githeft.GetSettingsFile.
+func (c *githeftClient) GetSettingsFile(ctx context.Context, req *connect.Request[v1.GetSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return c.getSettingsFile.CallUnary(ctx, req)
+}
+
+// CheckSettingsFile calls githeft.v1.Githeft.CheckSettingsFile.
+func (c *githeftClient) CheckSettingsFile(ctx context.Context, req *connect.Request[v1.CheckSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return c.checkSettingsFile.CallUnary(ctx, req)
+}
+
+// SaveSettingsFile calls githeft.v1.Githeft.SaveSettingsFile.
+func (c *githeftClient) SaveSettingsFile(ctx context.Context, req *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return c.saveSettingsFile.CallUnary(ctx, req)
 }
 
 // ListTags calls githeft.v1.Githeft.ListTags.
@@ -984,6 +1071,19 @@ type GitheftHandler interface {
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
 	// Moves a folder with everything in it to the trash.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
+	// The settings a folder's .githeft.yaml sets for the notes in it and its
+	// subfolders, and those it inherits.
+	GetFolderSettings(context.Context, *connect.Request[v1.GetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error)
+	SetFolderSettings(context.Context, *connect.Request[v1.SetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error)
+	// A folder's .githeft.yaml as text, to edit it by hand: with a template
+	// of recommended settings when there is none, what is wrong in it, and
+	// help on every setting.
+	GetSettingsFile(context.Context, *connect.Request[v1.GetSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
+	// Checks a text for a .githeft.yaml without saving it.
+	CheckSettingsFile(context.Context, *connect.Request[v1.CheckSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
+	// Saves a .githeft.yaml as typed, in a commit; refused when it is no
+	// YAML mapping. Empty text removes the file.
+	SaveSettingsFile(context.Context, *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// Renames a tag in every note, in the front matter and as #tag in the
 	// text; renaming it to a tag that exists merges the two.
@@ -991,7 +1091,7 @@ type GitheftHandler interface {
 	// Removes a tag from every note: from the front matter, and #tag in the
 	// text becomes the plain word.
 	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
-	// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+	// Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
 	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
 	// Pins, archives or colours a note or changes its editor type, stored in
 	// the front matter (pinned: true, archived: true, color: red, type:
@@ -1183,6 +1283,36 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		GitheftDeleteFolderProcedure,
 		svc.DeleteFolder,
 		connect.WithSchema(githeftMethods.ByName("DeleteFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftGetFolderSettingsHandler := connect.NewUnaryHandler(
+		GitheftGetFolderSettingsProcedure,
+		svc.GetFolderSettings,
+		connect.WithSchema(githeftMethods.ByName("GetFolderSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftSetFolderSettingsHandler := connect.NewUnaryHandler(
+		GitheftSetFolderSettingsProcedure,
+		svc.SetFolderSettings,
+		connect.WithSchema(githeftMethods.ByName("SetFolderSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftGetSettingsFileHandler := connect.NewUnaryHandler(
+		GitheftGetSettingsFileProcedure,
+		svc.GetSettingsFile,
+		connect.WithSchema(githeftMethods.ByName("GetSettingsFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftCheckSettingsFileHandler := connect.NewUnaryHandler(
+		GitheftCheckSettingsFileProcedure,
+		svc.CheckSettingsFile,
+		connect.WithSchema(githeftMethods.ByName("CheckSettingsFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftSaveSettingsFileHandler := connect.NewUnaryHandler(
+		GitheftSaveSettingsFileProcedure,
+		svc.SaveSettingsFile,
+		connect.WithSchema(githeftMethods.ByName("SaveSettingsFile")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftListTagsHandler := connect.NewUnaryHandler(
@@ -1451,6 +1581,16 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftRenameFolderHandler.ServeHTTP(w, r)
 		case GitheftDeleteFolderProcedure:
 			githeftDeleteFolderHandler.ServeHTTP(w, r)
+		case GitheftGetFolderSettingsProcedure:
+			githeftGetFolderSettingsHandler.ServeHTTP(w, r)
+		case GitheftSetFolderSettingsProcedure:
+			githeftSetFolderSettingsHandler.ServeHTTP(w, r)
+		case GitheftGetSettingsFileProcedure:
+			githeftGetSettingsFileHandler.ServeHTTP(w, r)
+		case GitheftCheckSettingsFileProcedure:
+			githeftCheckSettingsFileHandler.ServeHTTP(w, r)
+		case GitheftSaveSettingsFileProcedure:
+			githeftSaveSettingsFileHandler.ServeHTTP(w, r)
 		case GitheftListTagsProcedure:
 			githeftListTagsHandler.ServeHTTP(w, r)
 		case GitheftRenameTagProcedure:
@@ -1606,6 +1746,26 @@ func (UnimplementedGitheftHandler) RenameFolder(context.Context, *connect.Reques
 
 func (UnimplementedGitheftHandler) DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.DeleteFolder is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetFolderSettings(context.Context, *connect.Request[v1.GetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetFolderSettings is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SetFolderSettings(context.Context, *connect.Request[v1.SetFolderSettingsRequest]) (*connect.Response[v1.GetFolderSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SetFolderSettings is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetSettingsFile(context.Context, *connect.Request[v1.GetSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetSettingsFile is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) CheckSettingsFile(context.Context, *connect.Request[v1.CheckSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.CheckSettingsFile is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SaveSettingsFile(context.Context, *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SaveSettingsFile is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {

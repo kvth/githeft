@@ -62,6 +62,9 @@ type book struct {
 
 	statusMu sync.Mutex
 	status   *v1.SyncStatus
+
+	// settingsMu keeps two calls from moving the settings at once.
+	settingsMu sync.Mutex
 }
 
 // New opens the data directory, creating it if needed.
@@ -94,6 +97,7 @@ func (s *Service) notebook(id string) (config.Notebook, *book, error) {
 	if err != nil {
 		return nb, nil, err
 	}
+	s.migrateSettings(nb, b)
 	return effective(nb), b, nil
 }
 
@@ -428,7 +432,7 @@ func (s *Service) update(ctx context.Context, p *v1.Notebook, ns noteSettingsCha
 }
 
 // noteSettingsChange says how UpdateNotebook treats note settings the
-// notebook keeps in its .githeft/config.yaml.
+// notebook keeps in the .githeft.yaml in its root.
 type noteSettingsChange struct {
 	// replace overwrites the notebook's settings with those of a device
 	// that kept its own so far; otherwise the device takes the notebook's.
@@ -505,24 +509,24 @@ func (s *Service) updateNotebook(p *v1.Notebook, ns noteSettingsChange) (*connec
 }
 
 // shareNoteSettings makes want the note settings of the notebook nb, in
-// its .githeft/config.yaml, committed as author. A device that kept its own
+// the .githeft.yaml in its root, committed as author. A device that kept its own
 // settings so far takes the notebook's instead, unless replace. Without a
 // file the notebook has the defaults, so the file only appears once a
 // setting differs from them.
 func shareNoteSettings(nb config.Notebook, b *book, want config.Notebook, author config.Author, replace bool) error {
-	prev, found := readSharedSettings(nb.Path)
+	prev, found := rootSettings(nb.Path)
 	if found && nb.SettingsOnDevice && !replace {
 		return nil
 	}
 	var current config.Notebook
-	prev.apply(&current)
+	prev.applyRoot(&current)
 	if sameNoteSettings(current, want) {
 		return nil
 	}
 	if b.repo.Detached() {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("note settings: %w", gitsync.ErrDetached))
 	}
-	if err := writeSharedSettings(nb.Path, want, prev); err != nil {
+	if err := writeSharedSettings(nb.Path, want); err != nil {
 		return err
 	}
 	return b.repo.Commit("Changed notebook settings", gitsync.Signature{Name: author.Name, Email: author.Email}, sharedSettingsFile)

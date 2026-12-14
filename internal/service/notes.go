@@ -64,8 +64,15 @@ func (c *noteCache) get(rel, full string, fi fs.FileInfo, o notes.Options) (note
 	return info, nil
 }
 
-// noteOptions is how the notes of a notebook are read and written.
-func noteOptions(nb config.Notebook) notes.Options {
+// noteOptions returns how the notes of a notebook are read and written, by
+// their paths: the folders they are in may have their own settings.
+func noteOptions(nb config.Notebook) func(rel string) notes.Options {
+	return newSettingsTree(nb).options
+}
+
+// noteOptionsOf is how notes with the note settings of nb are read and
+// written.
+func noteOptionsOf(nb config.Notebook) notes.Options {
 	fm := nb.FrontMatter
 	return notes.Options{
 		TitleFrom:     nb.TitleFrom,
@@ -236,7 +243,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		if !inFolder(rel) {
 			return
 		}
-		info, err := b.cache.get(rel, full, fi, opts)
+		info, err := b.cache.get(rel, full, fi, opts(rel))
 		if err != nil {
 			return
 		}
@@ -354,7 +361,8 @@ func (s *Service) readNote(nb config.Notebook, rel string) (*v1.Note, []byte, er
 		return nil, nil, err
 	}
 	raw := string(data)
-	opts := noteOptions(nb)
+	settings := newSettingsTree(nb)
+	opts := settings.options(rel)
 	doc := notes.Parse(raw)
 	note := &v1.Note{
 		Summary:         summary(rel, notes.Describe(rel, raw, fi.ModTime(), opts)),
@@ -363,6 +371,7 @@ func (s *Service) readNote(nb config.Notebook, rel string) (*v1.Note, []byte, er
 		Revision:        revision(data),
 		FrontMatterTags: doc.Tags(opts.Tags()),
 		ConflictCopies:  conflictCopies(nb.Path, rel),
+		Editor:          settings.editor(rel, doc),
 	}
 	if of, ok := conflictOf(rel); ok {
 		if _, err := os.Stat(filepath.Join(nb.Path, filepath.FromSlash(of))); err == nil {
@@ -400,7 +409,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 	author := signature(nb)
 	now := time.Now()
 	res := &v1.SaveNoteResponse{}
-	opts := noteOptions(nb)
+	settings := newSettingsTree(nb)
 
 	if m.Path == "" {
 		folder := m.Folder
@@ -410,7 +419,8 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 		if folder, err = cleanPath(folder, true); err != nil {
 			return nil, err
 		}
-		byTitle := nb.NewNoteName != "datetime" && m.Type != v1.NoteType_NOTE_TYPE_JOURNAL
+		here := settings.at(folder).nb
+		byTitle := here.NewNoteName != "datetime" && m.Type != v1.NoteType_NOTE_TYPE_JOURNAL
 		body := m.Content
 		if m.Raw {
 			body = notes.Parse(m.Content).Body
@@ -423,7 +433,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 			if m.Tags != nil {
 				tags = m.Tags.Tags
 			}
-			text = notes.New(m.Content, tags, now, opts)
+			text = notes.New(m.Content, tags, now, noteOptionsOf(here))
 			if t := typeFromProto(m.Type); t != "" {
 				doc := notes.Parse(text)
 				doc.Set("type", t)
@@ -477,6 +487,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 	if m.Raw {
 		text = content
 	} else {
+		opts := settings.options(rel)
 		doc := notes.Parse(current.Raw)
 		doc.Body = content
 		if m.Tags != nil {

@@ -134,8 +134,8 @@ func TestTags(t *testing.T) {
 	if na.Msg.Body != "\n# A\n\njob and job/ideas\n" {
 		t.Fatalf("body %q", na.Msg.Body)
 	}
-	if _, err := os.Stat(filepath.Join(nb.Path, ".githeft", "tags.yaml")); !os.IsNotExist(err) {
-		t.Fatalf("tags.yaml left: %v", err)
+	if _, err := os.Stat(filepath.Join(nb.Path, ".githeft.yaml")); !os.IsNotExist(err) {
+		t.Fatalf(".githeft.yaml left with no colours: %v", err)
 	}
 	st, _ := c.GetSyncStatus(ctx, connect.NewRequest(&v1.GetSyncStatusRequest{NotebookId: nb.Id}))
 	if st.Msg.PendingChanges != 0 {

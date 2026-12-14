@@ -121,7 +121,7 @@ func (s *Service) ListTrash(ctx context.Context, req *connect.Request[v1.ListTra
 		item := &v1.TrashItem{Path: rel, Deleted: fi.ModTime().Unix(), Size: fi.Size()}
 		if notes.IsNote(d.Name(), exts) {
 			if data, err := os.ReadFile(full); err == nil {
-				info := notes.Describe(rel, string(data), fi.ModTime(), opts)
+				info := notes.Describe(rel, string(data), fi.ModTime(), opts(rel))
 				item.Note, item.Title, item.Excerpt = true, info.Title, info.Excerpt
 			}
 		}

@@ -60,8 +60,27 @@ editable with any other tool.
   heading (`my_note.md`, `my_note_2.md`) or by date and time. Which file
   extensions are notes, the front matter keys, the date format and extra
   front matter for new notes are set per notebook. They live in the
-  notebook's `.githeft/config.yaml`, so every device that syncs it uses the
-  same ones, or, if you prefer, only on this device.
+  `.githeft.yaml` in the notebook's root, so every device that syncs it uses
+  the same ones, or, if you prefer, only on this device. A `.githeft.yaml`
+  in a folder changes them for the notes in it and its subfolders, like a
+  journal folder whose notes are named by date (see *Folder settings*).
+- **Folder settings** — a folder's menu → Settings writes a `.githeft.yaml`
+  in it; Settings → Editing writes the root's. **Edit as text** there opens
+  the file itself: a new one starts from a template of recommended
+  settings, the setting at the cursor shows its help and values to pick, +
+  adds settings in their sections, and mistakes show while typing. Each setting is inherited
+  from the folders above unless set: how new notes are named, where titles
+  come from, front matter keys and dates, and how the editor writes notes
+  (line up tables while typing, format on saving, bullets, removing spaces
+  at line ends, the final line break, what Tab inserts).
+  `.editorconfig` files count too (`indent_style`, `indent_size`,
+  `trim_trailing_whitespace`, `insert_final_newline`) but `.githeft.yaml`
+  wins, and a note can change the editor settings for itself under
+  `githeft:` in its front matter. Comments and keys the app does not know
+  stay when it changes a file. Notebooks that kept their settings in
+  `.githeft/` move them into the root's `.githeft.yaml` when this version
+  opens them; older versions of the app no longer see them. Every setting
+  is described in [docs/settings.md](docs/settings.md).
 - **Browsing** — all notes, folders, tags, the archive and search; sort by
   modified, created, title or file name, either way round. Select several
   notes to pin, archive, colour, move or delete them at once; rename, move
@@ -77,7 +96,8 @@ editable with any other tool.
 - **Tags** — listed in the menu with their colours; rename a tag in every
   note at once (front matter and `#tags` in the text, tags below it
   included), merge it into another by giving that one's name, remove it, or
-  give it a colour. Tag colours live in `.githeft/tags.yaml`, so they sync.
+  give it a colour. Tag colours live in the notebook's `.githeft.yaml`, so
+  they sync.
 - **Checklists** — checked items move to a folded section at the bottom
   (only on screen; the file keeps its order), items nest with Tab and
   Shift+Tab or the indent buttons and move and check with their sub-items,

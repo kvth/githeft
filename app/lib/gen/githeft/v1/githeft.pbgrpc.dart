@@ -172,6 +172,49 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$deleteFolder, request, options: options);
   }
 
+  /// The settings a folder's .githeft.yaml sets for the notes in it and its
+  /// subfolders, and those it inherits.
+  $grpc.ResponseFuture<$0.GetFolderSettingsResponse> getFolderSettings(
+    $0.GetFolderSettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getFolderSettings, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.GetFolderSettingsResponse> setFolderSettings(
+    $0.SetFolderSettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setFolderSettings, request, options: options);
+  }
+
+  /// A folder's .githeft.yaml as text, to edit it by hand: with a template
+  /// of recommended settings when there is none, what is wrong in it, and
+  /// help on every setting.
+  $grpc.ResponseFuture<$0.SettingsFile> getSettingsFile(
+    $0.GetSettingsFileRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSettingsFile, request, options: options);
+  }
+
+  /// Checks a text for a .githeft.yaml without saving it.
+  $grpc.ResponseFuture<$0.SettingsFile> checkSettingsFile(
+    $0.CheckSettingsFileRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$checkSettingsFile, request, options: options);
+  }
+
+  /// Saves a .githeft.yaml as typed, in a commit; refused when it is no
+  /// YAML mapping. Empty text removes the file.
+  $grpc.ResponseFuture<$0.SettingsFile> saveSettingsFile(
+    $0.SaveSettingsFileRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$saveSettingsFile, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.ListTagsResponse> listTags(
     $0.ListTagsRequest request, {
     $grpc.CallOptions? options,
@@ -197,7 +240,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$deleteTag, request, options: options);
   }
 
-  /// Gives a tag a colour, kept in .githeft/tags.yaml so it syncs.
+  /// Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
   $grpc.ResponseFuture<$0.SetTagColorResponse> setTagColor(
     $0.SetTagColorRequest request, {
     $grpc.CallOptions? options,
@@ -573,6 +616,31 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/DeleteFolder',
           ($0.DeleteFolderRequest value) => value.writeToBuffer(),
           $0.DeleteFolderResponse.fromBuffer);
+  static final _$getFolderSettings = $grpc.ClientMethod<
+          $0.GetFolderSettingsRequest, $0.GetFolderSettingsResponse>(
+      '/githeft.v1.Githeft/GetFolderSettings',
+      ($0.GetFolderSettingsRequest value) => value.writeToBuffer(),
+      $0.GetFolderSettingsResponse.fromBuffer);
+  static final _$setFolderSettings = $grpc.ClientMethod<
+          $0.SetFolderSettingsRequest, $0.GetFolderSettingsResponse>(
+      '/githeft.v1.Githeft/SetFolderSettings',
+      ($0.SetFolderSettingsRequest value) => value.writeToBuffer(),
+      $0.GetFolderSettingsResponse.fromBuffer);
+  static final _$getSettingsFile =
+      $grpc.ClientMethod<$0.GetSettingsFileRequest, $0.SettingsFile>(
+          '/githeft.v1.Githeft/GetSettingsFile',
+          ($0.GetSettingsFileRequest value) => value.writeToBuffer(),
+          $0.SettingsFile.fromBuffer);
+  static final _$checkSettingsFile =
+      $grpc.ClientMethod<$0.CheckSettingsFileRequest, $0.SettingsFile>(
+          '/githeft.v1.Githeft/CheckSettingsFile',
+          ($0.CheckSettingsFileRequest value) => value.writeToBuffer(),
+          $0.SettingsFile.fromBuffer);
+  static final _$saveSettingsFile =
+      $grpc.ClientMethod<$0.SaveSettingsFileRequest, $0.SettingsFile>(
+          '/githeft.v1.Githeft/SaveSettingsFile',
+          ($0.SaveSettingsFileRequest value) => value.writeToBuffer(),
+          $0.SettingsFile.fromBuffer);
   static final _$listTags =
       $grpc.ClientMethod<$0.ListTagsRequest, $0.ListTagsResponse>(
           '/githeft.v1.Githeft/ListTags',
@@ -911,6 +979,49 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.DeleteFolderRequest.fromBuffer(value),
             ($0.DeleteFolderResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetFolderSettingsRequest,
+            $0.GetFolderSettingsResponse>(
+        'GetFolderSettings',
+        getFolderSettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetFolderSettingsRequest.fromBuffer(value),
+        ($0.GetFolderSettingsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetFolderSettingsRequest,
+            $0.GetFolderSettingsResponse>(
+        'SetFolderSettings',
+        setFolderSettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetFolderSettingsRequest.fromBuffer(value),
+        ($0.GetFolderSettingsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetSettingsFileRequest, $0.SettingsFile>(
+        'GetSettingsFile',
+        getSettingsFile_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetSettingsFileRequest.fromBuffer(value),
+        ($0.SettingsFile value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CheckSettingsFileRequest, $0.SettingsFile>(
+            'CheckSettingsFile',
+            checkSettingsFile_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CheckSettingsFileRequest.fromBuffer(value),
+            ($0.SettingsFile value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SaveSettingsFileRequest, $0.SettingsFile>(
+        'SaveSettingsFile',
+        saveSettingsFile_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SaveSettingsFileRequest.fromBuffer(value),
+        ($0.SettingsFile value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListTagsRequest, $0.ListTagsResponse>(
         'ListTags',
         listTags_Pre,
@@ -1371,6 +1482,48 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.DeleteFolderResponse> deleteFolder(
       $grpc.ServiceCall call, $0.DeleteFolderRequest request);
+
+  $async.Future<$0.GetFolderSettingsResponse> getFolderSettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetFolderSettingsRequest> $request) async {
+    return getFolderSettings($call, await $request);
+  }
+
+  $async.Future<$0.GetFolderSettingsResponse> getFolderSettings(
+      $grpc.ServiceCall call, $0.GetFolderSettingsRequest request);
+
+  $async.Future<$0.GetFolderSettingsResponse> setFolderSettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetFolderSettingsRequest> $request) async {
+    return setFolderSettings($call, await $request);
+  }
+
+  $async.Future<$0.GetFolderSettingsResponse> setFolderSettings(
+      $grpc.ServiceCall call, $0.SetFolderSettingsRequest request);
+
+  $async.Future<$0.SettingsFile> getSettingsFile_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetSettingsFileRequest> $request) async {
+    return getSettingsFile($call, await $request);
+  }
+
+  $async.Future<$0.SettingsFile> getSettingsFile(
+      $grpc.ServiceCall call, $0.GetSettingsFileRequest request);
+
+  $async.Future<$0.SettingsFile> checkSettingsFile_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.CheckSettingsFileRequest> $request) async {
+    return checkSettingsFile($call, await $request);
+  }
+
+  $async.Future<$0.SettingsFile> checkSettingsFile(
+      $grpc.ServiceCall call, $0.CheckSettingsFileRequest request);
+
+  $async.Future<$0.SettingsFile> saveSettingsFile_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.SaveSettingsFileRequest> $request) async {
+    return saveSettingsFile($call, await $request);
+  }
+
+  $async.Future<$0.SettingsFile> saveSettingsFile(
+      $grpc.ServiceCall call, $0.SaveSettingsFileRequest request);
 
   $async.Future<$0.ListTagsResponse> listTags_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ListTagsRequest> $request) async {

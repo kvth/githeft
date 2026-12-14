@@ -14,6 +14,11 @@ String errorText(Object e) {
   return e.toString();
 }
 
+/// Whether the file at [path] holds settings the notebook keeps: a
+/// .githeft.yaml in any folder, or .githeft/ of older versions.
+bool isSettingsFile(String path) =>
+    path == '.githeft.yaml' || path.endsWith('/.githeft.yaml') || path.startsWith('.githeft/');
+
 /// What image captions in the preview show: the alt text ![alt](…), the
 /// title ![…](… "title") or both.
 enum ImageCaptions { none, alt, title, both }
@@ -99,7 +104,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// The notebook's files changed in a way that may bring the note settings
-  /// it keeps in .githeft/config.yaml.
+  /// it keeps in its .githeft.yaml files.
   void _settingsMayHaveChanged() => unawaited(reloadNotebooks().catchError((_) {}));
 
   Future<void> select(Notebook nb) async {
@@ -250,7 +255,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (current?.id == nb.id) {
         status = st;
         if (st.changedPaths.isNotEmpty) notesVersion++;
-        if (st.changedPaths.contains('.githeft/config.yaml')) _settingsMayHaveChanged();
+        if (st.changedPaths.any(isSettingsFile)) _settingsMayHaveChanged();
         if (st.conflicts.isNotEmpty) {
           notice =
               '${st.conflicts.length} note(s) were changed here and elsewhere in the same place. '

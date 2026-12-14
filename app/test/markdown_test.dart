@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:githeft/gen/githeft/v1/githeft.pb.dart' show EditorSettings;
+import 'package:githeft/markdown/formatting.dart';
 import 'package:githeft/markdown/html_export.dart';
 import 'package:githeft/markdown/note_markdown.dart';
 import 'package:githeft/markdown/syntax.dart';
@@ -210,6 +212,57 @@ void main() {
       expect(c.text, 'text\n\n${newTable()}\n');
       expect(c.text.substring(c.selection.start, c.selection.end), 'Column 1');
       expect(MarkdownTable.at(c.text, c.selection.start)!.columns, 3);
+    });
+  });
+
+  group('tidying on saving', () {
+    EditorSettings settings({bool format = true, String? marker, bool trim = false, bool? newline}) => EditorSettings(
+      alignTables: true,
+      formatOnSave: format,
+      listMarker: marker,
+      trimTrailingWhitespace: trim,
+      finalNewline: newline,
+    );
+
+    test('lines up every table, but not in code', () {
+      const text = 'a\n\n|x|y|\n|-|-:|\n|1|22|\n\ntext\n\n```\n|x|y|\n|-|-|\n```\n\n| p |\n|:-:|\n|longer|\n';
+      expect(
+        tidyNote(text, settings()),
+        'a\n\n| x   |   y |\n| --- | --: |\n| 1   |  22 |\n\ntext\n\n```\n|x|y|\n|-|-|\n```\n\n'
+        '|   p    |\n| :----: |\n| longer |\n',
+      );
+      expect(tidyNote(text, settings(format: false)), text);
+    });
+
+    test('writes bullets alike', () {
+      const text = '* one\n  + two\n    - [ ] three\n\n* * *\n*not a bullet*\nHeading\n-\n\n~~~\n* code\n~~~\n';
+      expect(
+        tidyNote(text, settings(marker: '-')),
+        '- one\n  - two\n    - [ ] three\n\n* * *\n*not a bullet*\nHeading\n-\n\n~~~\n* code\n~~~\n',
+      );
+      expect(tidyNote(text, settings()), text);
+      const raw = '---\ntags:\n  - a\n---\n* b\n';
+      expect(tidyNote(raw, settings(marker: '+'), raw: true), '---\ntags:\n  - a\n---\n+ b\n');
+    });
+
+    test('trims line ends but keeps line breaks', () {
+      const text = 'line  \nnext \t\nlast  \n\n- item   \n';
+      expect(tidyNote(text, settings(format: false, trim: true)), 'line  \nnext\nlast\n\n- item\n');
+    });
+
+    test('ends with a line break or not', () {
+      expect(tidyNote('a\n\n\n', settings(format: false, newline: true)), 'a\n');
+      expect(tidyNote('a', settings(format: false, newline: true)), 'a\n');
+      expect(tidyNote('a\n\n', settings(format: false, newline: false)), 'a');
+      expect(tidyNote('a\n\n', settings(format: false)), 'a\n\n');
+      expect(tidyNote('', settings(format: false, newline: true)), '');
+    });
+
+    test('the cursor keeps its line', () {
+      const old = '|a|b|\n|-|-|\n|1|2|\nend';
+      final tidied = tidyNote(old, settings());
+      expect(keepLine(old, tidied, old.indexOf('end') + 2), tidied.indexOf('end') + 2);
+      expect(keepLine(old, tidied, old.indexOf('|1') + 3), tidied.indexOf('| 1') + 3);
     });
   });
 

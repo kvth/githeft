@@ -9,6 +9,7 @@ import '../state.dart';
 import '../widgets/keep_import.dart';
 import '../widgets/remote_form.dart';
 import '../widgets/settings_transfer.dart';
+import 'folder_settings_screen.dart';
 import 'history_screen.dart' show openOnLabel, openWeb;
 import 'setup_screen.dart' show AuthorFields;
 
@@ -319,7 +320,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Text(
                 _onDevice
                     ? 'These settings only apply on this device'
-                    : 'Kept in the notebook (.githeft/config.yaml), so they sync with it',
+                    : 'Kept in the notebook (.githeft.yaml), so they sync with it',
               ),
               value: !_onDevice,
               onChanged: _busy ? null : (v) => _setOnDevice(!v),
@@ -423,6 +424,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune),
+              title: const Text('Editing'),
+              subtitle: const Text(
+                'Lining up tables, formatting on saving, bullets, Tab. Folders can have their own '
+                'settings: Settings in a folder\'s menu.',
+              ),
+              onTap: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const FolderSettingsScreen(folder: ''))),
+            ),
             const SizedBox(height: 24),
             AuthorFields(name: _authorName, email: _authorEmail),
             if (_error != null)

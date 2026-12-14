@@ -12,6 +12,7 @@ import '../widgets/sync_button.dart';
 import 'branches_screen.dart';
 import 'conflict_screen.dart';
 import 'editor_screen.dart';
+import 'folder_settings_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
@@ -316,6 +317,9 @@ class _NotesScreenState extends State<NotesScreen> {
     String join(String dir, String name) => dir.isEmpty ? name : '$dir/$name';
     try {
       switch (action) {
+        case 'settings':
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => FolderSettingsScreen(folder: f.path)));
+          return;
         case 'rename':
           final newName = (await promptText(
             context,
@@ -636,6 +640,16 @@ class _NotesScreenState extends State<NotesScreen> {
           ListTile(
             leading: const Icon(Icons.arrow_upward),
             title: Text(_folder),
+            trailing: checkedOut == null
+                ? IconButton(
+                    tooltip: 'Folder settings',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => FolderSettingsScreen(folder: _folder)),
+                    ),
+                  )
+                : null,
             onTap: () => _show(
               _Mode.folder,
               folder: _folder.contains('/') ? _folder.substring(0, _folder.lastIndexOf('/')) : '',
@@ -656,6 +670,7 @@ class _NotesScreenState extends State<NotesScreen> {
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'rename', child: Text('Rename')),
                       PopupMenuItem(value: 'move', child: Text('Move')),
+                      PopupMenuItem(value: 'settings', child: Text('Settings')),
                       PopupMenuItem(value: 'delete', child: Text('Delete')),
                     ],
                   ),

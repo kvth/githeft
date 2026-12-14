@@ -2,59 +2,44 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
 	"connectrpc.com/connect"
-	"gopkg.in/yaml.v3"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
-	"github.com/kvth/githeft/internal/gitsync"
 	"github.com/kvth/githeft/internal/notes"
 )
-
-// tagsFile keeps what belongs to tags rather than notes, in the repository
-// so it syncs:
-//
-//	colors:
-//	  work: blue
-const tagsFile = gitsync.SettingsDir + "/tags.yaml"
 
 // colorName is what a colour of a note or tag may be called.
 var colorName = regexp.MustCompile(`^[a-z]{1,20}$`)
 
+// tagSettings is what belongs to tags rather than notes, under tags: in
+// the root's settings file so it syncs:
+//
+//	tags:
+//	  colors:
+//	    work: blue
 type tagSettings struct {
 	// Colors maps tags in lower case to colour names.
 	Colors map[string]string `yaml:"colors,omitempty"`
 }
 
 func readTagSettings(root string) tagSettings {
-	var t tagSettings
-	if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(tagsFile))); err == nil {
-		yaml.Unmarshal(data, &t)
-	}
-	return t
+	k, _ := rootSettings(root)
+	return k.Tags
 }
 
 func writeTagSettings(root string, t tagSettings) error {
-	if len(t.Colors) == 0 {
-		err := os.Remove(filepath.Join(root, filepath.FromSlash(tagsFile)))
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
+	d := readSettingsDoc(root, "")
+	if err := d.set(t.Colors, "tags", "colors"); err != nil {
 		return err
 	}
-	data, err := yaml.Marshal(t)
-	if err != nil {
-		return err
-	}
-	return writeFile(root, tagsFile, append([]byte("# Tag colours, set in Githeft.\n"), data...))
+	return d.write(root)
 }
 
 func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
@@ -66,7 +51,7 @@ func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTags
 	names := map[string]string{}
 	opts := noteOptions(nb)
 	err = walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-		info, err := b.cache.get(rel, full, fi, opts)
+		info, err := b.cache.get(rel, full, fi, opts(rel))
 		if err != nil {
 			return
 		}
@@ -149,7 +134,7 @@ func (s *Service) retag(id, from, to string) ([]string, error) {
 		if walkErr != nil {
 			return
 		}
-		info, err := b.cache.get(rel, full, fi, opts)
+		info, err := b.cache.get(rel, full, fi, opts(rel))
 		if err != nil || !hasTag(info.Tags, strings.ToLower(from)) {
 			return
 		}
@@ -158,7 +143,7 @@ func (s *Service) retag(id, from, to string) ([]string, error) {
 			walkErr = err
 			return
 		}
-		text, ok := notes.RenameTag(string(data), opts.Tags(), from, to)
+		text, ok := notes.RenameTag(string(data), opts(rel).Tags(), from, to)
 		if !ok {
 			return
 		}
@@ -190,7 +175,7 @@ func (s *Service) retag(id, from, to string) ([]string, error) {
 		if werr := writeTagSettings(nb.Path, settings); werr != nil && err == nil {
 			err = werr
 		}
-		commit = append(commit, tagsFile)
+		commit = append(commit, sharedSettingsFile)
 	}
 	// What was changed before an error is committed too.
 	if len(commit) > 0 {
@@ -238,7 +223,7 @@ func (s *Service) SetTagColor(ctx context.Context, req *connect.Request[v1.SetTa
 		return nil, err
 	}
 	msg := fmt.Sprintf("Changed colour of tag #%s", tag)
-	if err := b.repo.Commit(msg, signature(nb), tagsFile); err != nil {
+	if err := b.repo.Commit(msg, signature(nb), sharedSettingsFile); err != nil {
 		return nil, err
 	}
 	return ok(&v1.SetTagColorResponse{})

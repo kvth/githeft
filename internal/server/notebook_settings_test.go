@@ -65,7 +65,7 @@ func TestSharedNoteSettings(t *testing.T) {
 		return nil
 	}
 	file := func(nb *v1.Notebook) string {
-		data, _ := os.ReadFile(filepath.Join(nb.Path, ".githeft", "config.yaml"))
+		data, _ := os.ReadFile(filepath.Join(nb.Path, ".githeft.yaml"))
 		return string(data)
 	}
 	ahead := func(c githeftv1connect.GitheftClient, nb *v1.Notebook) int32 {
@@ -101,7 +101,7 @@ func TestSharedNoteSettings(t *testing.T) {
 	if !pnb.HasSharedSettings || ahead(phone, pnb) != 1 {
 		t.Fatalf("not shared: %v", pnb)
 	}
-	want := "version: 1\nnewNoteName: datetime\nnoteExtensions:\n  - .md\n  - .org\ntitleFrom: frontmatter\nfrontMatter:\n  extra: |-\n    author: me\n    lang: en\n"
+	want := "version: 2\nnewNoteName: datetime\nnoteExtensions:\n  - .md\n  - .org\ntitleFrom: frontmatter\nfrontMatter:\n  extra: |-\n    author: me\n    lang: en\n"
 	if f := file(pnb); !strings.HasSuffix(f, want) {
 		t.Errorf("settings file:\n%s", f)
 	}
@@ -127,7 +127,7 @@ func TestSharedNoteSettings(t *testing.T) {
 
 	// Keys of newer versions stay; invalid values are the defaults.
 	f := strings.Replace(file(pnb), "titleFrom: frontmatter", "titleFrom: bogus\nfuture: kept", 1) + "  typeKey: kind\n"
-	if err := os.WriteFile(filepath.Join(pnb.Path, ".githeft", "config.yaml"), []byte(f), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(pnb.Path, ".githeft.yaml"), []byte(f), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sync(phone, pnb)
@@ -159,9 +159,8 @@ func TestSharedNoteSettings(t *testing.T) {
 	if got := get(laptop, lnb.Id).FrontMatter.DateFormat; got != v1.DateFormat_DATE_FORMAT_NONE {
 		t.Errorf("after the conflict the laptop has %v", got)
 	}
-	entries, _ := os.ReadDir(filepath.Join(lnb.Path, ".githeft"))
-	if len(entries) != 1 {
-		t.Errorf("files in .githeft: %v", entries)
+	if files, _ := filepath.Glob(filepath.Join(lnb.Path, ".githeft*")); len(files) != 1 {
+		t.Errorf("settings files: %v", files)
 	}
 
 	// Settings on the device: nothing is committed and the notebook's
@@ -243,7 +242,7 @@ func TestNoteSettingsFromBefore(t *testing.T) {
 	if !up.Msg.HasSharedSettings || up.Msg.TitleFrom != v1.TitleFrom_TITLE_FROM_FILE_NAME {
 		t.Errorf("after saving: %v", up.Msg)
 	}
-	if f, _ := os.ReadFile(filepath.Join(nb.Msg.Path, ".githeft", "config.yaml")); !strings.Contains(string(f), "titleFrom: filename") {
+	if f, _ := os.ReadFile(filepath.Join(nb.Msg.Path, ".githeft.yaml")); !strings.Contains(string(f), "titleFrom: filename") {
 		t.Errorf("settings file:\n%s", f)
 	}
 	if raw, _ := os.ReadFile(cfgPath); strings.Contains(string(raw), "filename") {
