@@ -178,7 +178,10 @@ scripts/build.sh web cli              # app/build/web and build/outputs/githeft
 build/outputs/githeft serve -web app/build/web   # http://127.0.0.1:8080
 ```
 
-`scripts/build.sh` without arguments lists all commands. The Go core alone
+`scripts/build.sh` without arguments lists all commands. The `Makefile` has
+the same ones as targets (`make` lists them) plus some that build and start
+the app: `make serve` (the web app, see *Web server*; `LISTEN`, `PASSWORD`
+and `DATA` set its options), `make run-linux` and `make emulator`. The Go core alone
 builds and tests on the host with a plain Go toolchain:
 
 ```bash
@@ -196,8 +199,8 @@ them) and takes `protoc-gen-dart` from the toolchain container.
 
 ## Web server
 
-`githeft serve` keeps its notebooks in `~/.local/share/githeft` (or
-`-data`). It listens on 127.0.0.1:8080 by default; to expose it, set a
+`githeft serve` keeps its notebooks in `~/.local/share/githeft`, or in
+another folder given before the command: `githeft -data <dir> serve`. It listens on 127.0.0.1:8080 by default; to expose it, set a
 password (`-password` or `GITHEFT_PASSWORD`, HTTP basic auth) and put it
 behind TLS.
 
