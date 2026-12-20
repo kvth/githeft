@@ -272,8 +272,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   /// Tab and Shift+Tab move between table cells and indent list items,
   /// Tab elsewhere inserts spaces or a tab, as the editor settings say;
-  /// Alt and the arrows move table rows and columns; Ctrl+V pastes images
-  /// on Linux.
+  /// Alt and the arrows move lines, list items and table rows and columns,
+  /// Alt+Shift and up or down copies lines; Ctrl+V pastes images on Linux.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
@@ -285,16 +285,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       }
       return KeyEventResult.handled;
     }
-    // Alt and the arrows move the cursor's table row or column.
-    if (keys.isAltPressed && !keys.isControlPressed && !keys.isMetaPressed && !keys.isShiftPressed) {
-      final void Function(MarkdownTable t)? move = switch (e.logicalKey) {
-        LogicalKeyboardKey.arrowUp => (t) => t.moveRow(up: true),
-        LogicalKeyboardKey.arrowDown => (t) => t.moveRow(),
-        LogicalKeyboardKey.arrowLeft => (t) => t.moveColumn(left: true),
-        LogicalKeyboardKey.arrowRight => (t) => t.moveColumn(),
-        _ => null,
-      };
-      if (move != null && _text.editTable(move)) return KeyEventResult.handled;
+    // As in code editors: Alt and up or down move the lines (in a table
+    // its row), with Shift too they copy them; left and right move the
+    // cursor's table column.
+    if (keys.isAltPressed && !keys.isControlPressed && !keys.isMetaPressed) {
+      final copy = keys.isShiftPressed;
+      switch (e.logicalKey) {
+        case LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowDown:
+          _text.moveLines(up: e.logicalKey == LogicalKeyboardKey.arrowUp, copy: copy);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight
+            when !copy && _text.editTable((t) => t.moveColumn(left: e.logicalKey == LogicalKeyboardKey.arrowLeft)):
+          return KeyEventResult.handled;
+      }
     }
     if (Device.isLinux &&
         e is KeyDownEvent &&
@@ -1755,6 +1758,8 @@ class _Toolbar extends StatelessWidget {
                 'Outdent list item (Shift+Tab)',
                 () => controller.indentList(out: true),
               ),
+              button(Icons.arrow_upward, 'Move line up (Alt+Up)', () => controller.moveLines(up: true)),
+              button(Icons.arrow_downward, 'Move line down (Alt+Down)', () => controller.moveLines()),
               button(Icons.image_outlined, 'Image', onImage),
               button(Icons.note_alt_outlined, 'Link to note', onNoteLink),
               button(Icons.link, 'Link', () => controller.wrap('[', '](https://)')),
@@ -1825,6 +1830,18 @@ class _TableBar extends StatelessWidget {
         child: Row(
           children: [
             button(Icons.keyboard_tab, 'Next cell', (t) => t.step()),
+            IconButton(
+              icon: const Icon(Icons.arrow_upward, size: 18),
+              tooltip: 'Move row up (Alt+Up)',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => controller.editTable((t) => t.moveRow(up: true)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_downward, size: 18),
+              tooltip: 'Move row down (Alt+Down)',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => controller.editTable((t) => t.moveRow()),
+            ),
             menu(Icons.table_rows_outlined, 'Row', [
               item(Icons.align_vertical_top, 'Add above', (t) => t.insertRow(above: true)),
               item(Icons.align_vertical_bottom, 'Add below', (t) => t.insertRow()),

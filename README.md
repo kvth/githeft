@@ -37,7 +37,10 @@ editable with any other tool.
   touches the lines it changes, so diffs stay small.
 - **Writing Markdown** — the toolbar does headings (again for smaller ones),
   strikethrough, lists and their indentation (also Tab and Shift+Tab), code
-  blocks, tables, lines and a table of contents. In a table, Tab and
+  blocks, tables, lines and a table of contents. Its arrows move lines up and
+  down (also Alt and up or down; Alt+Shift copies them): a list item with its
+  sub-items past the whole item next to it, numbered lists numbered again,
+  and in a table the row; the front matter stays in place. In a table, Tab and
   Shift+Tab move between cells (a new row after the last one), and a bar
   adds, removes and moves rows and columns (also Alt and the arrow keys),
   aligns them and sorts the rows by a column; the pipes are lined up as you

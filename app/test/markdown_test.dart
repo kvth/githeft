@@ -390,6 +390,109 @@ void main() {
       expect(first.text, '- first');
     });
 
+    test('lines move up and down', () {
+      final c = at('one\ntw|o\nthree');
+      c.moveLines(up: true);
+      expect(shown(c), 'tw|o\none\nthree');
+      c.moveLines(up: true);
+      expect(shown(c), 'tw|o\none\nthree');
+      c
+        ..moveLines()
+        ..moveLines();
+      expect(shown(c), 'one\nthree\ntw|o');
+      c.moveLines();
+      expect(shown(c), 'one\nthree\ntw|o');
+      // The selected lines, without the one the selection ends at the
+      // start of.
+      final s = MarkdownController()
+        ..value = const TextEditingValue(text: 'a\nb\nc\nd', selection: TextSelection(baseOffset: 2, extentOffset: 6));
+      s.moveLines();
+      expect(s.text, 'a\nd\nb\nc');
+      expect(s.selection, const TextSelection(baseOffset: 4, extentOffset: 7));
+      s.moveLines(up: true);
+      expect(s.text, 'a\nb\nc\nd');
+      expect(s.selection, const TextSelection(baseOffset: 2, extentOffset: 5));
+    });
+
+    test('lines copy up and down', () {
+      final c = at('one\ntw|o');
+      c.moveLines(copy: true);
+      expect(shown(c), 'one\ntwo\ntw|o');
+      final u = at('one|\ntwo');
+      u.moveLines(up: true, copy: true);
+      expect(shown(u), 'one|\none\ntwo');
+    });
+
+    test('list items move with their sub-items past whole items', () {
+      final c = at('- a\n  - a1\n- b|\n  - b1\n- c');
+      c.moveLines(up: true);
+      expect(shown(c), '- b|\n  - b1\n- a\n  - a1\n- c');
+      c
+        ..moveLines()
+        ..moveLines();
+      expect(shown(c), '- a\n  - a1\n- c\n- b|\n  - b1');
+      // A sub-item moves out of its item into the next one.
+      final s = at('- a\n  - a|1\n- b\n  - b1');
+      s.moveLines();
+      expect(shown(s), '- a\n- b\n  - a|1\n  - b1');
+    });
+
+    test('numbered lists are numbered again', () {
+      final c = at('1. one\n2. two\n3. thr|ee');
+      c.moveLines(up: true);
+      expect(shown(c), '1. one\n2. thr|ee\n3. two');
+      final from = at('5. a|\n6. b');
+      from.moveLines();
+      expect(from.text, '5. b\n6. a');
+      final copy = at('1. a|\n2. b');
+      copy.moveLines(copy: true);
+      expect(copy.text, '1. a\n2. a\n3. b');
+      final single = at('- x\n  3. a|');
+      single.moveLines(copy: true);
+      expect(single.text, '- x\n  3. a\n  4. a');
+      final alike = at('1. a|\n1. b');
+      alike.moveLines();
+      expect(alike.text, '1. b\n1. a');
+      final wider = at('1. a\n2. b\n3. c\n4. d\n5. e\n6. f\n7. g\n8. h\n9. i\n10. j|');
+      wider.moveLines(up: true);
+      expect(shown(wider), '1. a\n2. b\n3. c\n4. d\n5. e\n6. f\n7. g\n8. h\n9. j|\n10. i');
+      final nested = at('1. a\n   1. x\n   2. y|\n2. b\n   1. b1');
+      nested.moveLines();
+      expect(nested.text, '1. a\n   1. x\n2. b\n   1. y\n   2. b1');
+    });
+
+    test('the front matter keeps its place', () {
+      final c = at('---\ntitle: x|\n---\ntext');
+      c.moveLines();
+      expect(c.text, '---\ntitle: x\n---\ntext');
+      c.moveLines(up: true);
+      expect(c.text, '---\ntitle: x\n---\ntext');
+      final body = at('---\na: 1\n---\nte|xt');
+      body.moveLines(up: true);
+      expect(body.text, '---\na: 1\n---\ntext');
+      final inside = at('---\na: 1\nb: |2\n---');
+      inside.moveLines(up: true);
+      expect(inside.text, '---\nb: 2\na: 1\n---');
+      final dashes = at('---|\na: 1\n---');
+      dashes.moveLines(copy: true);
+      expect(dashes.text, '---\na: 1\n---');
+    });
+
+    test('in a table the row moves', () {
+      MarkdownController cursor(String text, int offset) => MarkdownController()
+        ..value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: offset),
+        );
+      const table = '| a   |\n| --- |\n| 1   |\n| 2   |';
+      final c = cursor(table, table.length - 2);
+      c.moveLines(up: true);
+      expect(c.text, '| a   |\n| --- |\n| 2   |\n| 1   |');
+      final head = cursor(table, 2);
+      head.moveLines(copy: true);
+      expect(head.text, table);
+    });
+
     test('brackets close and step over', () {
       final c = at('|');
       type(c, 'see (x) and [y]');

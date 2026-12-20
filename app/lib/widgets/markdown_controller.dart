@@ -537,6 +537,172 @@ class MarkdownController extends TextEditingController {
     return true;
   }
 
+  /// Moves the selected lines, or the cursor's line, one line up or down,
+  /// or with [copy] puts a copy of them above or below. In a table it moves
+  /// the cursor's row. A list item takes its sub-items along and moves past
+  /// the whole item next to it; numbered lists are numbered again. The
+  /// front matter's dashes stay, and no line moves into or out of it.
+  void moveLines({bool up = false, bool copy = false}) {
+    if (table case final t?) {
+      if (!copy) {
+        editTable((table) => table.moveRow(up: up));
+        return;
+      }
+      // A copy of the header would break the table.
+      if (t.row == 0) return;
+    }
+    final sel = _sel;
+    final lines = text.split('\n');
+    int lineOf(int offset) => '\n'.allMatches(text.substring(0, offset)).length;
+    int indentOf(String l) => l.length - l.trimLeft().length;
+    final first = lineOf(sel.start);
+    var last = lineOf(sel.end);
+    // A selection up to the start of a line leaves that line out.
+    if (last > first && sel.end == _lineStart(sel.end)) last--;
+    final item = _listItem.firstMatch(lines[first]);
+    final indent = item?.group(1)!.length ?? 0;
+    // The lines below the item that belong to it.
+    int itemEnd(int i) {
+      while (i + 1 < lines.length && lines[i + 1].trim().isNotEmpty && indentOf(lines[i + 1]) > indent) {
+        i++;
+      }
+      return i;
+    }
+
+    if (item != null) last = itemEnd(last);
+    // The lines to move past: the next one, or the whole item next to a
+    // list item.
+    var from = 0, to = -1;
+    if (!copy && up) {
+      if (first == 0) return;
+      from = to = first - 1;
+      for (var i = first - 1; item != null && i >= 0; i--) {
+        final l = lines[i];
+        if (l.trim().isEmpty) break;
+        if (indentOf(l) > indent) continue;
+        if (indentOf(l) == indent && _listItem.hasMatch(l)) from = i;
+        break;
+      }
+    } else if (!copy) {
+      if (last == lines.length - 1) return;
+      from = to = last + 1;
+      if (item != null && _listItem.hasMatch(lines[from]) && indentOf(lines[from]) == indent) to = itemEnd(from);
+    }
+    final lo = copy ? first : min(first, from), hi = copy ? last : max(last, to);
+    var close = -1;
+    if (lines.first.trimRight() == '---') {
+      close = lines.indexWhere((l) => l.trimRight() == '---' || l.trimRight() == '...', 1);
+    }
+    // Before the front matter, in it, or after it.
+    int part(int i) => close < 0 ? 0 : (i == 0 || i == close ? -1 : (i < close ? 1 : 2));
+    if (part(lo) < 0 || part(lo) != part(hi)) return;
+
+    final block = lines.sublist(first, last + 1);
+    final List<String> out;
+    final int shift;
+    if (copy) {
+      out = [...lines.sublist(0, last + 1), ...block, ...lines.sublist(last + 1)];
+      shift = up ? 0 : block.length;
+    } else if (up) {
+      out = [...lines.sublist(0, from), ...block, ...lines.sublist(from, first), ...lines.sublist(last + 1)];
+      shift = from - first;
+    } else {
+      out = [...lines.sublist(0, first), ...lines.sublist(from, to + 1), ...block, ...lines.sublist(to + 1)];
+      shift = to - last;
+    }
+
+    // The selection's ends as line and column, where the lines went.
+    (int, int) place(int offset) {
+      final line = lineOf(offset);
+      // The start of the line after the lines, which may have moved.
+      if (line > last) return (last + shift, block.last.length + 1);
+      return (line + shift, offset - _lineStart(offset));
+    }
+
+    var (baseLine, baseColumn) = place(sel.baseOffset);
+    var (extentLine, extentColumn) = place(sel.extentOffset);
+    final baseLength = out[baseLine].length, extentLength = out[extentLine].length;
+
+    // Each numbered list starts again from where the list there started;
+    // null for one numbered all alike (1. 1. 1.) on purpose, which stays so.
+    final starts = <String, int?>{
+      for (final l in _numberedLists(lines, lo - 1, hi + 1).reversed)
+        _listKey(lines[l.first]): l.length > 1 && l.every((i) => _number(lines[i]) == _number(lines[l.first]))
+            ? null
+            : _number(lines[l.first]),
+    };
+    for (final l in _numberedLists(out, lo - 1, (copy ? hi + block.length : hi) + 1)) {
+      final key = _listKey(out[l.first]);
+      if (starts.containsKey(key) && starts[key] == null) continue;
+      var n = starts[key] ?? l.map((i) => _number(out[i])).reduce(min);
+      for (final i in l) {
+        out[i] = out[i].replaceFirstMapped(_ordered, (m) => '${m[1]}${n++}${m[3]}${m[4]}');
+      }
+    }
+    int renumbered(int line, int column, int length) {
+      final i = indentOf(out[line]);
+      return column <= i ? column : max(i, column + out[line].length - length);
+    }
+
+    baseColumn = renumbered(baseLine, baseColumn, baseLength);
+    extentColumn = renumbered(extentLine, extentColumn, extentLength);
+    final starting = [0];
+    for (final l in out) {
+      starting.add(starting.last + l.length + 1);
+    }
+    int offset(int line, int column) => min(starting[line] + column, starting.last - 1);
+    value = TextEditingValue(
+      text: out.join('\n'),
+      selection: TextSelection(
+        baseOffset: offset(baseLine, baseColumn),
+        extentOffset: offset(extentLine, extentColumn),
+      ),
+    );
+  }
+
+  static final _ordered = RegExp(r'^(\s*)(\d{1,9})([.)])( +)');
+
+  static int _number(String line) => int.parse(_ordered.firstMatch(line)![2]!);
+
+  /// Which list a numbered item is of: its indent and "." or ")".
+  static String _listKey(String line) {
+    final m = _ordered.firstMatch(line)!;
+    return '${m[1]!.length}${m[3]}';
+  }
+
+  /// The numbered lists with items in [lines] [from] to [to]: the lines of
+  /// each one's items.
+  static List<List<int>> _numberedLists(List<String> lines, int from, int to) {
+    final lists = <List<int>>[];
+    final seen = <int>{};
+    for (var i = max(0, from); i <= min(to, lines.length - 1); i++) {
+      final m = _ordered.firstMatch(lines[i]);
+      if (m == null || seen.contains(i)) continue;
+      final indent = m[1]!.length, delimiter = m[3];
+      // 1 for an item of the list, 0 for a blank line or one further in,
+      // -1 where the list ends.
+      int kind(int j) {
+        final l = lines[j];
+        if (l.trim().isEmpty) return 0;
+        final o = _ordered.firstMatch(l);
+        if (o != null && o[1]!.length == indent && o[3] == delimiter) return 1;
+        return l.length - l.trimLeft().length > indent ? 0 : -1;
+      }
+
+      var start = i;
+      for (var j = i - 1; j >= 0 && kind(j) >= 0; j--) {
+        if (kind(j) == 1) start = j;
+      }
+      final items = [
+        for (var j = start; j < lines.length && kind(j) >= 0; j++)
+          if (kind(j) == 1) j,
+      ];
+      seen.addAll(items);
+      lists.add(items);
+    }
+    return lists;
+  }
+
   static const _closing = {'(': ')', '[': ']', '`': '`'};
   static const _wrapping = {'(': ')', '[': ']', '`': '`', '*': '*', '_': '_', '~': '~', '=': '=', '"': '"', '\'': '\''};
 
