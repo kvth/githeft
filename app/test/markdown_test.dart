@@ -51,6 +51,24 @@ void main() {
       expect(note.resolve('nothing'), isNull);
     });
 
+    test('blank lines beyond the first are kept for the preview', () {
+      String shape(String text) => parseMarkdown(text, blankLines: true).nodes
+          .whereType<md.Element>()
+          .map((e) => customKind(e) == 'blank' ? 'blank${e.attributes['lines']}' : e.tag)
+          .join(' ');
+      expect(shape('a\n\nb'), 'p p');
+      expect(shape('a\n\n\nb'), 'p blank1 p');
+      expect(shape('a\n\n\n\n \nb'), 'p blank3 p');
+      expect(shape('\n\n\na\n\n\n\n'), 'p');
+      expect(shape('> a\n\n\nb'), 'blockquote blank1 p');
+      expect(shape('```\na\n\n\nb\n```'), 'pre');
+      expect(shape('- a\n\n\n- b'), 'ul');
+      expect(shape('- a\n\n\nb'), 'ul blank1 p');
+      expect(shape('1. a\n- b\n\n\n\nc'), 'ol ul blank2 p');
+      expect(shape('- a\n\n\n'), 'ul');
+      expect(html('a\n\n\nb'), '<p>a</p>\n<p>b</p>');
+    });
+
     test('math', () {
       expect(html(r'Euler: $e^{i\pi} + 1 = 0$ costs $5 and $10'), contains('<math tex="e^{i\\pi} + 1 = 0"'));
       expect(html(r'costs $5 and $10'), isNot(contains('<math')));

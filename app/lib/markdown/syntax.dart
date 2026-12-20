@@ -40,7 +40,7 @@ class ParsedNote {
 
 /// Blocks of our own are empty hr elements with their kind in "x-kind":
 /// "anchor" (the invisible marker before headings and footnotes that links
-/// scroll to), "math", "toc" and "details". flutter_markdown_plus keeps
+/// scroll to), "math", "toc", "details" and "blank". flutter_markdown_plus keeps
 /// every other tag it is given a block builder for in a list that only
 /// grows.
 md.Element customBlock(String kind) => md.Element.empty('hr')..attributes['x-kind'] = kind;
@@ -49,17 +49,19 @@ md.Element customBlock(String kind) => md.Element.empty('hr')..attributes['x-kin
 String? customKind(md.Element e) => e.tag == 'hr' ? e.attributes['x-kind'] : null;
 
 /// Parses Markdown text. [encodeHtml] escapes text for HTML output; the
-/// preview takes it as it is.
-ParsedNote parseMarkdown(String text, {bool encodeHtml = false}) {
+/// preview takes it as it is. [blankLines] keeps the blank lines beyond the
+/// first between blocks (see [BlankLinesSyntax]), which the preview shows.
+ParsedNote parseMarkdown(String text, {bool encodeHtml = false, bool blankLines = false}) {
   final doc = md.Document(
     blockSyntaxes: [
+      if (blankLines) const BlankLinesSyntax(),
       const DetailsSyntax(),
       const MathBlockSyntax(),
       const TocSyntax(),
       const md.FencedCodeBlockSyntax(),
       const md.TableSyntax(),
-      const md.UnorderedListWithCheckboxSyntax(),
-      const md.OrderedListWithCheckboxSyntax(),
+      if (blankLines) const _UnorderedListSyntax() else const md.UnorderedListWithCheckboxSyntax(),
+      if (blankLines) const _OrderedListSyntax() else const md.OrderedListWithCheckboxSyntax(),
       const md.FootnoteDefSyntax(),
     ],
     inlineSyntaxes: [
@@ -195,6 +197,54 @@ class InlineMathSyntax extends md.InlineSyntax {
     parser.addNode(md.Element.empty('math')..attributes['tex'] = (match[1] ?? match[2])!.trim());
     return true;
   }
+}
+
+/// A run of blank lines. One only ends the block before, as Markdown has
+/// it; the ones beyond that become a "blank" block with their number in
+/// "lines". Runs at the start and the end are dropped.
+class BlankLinesSyntax extends md.BlockSyntax {
+  const BlankLinesSyntax();
+
+  @override
+  RegExp get pattern => RegExp(r'^[ \t]*$');
+
+  @override
+  md.Node? parse(md.BlockParser parser) {
+    final atStart = parser.previousSyntax == null;
+    var lines = 0;
+    while (!parser.isDone && parser.matches(pattern)) {
+      lines++;
+      parser.advance();
+    }
+    // Lists tell loose items from tight ones by this.
+    parser.encounteredBlankLine = true;
+    if (atStart || parser.isDone || lines < 2) return null;
+    return customBlock('blank')..attributes['lines'] = '${lines - 1}';
+  }
+}
+
+/// Lists eat the blank lines after them; this gives them back to
+/// [BlankLinesSyntax].
+mixin _GiveBackBlankLines on md.ListSyntax {
+  @override
+  md.Node parse(md.BlockParser parser) {
+    final node = super.parse(parser);
+    if (!parser.isDone) {
+      do {
+        parser.retreat();
+      } while (parser.current.isBlankLine);
+      parser.advance();
+    }
+    return node;
+  }
+}
+
+class _UnorderedListSyntax extends md.UnorderedListWithCheckboxSyntax with _GiveBackBlankLines {
+  const _UnorderedListSyntax();
+}
+
+class _OrderedListSyntax extends md.OrderedListWithCheckboxSyntax with _GiveBackBlankLines {
+  const _OrderedListSyntax();
 }
 
 /// $$ … $$ on lines of their own (or on one line): a displayed formula, as

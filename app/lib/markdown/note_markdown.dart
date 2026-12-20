@@ -122,7 +122,7 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
     if (_builtFor != key) {
       _builtFor = key;
       _disposeRecognizers();
-      final parsed = _parsed = parseMarkdown(widget.data);
+      final parsed = _parsed = parseMarkdown(widget.data, blankLines: true);
       _sortTables(parsed.nodes, 0);
       _checkbox = widget.checkboxOffset;
       final styleSheet = noteStyleSheet(theme);
@@ -250,11 +250,25 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
     'math' => _DisplayMath(tex: e.attributes['tex']!, style: styleSheet.p),
     'toc' => _Toc(headings: parsed.headings, onTap: scrollTo),
     'details' => _details(e),
+    'blank' => SizedBox(height: _blankHeight(int.parse(e.attributes['lines']!), styleSheet)),
     _ => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Container(decoration: styleSheet.horizontalRuleDecoration),
     ),
   };
+
+  /// The height of [lines] blank lines beyond the first: an empty
+  /// paragraph each.
+  double _blankHeight(int lines, MarkdownStyleSheet styleSheet) {
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: styleSheet.p),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final line = painter.height;
+    painter.dispose();
+    return lines * line + (lines - 1) * styleSheet.blockSpacing!;
+  }
 
   Widget _checkboxWidget(bool value) {
     final index = _checkbox++;
