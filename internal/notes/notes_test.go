@@ -57,7 +57,8 @@ func TestDescribe(t *testing.T) {
 	if info.Title != "Sans IO" {
 		t.Errorf("title %q", info.Title)
 	}
-	if strings.Join(info.Tags, ",") != "Async,inline" {
+	// #inline in the text is no tag.
+	if strings.Join(info.Tags, ",") != "Async" {
 		t.Errorf("tags %v", info.Tags)
 	}
 	if info.Created.Year() != 2024 || info.Excerpt == "" || strings.Contains(info.Excerpt, "Sans IO") {
@@ -170,25 +171,26 @@ func TestArchivedAndColor(t *testing.T) {
 }
 
 func TestRenameTag(t *testing.T) {
-	raw := "---\ntitle: x\ntags: [Work, home, work/ideas]\n---\n# Note #work\n\nSee #Work/ideas and #workshop, not `#work`.\n\n```\n#work\n```\n"
+	// The text stays as it is, #work included.
+	raw := "---\ntitle: x\ntags: [Work, home, work/ideas, workshop]\n---\n# Note #work\n"
 	got, changed := RenameTag(raw, "tags", "work", "job")
-	want := "---\ntitle: x\ntags: [job, home, job/ideas]\n---\n# Note #job\n\nSee #job/ideas and #workshop, not `#work`.\n\n```\n#work\n```\n"
+	want := "---\ntitle: x\ntags: [job, home, job/ideas, workshop]\n---\n# Note #work\n"
 	if !changed || got != want {
 		t.Fatalf("rename:\n%s\nwant:\n%s", got, want)
 	}
 
 	// Merging into an existing tag keeps it once.
-	got, _ = RenameTag("---\ntags: [a, b]\n---\nx #a\n", "tags", "a", "B")
-	if want := "---\ntags: [B]\n---\nx #B\n"; got != want {
+	got, _ = RenameTag("---\ntags: [a, b]\n---\nx\n", "tags", "a", "B")
+	if want := "---\ntags: [B]\n---\nx\n"; got != want {
 		t.Fatalf("merge:\n%s\nwant:\n%s", got, want)
 	}
 
-	got, _ = RenameTag("---\ntags: [a, b]\n---\nx #a and #a/b\n", "tags", "a", "")
-	if want := "---\ntags: [b]\n---\nx a and a/b\n"; got != want {
+	got, _ = RenameTag("---\ntags: [a, a/b, b]\n---\nx #a\n", "tags", "a", "")
+	if want := "---\ntags: [b]\n---\nx #a\n"; got != want {
 		t.Fatalf("delete:\n%s\nwant:\n%s", got, want)
 	}
 
-	if _, changed := RenameTag("# Title\n\nno tags\n", "tags", "a", "b"); changed {
+	if _, changed := RenameTag("# Title\n\nno tags, but #a\n", "tags", "a", "b"); changed {
 		t.Fatal("changed a note without the tag")
 	}
 }

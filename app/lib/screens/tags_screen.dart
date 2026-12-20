@@ -134,7 +134,7 @@ class _TagsScreenState extends State<TagsScreen> {
           : tags == null
           ? const Center(child: CircularProgressIndicator())
           : tags.isEmpty
-          ? const Center(child: Text('No tags. Add #tags to notes or tags: in their front matter.'))
+          ? const Center(child: Text('No tags. Add them to a note from its menu or as tags: in its front matter.'))
           : ListView(
               children: [
                 for (final t in tags)

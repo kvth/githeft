@@ -222,8 +222,8 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listTags, request, options: options);
   }
 
-  /// Renames a tag in every note, in the front matter and as #tag in the
-  /// text; renaming it to a tag that exists merges the two.
+  /// Renames a tag in the front matter of every note; renaming it to a tag
+  /// that exists merges the two.
   $grpc.ResponseFuture<$0.RenameTagResponse> renameTag(
     $0.RenameTagRequest request, {
     $grpc.CallOptions? options,
@@ -231,8 +231,7 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$renameTag, request, options: options);
   }
 
-  /// Removes a tag from every note: from the front matter, and #tag in the
-  /// text becomes the plain word.
+  /// Removes a tag from the front matter of every note.
   $grpc.ResponseFuture<$0.DeleteTagResponse> deleteTag(
     $0.DeleteTagRequest request, {
     $grpc.CallOptions? options,

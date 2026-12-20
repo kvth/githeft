@@ -86,9 +86,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   /// Only the text, without app bar and toolbar.
   bool _zen = false;
 
-  /// The notebook's tags, and those matching the #tag being typed.
+  /// The notebook's tags, to offer when adding one.
   List<String> _allTags = const [];
-  List<String> _tagSuggestions = const [];
 
   String? _path;
   Note? _note;
@@ -229,7 +228,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       _last = _text.value;
     }
     if (changed && _finding) _updateMatches(keep: true);
-    _suggestTags();
     _updateCursorInfo();
   }
 
@@ -364,34 +362,6 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       },
     );
     if (id != null && mounted) _jumpTo(id);
-  }
-
-  static final _tagBeforeCursor = RegExp(r'(?:^|\s)#([\p{L}\p{N}_/-]+)$', unicode: true);
-
-  /// Offers the notebook's tags that start like the #tag before the cursor.
-  void _suggestTags() {
-    final sel = _text.selection;
-    var found = const <String>[];
-    if (sel.isValid && sel.isCollapsed && !_preview && _allTags.isNotEmpty) {
-      final before = _text.text.substring(0, sel.baseOffset);
-      final m = _tagBeforeCursor.firstMatch(before.substring(before.lastIndexOf('\n') + 1));
-      if (m != null) {
-        final typed = m.group(1)!.toLowerCase();
-        found = _allTags.where((t) => t.toLowerCase().startsWith(typed) && t.toLowerCase() != typed).take(10).toList();
-      }
-    }
-    if (!listEquals(found, _tagSuggestions)) setState(() => _tagSuggestions = found);
-  }
-
-  /// Replaces the #tag being typed with [tag].
-  void _completeTag(String tag) {
-    final at = _text.selection.baseOffset;
-    final start = _text.text.lastIndexOf('#', at - 1) + 1;
-    _text.value = TextEditingValue(
-      text: _text.text.replaceRange(start, at, '$tag '),
-      selection: TextSelection.collapsed(offset: start + tag.length + 1),
-    );
-    _focus.requestFocus();
   }
 
   Future<void> _loadTags() async {
@@ -674,7 +644,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     autofocus: true,
                     decoration: const InputDecoration(
                       hintText: 'work, ideas',
-                      helperText: 'Comma separated, stored in the front matter. #tags in the text count too.',
+                      helperText: 'Comma separated, stored in the front matter.',
                       helperMaxLines: 2,
                     ),
                     onSubmitted: (v) => Navigator.pop(context, v),
@@ -1624,42 +1594,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
           LinkPreviewStrip(controller: _text),
         // Taps on these bars and the toolbar keep the text focused.
-        if (_tagSuggestions.isNotEmpty || (_cursorLink != null && !_zen))
+        if (_cursorLink case final link? when !_zen)
           TextFieldTapRegion(
             child: Material(
               color: theme.colorScheme.surfaceContainerLow,
-              child: SizedBox(
+              child: Container(
                 width: double.infinity,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Row(
-                    children: [
-                      if (_cursorLink case final link? when !_zen)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ActionChip(
-                            avatar: const Icon(Icons.open_in_new, size: 16),
-                            label: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 260),
-                              child: Text('Open ${_linkLabel(link)}', overflow: TextOverflow.ellipsis),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _followLink(link),
-                          ),
-                        ),
-                      for (final t in _tagSuggestions)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ActionChip(
-                            avatar: const Icon(Icons.tag, size: 16),
-                            label: Text(t),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _completeTag(t),
-                          ),
-                        ),
-                    ],
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: ActionChip(
+                  avatar: const Icon(Icons.open_in_new, size: 16),
+                  label: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: Text('Open ${_linkLabel(link)}', overflow: TextOverflow.ellipsis),
                   ),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _followLink(link),
                 ),
               ),
             ),

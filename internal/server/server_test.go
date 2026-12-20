@@ -71,7 +71,7 @@ func TestNotebookOverGRPC(t *testing.T) {
 	}
 
 	saved, err := phone.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{
-		NotebookId: id, Folder: "ideas", Content: "# Shopping list\n\n- milk #todo\n",
+		NotebookId: id, Folder: "ideas", Content: "# Shopping list\n\n- milk #todo\n", Tags: &v1.TagList{Tags: []string{"todo"}},
 	}))
 	if err != nil {
 		t.Fatal(err)

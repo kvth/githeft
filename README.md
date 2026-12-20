@@ -30,8 +30,8 @@ editable with any other tool.
   note: tick the lines to keep from each version, or keep one of them, and
   the copy is deleted.
 - **Editor** with Markdown highlighting, toolbar, list continuation, preview
-  (beside the text on wide screens), tags (front matter and inline `#tags`,
-  completed while typing) and editing of the whole file including front
+  (beside the text on wide screens), tags (in the front matter only; a
+  `#word` in the text is no tag) and editing of the whole file including front
   matter. Undo and redo, find in note, an outline to jump to headings, zen
   mode, discard changes, renaming, moving and sharing the note. Saving only
   touches the lines it changes, so diffs stay small.
@@ -112,10 +112,9 @@ editable with any other tool.
   matter) leave the lists but stay in search and folders; notes can have one
   of eleven colours (`color: teal`).
 - **Tags** — listed in the menu with their colours; rename a tag in every
-  note at once (front matter and `#tags` in the text, tags below it
-  included), merge it into another by giving that one's name, remove it, or
-  give it a colour. Tag colours live in the notebook's `.githeft.yaml`, so
-  they sync.
+  note at once (tags below it included), merge it into another by giving
+  that one's name, remove it, or give it a colour. Tag colours live in the
+  notebook's `.githeft.yaml`, so they sync.
 - **Checklists** — checked items move to a folded section at the bottom
   (only on screen; the file keeps its order), items nest with Tab and
   Shift+Tab or the indent buttons and move and check with their sub-items,

@@ -104,10 +104,6 @@ func LocalLink(href string) bool {
 		!strings.HasPrefix(href, "mailto:") && !strings.HasPrefix(href, "tel:")
 }
 
-// inlineTag matches #tag after the start of a line or whitespace. "# Heading"
-// has a space and is no tag; URL fragments have no whitespace before them.
-var inlineTag = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/-]*)`)
-
 // Describe extracts title, tags, dates and an excerpt from a note's text.
 // name is the file name, the title of last resort; fileTime stands in for
 // missing dates.
@@ -197,14 +193,11 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	info.Excerpt = truncate(excerpt.String(), 200)
 
 	seen := map[string]bool{}
-	add := func(t string) {
+	for _, t := range doc.Tags(o.Tags()) {
 		if !seen[strings.ToLower(t)] {
 			seen[strings.ToLower(t)] = true
 			info.Tags = append(info.Tags, t)
 		}
-	}
-	for _, t := range doc.Tags(o.Tags()) {
-		add(t)
 	}
 	inCode := false
 	for _, l := range lines {
@@ -214,9 +207,6 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 		}
 		if inCode {
 			continue
-		}
-		for _, m := range inlineTag.FindAllStringSubmatch(l, -1) {
-			add(m[1])
 		}
 		for _, m := range wikiLink.FindAllStringSubmatch(l, -1) {
 			info.Links = append(info.Links, strings.TrimSpace(m[1]))

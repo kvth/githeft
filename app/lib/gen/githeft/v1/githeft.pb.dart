@@ -2257,7 +2257,7 @@ class Note extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearRevision() => $_clearField(4);
 
-  /// The tags in the front matter, without the #tags in the text.
+  /// The tags in the front matter.
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get frontMatterTags => $_getList(4);
 

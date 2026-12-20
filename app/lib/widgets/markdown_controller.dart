@@ -15,8 +15,7 @@ class MarkdownController extends TextEditingController {
     r'(`[^`\n]+`)' // code
     r'|(\*\*[^*\n]+\*\*|__[^_\n]+__)' // bold
     r'|((?<![\w*])\*[^*\s][^*\n]*\*(?!\w)|(?<!\w)_[^_\s][^_\n]*_(?!\w))' // italic
-    r'|(\[\[[^\]\n]+\]\]|\[[^\]\n]*\]\([^)\n]*\)|https?://\S+)' // links
-    r'|((?<=^|\s)#[\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/-]*)', // tags
+    r'|(\[\[[^\]\n]+\]\]|\[[^\]\n]*\]\([^)\n]*\)|https?://\S+)', // links
     unicode: true,
   );
   static final _heading = RegExp(r'^#{1,6} ');
@@ -286,7 +285,7 @@ class MarkdownController extends TextEditingController {
         st = style.copyWith(fontWeight: FontWeight.bold);
       } else if (m.group(3) != null) {
         st = style.copyWith(fontStyle: FontStyle.italic);
-      } else if (m.group(4) != null) {
+      } else {
         st = style.copyWith(color: colors.primary, decoration: TextDecoration.underline);
         final image = m.start > 0 && s[m.start - 1] == '!';
         final target = image
@@ -320,8 +319,6 @@ class MarkdownController extends TextEditingController {
           pos = m.end;
           continue;
         }
-      } else {
-        st = style.copyWith(color: colors.tertiary);
       }
       out.add(TextSpan(text: t, style: st));
       pos = m.end;

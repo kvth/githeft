@@ -2355,7 +2355,7 @@ type Note struct {
 	// Changes whenever the file changes, to detect edits from a sync while
 	// the note was open.
 	Revision string `protobuf:"bytes,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	// The tags in the front matter, without the #tags in the text.
+	// The tags in the front matter.
 	FrontMatterTags []string `protobuf:"bytes,5,rep,name=front_matter_tags,json=frontMatterTags,proto3" json:"front_matter_tags,omitempty"`
 	// The file on the git host's web site, as last synced; empty without one.
 	WebUrl string `protobuf:"bytes,6,opt,name=web_url,json=webUrl,proto3" json:"web_url,omitempty"`

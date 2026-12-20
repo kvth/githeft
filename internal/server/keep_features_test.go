@@ -93,7 +93,11 @@ func TestArchiveAndColor(t *testing.T) {
 func TestTags(t *testing.T) {
 	ctx := context.Background()
 	c, nb := localNotebook(t)
-	a := save(t, c, nb.Id, "", "# A\n\n#work and #work/ideas\n")
+	resA, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: nb.Id, Content: "# A\n\nsee #work\n", Tags: &v1.TagList{Tags: []string{"work", "work/ideas"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := resA.Msg.Note.Summary.Path
 	b, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: nb.Id, Content: "# B\n", Tags: &v1.TagList{Tags: []string{"Work", "job"}}}))
 	if err != nil {
 		t.Fatal(err)
@@ -131,8 +135,9 @@ func TestTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	na, _ := c.GetNote(ctx, connect.NewRequest(&v1.GetNoteRequest{NotebookId: nb.Id, Path: a}))
-	if na.Msg.Body != "\n# A\n\njob and job/ideas\n" {
-		t.Fatalf("body %q", na.Msg.Body)
+	// #work in the text is no tag and stays.
+	if len(na.Msg.FrontMatterTags) != 0 || !strings.HasSuffix(na.Msg.Body, "see #work\n") {
+		t.Fatalf("tags %v, body %q", na.Msg.FrontMatterTags, na.Msg.Body)
 	}
 	if _, err := os.Stat(filepath.Join(nb.Path, ".githeft.yaml")); !os.IsNotExist(err) {
 		t.Fatalf(".githeft.yaml left with no colours: %v", err)

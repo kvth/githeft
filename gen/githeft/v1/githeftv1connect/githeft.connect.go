@@ -206,11 +206,10 @@ type GitheftClient interface {
 	// YAML mapping. Empty text removes the file.
 	SaveSettingsFile(context.Context, *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
-	// Renames a tag in every note, in the front matter and as #tag in the
-	// text; renaming it to a tag that exists merges the two.
+	// Renames a tag in the front matter of every note; renaming it to a tag
+	// that exists merges the two.
 	RenameTag(context.Context, *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error)
-	// Removes a tag from every note: from the front matter, and #tag in the
-	// text becomes the plain word.
+	// Removes a tag from the front matter of every note.
 	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
 	// Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
 	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
@@ -1085,11 +1084,10 @@ type GitheftHandler interface {
 	// YAML mapping. Empty text removes the file.
 	SaveSettingsFile(context.Context, *connect.Request[v1.SaveSettingsFileRequest]) (*connect.Response[v1.SettingsFile], error)
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
-	// Renames a tag in every note, in the front matter and as #tag in the
-	// text; renaming it to a tag that exists merges the two.
+	// Renames a tag in the front matter of every note; renaming it to a tag
+	// that exists merges the two.
 	RenameTag(context.Context, *connect.Request[v1.RenameTagRequest]) (*connect.Response[v1.RenameTagResponse], error)
-	// Removes a tag from every note: from the front matter, and #tag in the
-	// text becomes the plain word.
+	// Removes a tag from the front matter of every note.
 	DeleteTag(context.Context, *connect.Request[v1.DeleteTagRequest]) (*connect.Response[v1.DeleteTagResponse], error)
 	// Gives a tag a colour, kept in the notebook's .githeft.yaml so it syncs.
 	SetTagColor(context.Context, *connect.Request[v1.SetTagColorRequest]) (*connect.Response[v1.SetTagColorResponse], error)
