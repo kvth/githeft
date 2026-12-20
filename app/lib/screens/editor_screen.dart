@@ -14,7 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../markdown/formatting.dart';
 import '../markdown/note_markdown.dart';
-import '../markdown/syntax.dart' show splitFrontMatter;
+import '../markdown/syntax.dart' show FrontMatterEntry, splitFrontMatter;
 import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
 import '../platform/platform.dart';
 import '../state.dart';
@@ -30,6 +30,7 @@ import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
 import '../widgets/pointer_popup.dart';
+import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
 import 'history_screen.dart';
 
@@ -717,6 +718,23 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     });
   }
 
+  /// The note's tags in the front matter, with the changes not saved yet.
+  List<String> get _currentTags => _tags ?? _note?.frontMatterTags ?? const [];
+
+  /// Gives the note [tags] and saves it.
+  Future<void> _setTags(List<String> tags) async {
+    setState(() => _tags = tags);
+    await _save();
+  }
+
+  Future<void> _addTag() async {
+    final current = _currentTags;
+    final tag = await pickTag(context, all: _allTags, taken: current);
+    if (tag == null || !mounted) return;
+    if (!_allTags.any((t) => t.toLowerCase() == tag.toLowerCase())) _allTags = [..._allTags, tag];
+    await _setTags([...current, tag]);
+  }
+
   Future<void> _toggleRaw() async {
     if (!await _save()) return;
     setState(() => _raw = !_raw);
@@ -749,6 +767,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         await _toggleRaw();
       case 'pin':
         await _updateMeta(pinned: !(_note?.summary.pinned ?? false));
+      case 'tag':
+        await _addTag();
       case 'color':
         final color = await pickColor(context, current: _note?.summary.color ?? '');
         if (color != null && mounted) await _updateMeta(color: color);
@@ -1190,7 +1210,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                     ),
                   ),
                   actions: [
-                    if (pinned) const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.push_pin, size: 20)),
+                    IconButton(
+                      tooltip: pinned ? 'Unpin' : 'Pin to top',
+                      icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+                      isSelected: pinned,
+                      onPressed: _loading || _error != null ? null : () => _menu('pin'),
+                    ),
                     if (!checklist && _wide)
                       IconButton(
                         tooltip: AppScope.of(context).splitView ? 'Hide the preview beside' : 'Preview beside',
@@ -1230,11 +1255,29 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                         const PopupMenuItem(value: 'share', child: Text('Share')),
                         const PopupMenuItem(value: 'export', child: Text('Export or print')),
                         PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
+                        if (!_raw) const PopupMenuItem(value: 'tag', child: Text('Add tag')),
                         PopupMenuItem(
                           value: 'archive',
                           child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
                         ),
-                        const PopupMenuItem(value: 'color', child: Text('Colour')),
+                        PopupMenuItem(
+                          value: 'color',
+                          child: Row(
+                            children: [
+                              const Expanded(child: Text('Colour')),
+                              if (noteColor(context, _note?.summary.color ?? '') case final c?)
+                                Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    color: c,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: theme.colorScheme.outline),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                         CheckedPopupMenuItem(
                           value: 'checklist',
                           checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
@@ -1374,9 +1417,116 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     if (front == null) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: FrontMatterTable(yaml: front, onEdit: _toggleRaw, maxHeight: MediaQuery.sizeOf(context).height / 4),
+      child: FrontMatterTable(
+        yaml: front,
+        onEdit: _toggleRaw,
+        valueBuilder: _frontMatterValue,
+        maxHeight: MediaQuery.sizeOf(context).height / 4,
+      ),
     );
   }
+
+  /// The front matter entries the editor can change in place: pinned and
+  /// archived as switches, the colour and type as pickers, and the tags
+  /// as chips to remove and add.
+  Widget? _frontMatterValue(FrontMatterEntry e) {
+    final summary = _note?.summary;
+    if (summary == null) return null;
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall;
+    Widget toggle(bool value, VoidCallback onChanged) => Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SizedBox(
+        height: 22,
+        child: FittedBox(
+          child: Switch(value: value, onChanged: (_) => onChanged()),
+        ),
+      ),
+    );
+    Widget dropDown(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          child,
+          Icon(Icons.arrow_drop_down, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        ],
+      ),
+    );
+    switch (e.key) {
+      case 'pinned':
+        return toggle(summary.pinned, () => _menu('pin'));
+      case 'archived':
+        return toggle(summary.archived, () => _menu('archive'));
+      case 'color':
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Tooltip(
+            message: 'Change the colour',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => _menu('color'),
+              child: dropDown(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 14,
+                      height: 14,
+                      margin: const EdgeInsetsDirectional.only(end: 6),
+                      decoration: BoxDecoration(
+                        color: noteColor(context, summary.color) ?? theme.colorScheme.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: theme.colorScheme.outline),
+                      ),
+                    ),
+                    Text(colorLabel(summary.color), style: style),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      case 'type' || 'editorType':
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PopupMenuButton<NoteType>(
+            tooltip: 'Change the type',
+            initialValue: _type,
+            onSelected: (t) => _updateMeta(type: t),
+            itemBuilder: (_) => [for (final (t, label) in _types) PopupMenuItem(value: t, child: Text(label))],
+            child: dropDown(Text(_typeLabel(_type), style: style)),
+          ),
+        );
+    }
+    // The tags: the entry that has the note's front matter tags.
+    final tags = _tagsOf(e);
+    final current = _note!.frontMatterTags;
+    if (current.isEmpty || !listEquals(tags, current) || _tags != null) return null;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final t in current) FrontMatterChip(label: t, onDeleted: () => _setTags([...current]..remove(t))),
+        FrontMatterChip(label: '', icon: Icons.add, tooltip: 'Add tag', onTap: _addTag),
+      ],
+    );
+  }
+
+  static const _types = [
+    (NoteType.NOTE_TYPE_MARKDOWN, 'Note'),
+    (NoteType.NOTE_TYPE_CHECKLIST, 'Checklist'),
+    (NoteType.NOTE_TYPE_JOURNAL, 'Journal'),
+  ];
+
+  static String _typeLabel(NoteType t) => _types.firstWhere((e) => e.$1 == t, orElse: () => _types.first).$2;
+
+  /// An entry's values as tags: its list, or its value split at commas
+  /// and spaces, without #.
+  static List<String> _tagsOf(FrontMatterEntry e) => [
+    for (final t in e.items.isNotEmpty ? e.items : e.value.split(RegExp(r'[\s,]+')))
+      if (t.trim().replaceFirst('#', '') case final tag when tag.isNotEmpty) tag,
+  ];
 
   Widget _content(bool checklist) {
     if (checklist) {

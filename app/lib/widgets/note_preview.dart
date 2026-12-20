@@ -157,12 +157,22 @@ class _NotePreviewState extends State<NotePreview> {
 /// lists as chips. It folds into one line; at first it is folded when it
 /// has nothing but the dates the app writes.
 class FrontMatterTable extends StatefulWidget {
-  const FrontMatterTable({super.key, required this.yaml, this.onEdit, this.maxHeight = double.infinity});
+  const FrontMatterTable({
+    super.key,
+    required this.yaml,
+    this.onEdit,
+    this.valueBuilder,
+    this.maxHeight = double.infinity,
+  });
 
   final String yaml;
 
   /// Offered as a button to change the front matter.
   final VoidCallback? onEdit;
+
+  /// Shows an entry's value instead of the table, e.g. as a switch to
+  /// change it; null for the plain value.
+  final Widget? Function(FrontMatterEntry entry)? valueBuilder;
 
   /// Unfolded, the table scrolls beyond this height.
   final double maxHeight;
@@ -246,26 +256,15 @@ class _FrontMatterTableState extends State<FrontMatterTable> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: e.items.isEmpty
-                      ? Text(FrontMatterTable._value(e.value), style: valueStyle)
-                      : Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            for (final i in e.items)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  i,
-                                  style: valueStyle?.copyWith(color: theme.colorScheme.onSecondaryContainer),
-                                ),
-                              ),
-                          ],
-                        ),
+                  child:
+                      widget.valueBuilder?.call(e) ??
+                      (e.items.isEmpty
+                          ? Text(FrontMatterTable._value(e.value), style: valueStyle)
+                          : Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [for (final i in e.items) FrontMatterChip(label: i)],
+                            )),
                 ),
               ],
             ),
@@ -291,6 +290,52 @@ class _FrontMatterTableState extends State<FrontMatterTable> {
         children: [header, if (open) table],
       ),
     );
+  }
+}
+
+/// A list item of the front matter, like a tag; with [onDeleted] it has a
+/// button to remove it.
+class FrontMatterChip extends StatelessWidget {
+  const FrontMatterChip({super.key, required this.label, this.icon, this.onTap, this.onDeleted, this.tooltip});
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap, onDeleted;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSecondaryContainer;
+    Widget chip = Material(
+      color: theme.colorScheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(icon == null ? 8 : 4, 1, onDeleted == null ? 8 : 2, 1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) Icon(icon, size: 14, color: color),
+              if (label.isNotEmpty) Text(label, style: theme.textTheme.bodySmall?.copyWith(color: color)),
+              if (onDeleted != null)
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onDeleted,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 2),
+                    child: Icon(Icons.close, size: 14, color: color, semanticLabel: 'Remove $label'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (tooltip != null) chip = Tooltip(message: tooltip, child: chip);
+    return chip;
   }
 }
 
