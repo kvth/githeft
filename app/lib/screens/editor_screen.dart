@@ -1354,23 +1354,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     await _reloadIfChanged(always: true);
   }
 
-  Widget _previewOf(String text) => NotePreview(
+  /// The preview of [text]; [beside] the text, without the front matter,
+  /// which is above the text then.
+  Widget _previewOf(String text, {bool beside = false}) => NotePreview(
     markdownKey: _markdownKey,
     notebookId: widget.notebook.id,
     folder: _folder,
     text: text,
-    frontMatter: _raw ? null : _frontMatter,
+    frontMatter: _raw || beside ? null : _frontMatter,
     backlinks: _backlinks,
     onOpenLink: _openLink,
     onOpenNote: (n) => _openOther(path: n.path),
     onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
   );
 
-  /// The front matter above the text, which leaves it out; not when the
-  /// preview [beside] the text shows it.
-  Widget? _frontMatterPanel({bool beside = false}) {
+  /// The front matter above the text, which leaves it out.
+  Widget? _frontMatterPanel() {
     final front = _raw || _zen ? null : _frontMatter;
-    if (front == null || beside) return null;
+    if (front == null) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: FrontMatterTable(yaml: front, onEdit: _toggleRaw, maxHeight: MediaQuery.sizeOf(context).height / 4),
@@ -1468,7 +1469,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final editor = Column(
       children: [
         if (_finding && !_zen) _findBar(theme),
-        ?_frontMatterPanel(beside: _wide && AppScope.of(context).splitView),
+        ?_frontMatterPanel(),
         Expanded(child: field),
         if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
           LinkPreviewStrip(controller: _text),
@@ -1535,7 +1536,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         Expanded(
           child: ValueListenableBuilder<String>(
             valueListenable: _previewText,
-            builder: (context, text, _) => _previewOf(text),
+            builder: (context, text, _) => _previewOf(text, beside: true),
           ),
         ),
       ],
