@@ -87,6 +87,29 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getSshKey, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListSshKeysResponse> listSshKeys(
+    $0.ListSshKeysRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listSshKeys, request, options: options);
+  }
+
+  /// Deletes a key no notebook uses.
+  $grpc.ResponseFuture<$0.DeleteSshKeyResponse> deleteSshKey(
+    $0.DeleteSshKeyRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteSshKey, request, options: options);
+  }
+
+  /// The SSH host keys remembered on first use.
+  $grpc.ResponseFuture<$0.ListHostKeysResponse> listHostKeys(
+    $0.ListHostKeysRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listHostKeys, request, options: options);
+  }
+
   /// Checks that the remote can be reached with the given credentials, the way
   /// `git ls-remote` does, before a clone or after changing the remote.
   $grpc.ResponseFuture<$0.TestRemoteResponse> testRemote(
@@ -562,6 +585,21 @@ class GitheftClient extends $grpc.Client {
       '/githeft.v1.Githeft/GetSshKey',
       ($0.GetSshKeyRequest value) => value.writeToBuffer(),
       $0.SshKey.fromBuffer);
+  static final _$listSshKeys =
+      $grpc.ClientMethod<$0.ListSshKeysRequest, $0.ListSshKeysResponse>(
+          '/githeft.v1.Githeft/ListSshKeys',
+          ($0.ListSshKeysRequest value) => value.writeToBuffer(),
+          $0.ListSshKeysResponse.fromBuffer);
+  static final _$deleteSshKey =
+      $grpc.ClientMethod<$0.DeleteSshKeyRequest, $0.DeleteSshKeyResponse>(
+          '/githeft.v1.Githeft/DeleteSshKey',
+          ($0.DeleteSshKeyRequest value) => value.writeToBuffer(),
+          $0.DeleteSshKeyResponse.fromBuffer);
+  static final _$listHostKeys =
+      $grpc.ClientMethod<$0.ListHostKeysRequest, $0.ListHostKeysResponse>(
+          '/githeft.v1.Githeft/ListHostKeys',
+          ($0.ListHostKeysRequest value) => value.writeToBuffer(),
+          $0.ListHostKeysResponse.fromBuffer);
   static final _$testRemote =
       $grpc.ClientMethod<$0.TestRemoteRequest, $0.TestRemoteResponse>(
           '/githeft.v1.Githeft/TestRemote',
@@ -894,6 +932,33 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.GetSshKeyRequest.fromBuffer(value),
         ($0.SshKey value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.ListSshKeysRequest, $0.ListSshKeysResponse>(
+            'ListSshKeys',
+            listSshKeys_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.ListSshKeysRequest.fromBuffer(value),
+            ($0.ListSshKeysResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteSshKeyRequest, $0.DeleteSshKeyResponse>(
+            'DeleteSshKey',
+            deleteSshKey_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteSshKeyRequest.fromBuffer(value),
+            ($0.DeleteSshKeyResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.ListHostKeysRequest, $0.ListHostKeysResponse>(
+            'ListHostKeys',
+            listHostKeys_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.ListHostKeysRequest.fromBuffer(value),
+            ($0.ListHostKeysResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.TestRemoteRequest, $0.TestRemoteResponse>(
         'TestRemote',
         testRemote_Pre,
@@ -1390,6 +1455,32 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.SshKey> getSshKey(
       $grpc.ServiceCall call, $0.GetSshKeyRequest request);
+
+  $async.Future<$0.ListSshKeysResponse> listSshKeys_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ListSshKeysRequest> $request) async {
+    return listSshKeys($call, await $request);
+  }
+
+  $async.Future<$0.ListSshKeysResponse> listSshKeys(
+      $grpc.ServiceCall call, $0.ListSshKeysRequest request);
+
+  $async.Future<$0.DeleteSshKeyResponse> deleteSshKey_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteSshKeyRequest> $request) async {
+    return deleteSshKey($call, await $request);
+  }
+
+  $async.Future<$0.DeleteSshKeyResponse> deleteSshKey(
+      $grpc.ServiceCall call, $0.DeleteSshKeyRequest request);
+
+  $async.Future<$0.ListHostKeysResponse> listHostKeys_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListHostKeysRequest> $request) async {
+    return listHostKeys($call, await $request);
+  }
+
+  $async.Future<$0.ListHostKeysResponse> listHostKeys(
+      $grpc.ServiceCall call, $0.ListHostKeysRequest request);
 
   $async.Future<$0.TestRemoteResponse> testRemote_Pre($grpc.ServiceCall $call,
       $async.Future<$0.TestRemoteRequest> $request) async {

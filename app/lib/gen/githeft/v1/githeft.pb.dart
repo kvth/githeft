@@ -1347,6 +1347,377 @@ class GetSshKeyRequest extends $pb.GeneratedMessage {
   void clearId() => $_clearField(1);
 }
 
+class ListSshKeysRequest extends $pb.GeneratedMessage {
+  factory ListSshKeysRequest() => ListSshKeysRequest._();
+
+  ListSshKeysRequest._();
+
+  factory ListSshKeysRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSshKeysRequest()..mergeFromBuffer(data, registry);
+  factory ListSshKeysRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSshKeysRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSshKeysRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListSshKeysRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSshKeysRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSshKeysRequest copyWith(void Function(ListSshKeysRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSshKeysRequest))
+          as ListSshKeysRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListSshKeysRequest() / ListSshKeysRequest.new instead')
+  static ListSshKeysRequest create() => ListSshKeysRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSshKeysRequest._();
+  @$core.override
+  ListSshKeysRequest createEmptyInstance() => ListSshKeysRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSshKeysRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSshKeysRequest>(
+          ListSshKeysRequest.$_createMessage);
+  static ListSshKeysRequest? _defaultInstance;
+}
+
+class ListSshKeysResponse extends $pb.GeneratedMessage {
+  factory ListSshKeysResponse({
+    $core.Iterable<SshKey>? keys,
+  }) {
+    final result = ListSshKeysResponse._();
+    if (keys != null) result.keys.addAll(keys);
+    return result;
+  }
+
+  ListSshKeysResponse._();
+
+  factory ListSshKeysResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSshKeysResponse()..mergeFromBuffer(data, registry);
+  factory ListSshKeysResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSshKeysResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSshKeysResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListSshKeysResponse.$_createMessage)
+    ..pPM<SshKey>(1, _omitFieldNames ? '' : 'keys',
+        subBuilder: SshKey.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSshKeysResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSshKeysResponse copyWith(void Function(ListSshKeysResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSshKeysResponse))
+          as ListSshKeysResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListSshKeysResponse() / ListSshKeysResponse.new instead')
+  static ListSshKeysResponse create() => ListSshKeysResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSshKeysResponse._();
+  @$core.override
+  ListSshKeysResponse createEmptyInstance() => ListSshKeysResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSshKeysResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSshKeysResponse>(
+          ListSshKeysResponse.$_createMessage);
+  static ListSshKeysResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SshKey> get keys => $_getList(0);
+}
+
+class DeleteSshKeyRequest extends $pb.GeneratedMessage {
+  factory DeleteSshKeyRequest({
+    $core.String? id,
+  }) {
+    final result = DeleteSshKeyRequest._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  DeleteSshKeyRequest._();
+
+  factory DeleteSshKeyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSshKeyRequest()..mergeFromBuffer(data, registry);
+  factory DeleteSshKeyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSshKeyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteSshKeyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteSshKeyRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSshKeyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSshKeyRequest copyWith(void Function(DeleteSshKeyRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteSshKeyRequest))
+          as DeleteSshKeyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use DeleteSshKeyRequest() / DeleteSshKeyRequest.new instead')
+  static DeleteSshKeyRequest create() => DeleteSshKeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteSshKeyRequest._();
+  @$core.override
+  DeleteSshKeyRequest createEmptyInstance() => DeleteSshKeyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteSshKeyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteSshKeyRequest>(
+          DeleteSshKeyRequest.$_createMessage);
+  static DeleteSshKeyRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class DeleteSshKeyResponse extends $pb.GeneratedMessage {
+  factory DeleteSshKeyResponse() => DeleteSshKeyResponse._();
+
+  DeleteSshKeyResponse._();
+
+  factory DeleteSshKeyResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSshKeyResponse()..mergeFromBuffer(data, registry);
+  factory DeleteSshKeyResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSshKeyResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteSshKeyResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: DeleteSshKeyResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSshKeyResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSshKeyResponse copyWith(void Function(DeleteSshKeyResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteSshKeyResponse))
+          as DeleteSshKeyResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteSshKeyResponse() / DeleteSshKeyResponse.new instead')
+  static DeleteSshKeyResponse create() => DeleteSshKeyResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteSshKeyResponse._();
+  @$core.override
+  DeleteSshKeyResponse createEmptyInstance() => DeleteSshKeyResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteSshKeyResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteSshKeyResponse>(
+          DeleteSshKeyResponse.$_createMessage);
+  static DeleteSshKeyResponse? _defaultInstance;
+}
+
+class ListHostKeysRequest extends $pb.GeneratedMessage {
+  factory ListHostKeysRequest() => ListHostKeysRequest._();
+
+  ListHostKeysRequest._();
+
+  factory ListHostKeysRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostKeysRequest()..mergeFromBuffer(data, registry);
+  factory ListHostKeysRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostKeysRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHostKeysRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListHostKeysRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostKeysRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostKeysRequest copyWith(void Function(ListHostKeysRequest) updates) =>
+      super.copyWith((message) => updates(message as ListHostKeysRequest))
+          as ListHostKeysRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListHostKeysRequest() / ListHostKeysRequest.new instead')
+  static ListHostKeysRequest create() => ListHostKeysRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListHostKeysRequest._();
+  @$core.override
+  ListHostKeysRequest createEmptyInstance() => ListHostKeysRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostKeysRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHostKeysRequest>(
+          ListHostKeysRequest.$_createMessage);
+  static ListHostKeysRequest? _defaultInstance;
+}
+
+class HostKey extends $pb.GeneratedMessage {
+  factory HostKey({
+    $core.String? host,
+    $core.String? type,
+    $core.String? fingerprint,
+  }) {
+    final result = HostKey._();
+    if (host != null) result.host = host;
+    if (type != null) result.type = type;
+    if (fingerprint != null) result.fingerprint = fingerprint;
+    return result;
+  }
+
+  HostKey._();
+
+  factory HostKey.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostKey()..mergeFromBuffer(data, registry);
+  factory HostKey.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostKey()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'HostKey',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: HostKey.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'host')
+    ..aOS(2, _omitFieldNames ? '' : 'type')
+    ..aOS(3, _omitFieldNames ? '' : 'fingerprint')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostKey clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostKey copyWith(void Function(HostKey) updates) =>
+      super.copyWith((message) => updates(message as HostKey)) as HostKey;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HostKey() / HostKey.new instead')
+  static HostKey create() => HostKey._();
+  static $pb.GeneratedMessage $_createMessage() => HostKey._();
+  @$core.override
+  HostKey createEmptyInstance() => HostKey._();
+  @$core.pragma('dart2js:noInline')
+  static HostKey getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HostKey>(HostKey.$_createMessage);
+  static HostKey? _defaultInstance;
+
+  /// As known_hosts has it: example.com, or [example.com]:2222 for another
+  /// port; ForgetHostKey takes it.
+  @$pb.TagNumber(1)
+  $core.String get host => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set host($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHost() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHost() => $_clearField(1);
+
+  /// ssh-ed25519, ssh-rsa, …
+  @$pb.TagNumber(2)
+  $core.String get type => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set type($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasType() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearType() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get fingerprint => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set fingerprint($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFingerprint() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFingerprint() => $_clearField(3);
+}
+
+class ListHostKeysResponse extends $pb.GeneratedMessage {
+  factory ListHostKeysResponse({
+    $core.Iterable<HostKey>? keys,
+  }) {
+    final result = ListHostKeysResponse._();
+    if (keys != null) result.keys.addAll(keys);
+    return result;
+  }
+
+  ListHostKeysResponse._();
+
+  factory ListHostKeysResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostKeysResponse()..mergeFromBuffer(data, registry);
+  factory ListHostKeysResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostKeysResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHostKeysResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListHostKeysResponse.$_createMessage)
+    ..pPM<HostKey>(1, _omitFieldNames ? '' : 'keys',
+        subBuilder: HostKey.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostKeysResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostKeysResponse copyWith(void Function(ListHostKeysResponse) updates) =>
+      super.copyWith((message) => updates(message as ListHostKeysResponse))
+          as ListHostKeysResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListHostKeysResponse() / ListHostKeysResponse.new instead')
+  static ListHostKeysResponse create() => ListHostKeysResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListHostKeysResponse._();
+  @$core.override
+  ListHostKeysResponse createEmptyInstance() => ListHostKeysResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostKeysResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHostKeysResponse>(
+          ListHostKeysResponse.$_createMessage);
+  static ListHostKeysResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<HostKey> get keys => $_getList(0);
+}
+
 class TestRemoteRequest extends $pb.GeneratedMessage {
   factory TestRemoteRequest({
     Remote? remote,

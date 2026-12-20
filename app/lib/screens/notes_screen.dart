@@ -10,13 +10,14 @@ import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
 import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
+import 'app_settings_screen.dart';
 import 'branches_screen.dart';
 import 'conflict_screen.dart';
 import 'editor_screen.dart';
 import 'folder_settings_screen.dart';
 import 'history_screen.dart';
+import 'notebook_settings_screen.dart';
 import 'settings_file_screen.dart';
-import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'tags_screen.dart';
 import 'trash_screen.dart';
@@ -868,6 +869,16 @@ class _Drawer extends StatelessWidget {
             ),
             selected: n.id == nb.id,
             onTap: () => go(() => state.select(n)),
+            trailing: IconButton(
+              tooltip: 'Settings of ${n.name}',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => go(
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => NotebookSettingsScreen(notebookId: n.id)),
+                ),
+              ),
+            ),
           ),
         ListTile(
           contentPadding: padding,
@@ -925,12 +936,19 @@ class _Drawer extends StatelessWidget {
             title: Text(openOnLabel(context)),
             onTap: () => go(() => openWeb(nb.webUrl)),
           ),
+        ListTile(
+          contentPadding: padding,
+          leading: const Icon(Icons.tune),
+          title: const Text('Notebook settings'),
+          onTap: () =>
+              go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotebookSettingsScreen()))),
+        ),
         const Divider(),
         ListTile(
           contentPadding: padding,
           leading: const Icon(Icons.settings_outlined),
           title: const Text('Settings'),
-          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppSettingsScreen()))),
         ),
       ],
     );

@@ -243,6 +243,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _syncSoon = Timer(const Duration(seconds: 3), () => sync());
   }
 
+  /// Something changed locally in the notebook [id]: [changed] for the open
+  /// one; another syncs its changes when it is opened.
+  void changedIn(String id) {
+    if (current?.id == id) {
+      changed();
+    } else {
+      _settingsMayHaveChanged();
+    }
+  }
+
   void _autoSync() {
     if (current?.autoSync == true && current!.hasRemote()) unawaited(sync());
   }

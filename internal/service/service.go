@@ -594,6 +594,49 @@ func (s *Service) GetSshKey(ctx context.Context, req *connect.Request[v1.GetSshK
 	return ok(keyToProto(k))
 }
 
+func (s *Service) ListSshKeys(ctx context.Context, req *connect.Request[v1.ListSshKeysRequest]) (*connect.Response[v1.ListSshKeysResponse], error) {
+	keys, err := s.keys.List()
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.ListSshKeysResponse{}
+	for _, k := range keys {
+		res.Keys = append(res.Keys, keyToProto(k))
+	}
+	return ok(res)
+}
+
+func (s *Service) DeleteSshKey(ctx context.Context, req *connect.Request[v1.DeleteSshKeyRequest]) (*connect.Response[v1.DeleteSshKeyResponse], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var users []string
+	for _, nb := range s.cfg.Notebooks {
+		if nb.Remote != nil && nb.Remote.SSHKeyID == req.Msg.Id {
+			users = append(users, nb.Name)
+		}
+	}
+	if len(users) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("the key is in use by %s", strings.Join(users, ", ")))
+	}
+	if err := s.keys.Delete(req.Msg.Id); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	return ok(&v1.DeleteSshKeyResponse{})
+}
+
+func (s *Service) ListHostKeys(ctx context.Context, req *connect.Request[v1.ListHostKeysRequest]) (*connect.Response[v1.ListHostKeysResponse], error) {
+	keys, err := s.hosts.List()
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.ListHostKeysResponse{}
+	for _, k := range keys {
+		res.Keys = append(res.Keys, &v1.HostKey{Host: k.Host, Type: k.Type, Fingerprint: k.Fingerprint})
+	}
+	return ok(res)
+}
+
 func (s *Service) TestRemote(ctx context.Context, req *connect.Request[v1.TestRemoteRequest]) (*connect.Response[v1.TestRemoteResponse], error) {
 	var stored *config.Remote
 	if id := req.Msg.NotebookId; id != "" {

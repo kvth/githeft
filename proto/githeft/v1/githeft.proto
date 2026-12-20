@@ -19,6 +19,11 @@ service Githeft {
   rpc GenerateSshKey(GenerateSshKeyRequest) returns (SshKey);
   rpc ImportSshKey(ImportSshKeyRequest) returns (SshKey);
   rpc GetSshKey(GetSshKeyRequest) returns (SshKey);
+  rpc ListSshKeys(ListSshKeysRequest) returns (ListSshKeysResponse);
+  // Deletes a key no notebook uses.
+  rpc DeleteSshKey(DeleteSshKeyRequest) returns (DeleteSshKeyResponse);
+  // The SSH host keys remembered on first use.
+  rpc ListHostKeys(ListHostKeysRequest) returns (ListHostKeysResponse);
   // Checks that the remote can be reached with the given credentials, the way
   // `git ls-remote` does, before a clone or after changing the remote.
   rpc TestRemote(TestRemoteRequest) returns (TestRemoteResponse);
@@ -331,6 +336,33 @@ message ImportSshKeyRequest {
 
 message GetSshKeyRequest {
   string id = 1;
+}
+
+message ListSshKeysRequest {}
+
+message ListSshKeysResponse {
+  repeated SshKey keys = 1;
+}
+
+message DeleteSshKeyRequest {
+  string id = 1;
+}
+
+message DeleteSshKeyResponse {}
+
+message ListHostKeysRequest {}
+
+message HostKey {
+  // As known_hosts has it: example.com, or [example.com]:2222 for another
+  // port; ForgetHostKey takes it.
+  string host = 1;
+  // ssh-ed25519, ssh-rsa, …
+  string type = 2;
+  string fingerprint = 3;
+}
+
+message ListHostKeysResponse {
+  repeated HostKey keys = 1;
 }
 
 message TestRemoteRequest {

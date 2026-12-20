@@ -13,9 +13,12 @@ import '../widgets/settings_text.dart';
 /// setting at the cursor with its values to pick, settings to add, and
 /// what is wrong, checked while typing.
 class SettingsFileScreen extends StatefulWidget {
-  const SettingsFileScreen({super.key, required this.folder});
+  const SettingsFileScreen({super.key, required this.folder, this.notebookId});
 
   final String folder;
+
+  /// The notebook; null for the open one.
+  final String? notebookId;
 
   @override
   State<SettingsFileScreen> createState() => _SettingsFileScreenState();
@@ -59,7 +62,7 @@ class _SettingsFileScreenState extends State<SettingsFileScreen> {
     final state = AppScope.read(context);
     try {
       final f = await state.api.getSettingsFile(
-        GetSettingsFileRequest(notebookId: state.current!.id, folder: widget.folder),
+        GetSettingsFileRequest(notebookId: widget.notebookId ?? state.current!.id, folder: widget.folder),
       );
       if (!mounted) return;
       setState(() {
@@ -92,7 +95,7 @@ class _SettingsFileScreenState extends State<SettingsFileScreen> {
     final text = _text.text;
     try {
       final f = await state.api.checkSettingsFile(
-        CheckSettingsFileRequest(notebookId: state.current!.id, folder: widget.folder, text: text),
+        CheckSettingsFileRequest(notebookId: widget.notebookId ?? state.current!.id, folder: widget.folder, text: text),
       );
       if (mounted && _text.text == text) setState(() => _problems = f.problems);
     } catch (_) {}
@@ -104,10 +107,14 @@ class _SettingsFileScreenState extends State<SettingsFileScreen> {
     setState(() => _busy = true);
     try {
       final f = await state.api.saveSettingsFile(
-        SaveSettingsFileRequest(notebookId: state.current!.id, folder: widget.folder, text: _text.text),
+        SaveSettingsFileRequest(
+          notebookId: widget.notebookId ?? state.current!.id,
+          folder: widget.folder,
+          text: _text.text,
+        ),
       );
       await state.reloadNotebooks();
-      state.changed();
+      state.changedIn(widget.notebookId ?? state.current!.id);
       if (!mounted) return;
       setState(() {
         _file = f;

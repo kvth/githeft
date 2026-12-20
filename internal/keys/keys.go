@@ -161,6 +161,19 @@ func (s Store) List() ([]Key, error) {
 	return out, nil
 }
 
+// Delete removes a stored key.
+func (s Store) Delete(id string) error {
+	if _, err := s.Get(id); err != nil {
+		return err
+	}
+	for _, ext := range []string{".key", ".pub", ".passphrase"} {
+		if err := os.Remove(s.path(id, ext)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 // Private returns the private key and its passphrase for go-git.
 func (s Store) Private(id string) ([]byte, string, error) {
 	if !validID.MatchString(id) {

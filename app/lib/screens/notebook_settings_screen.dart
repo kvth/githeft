@@ -4,24 +4,26 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
-import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/keep_import.dart';
 import '../widgets/remote_form.dart';
-import '../widgets/settings_transfer.dart';
 import 'folder_settings_screen.dart';
 import 'history_screen.dart' show openOnLabel, openWeb;
 import 'setup_screen.dart' show AuthorFields;
 
-/// Settings of the open notebook (remote, author, note names) and the app.
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+/// Settings of a notebook: its remote, author and how notes are named, read
+/// and written. The app's own settings are in AppSettingsScreen.
+class NotebookSettingsScreen extends StatefulWidget {
+  const NotebookSettingsScreen({super.key, this.notebookId});
+
+  /// The notebook; null for the open one.
+  final String? notebookId;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<NotebookSettingsScreen> createState() => _NotebookSettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
   late Notebook _nb;
   late RemoteFormController _remote;
   final _name = TextEditingController();
@@ -45,7 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _nb = AppScope.read(context).current!;
+    final state = AppScope.read(context);
+    _nb = state.notebooks.where((n) => n.id == widget.notebookId).firstOrNull ?? state.current!;
     _remote = RemoteFormController(_nb.hasRemote() ? _nb.remote : null);
     _name.text = _nb.name;
     _authorName.text = _nb.author.name;
@@ -146,6 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// these when they stop being kept on this device.
   Future<void> _save({bool replaceShared = false, String saved = 'Saved'}) => _run('Saving…', () async {
     final state = AppScope.read(context);
+    final open = state.current?.id == _nb.id;
     final before = state.branch;
     final old = _noteSettings(_nb);
     final nb = await state.api.updateNotebook(
@@ -156,6 +160,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _remote.hasStoredPassword = nb.remote.passwordStored;
     setState(() => _loadNoteSettings(nb));
     state.updated(nb);
+    // Another notebook syncs its changes when it is opened.
+    if (!open) return saved;
     await state.refreshStatus();
     if (state.branch != before) {
       // The notebook switched to another branch: its notes changed.
@@ -275,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Text(title, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Notebook settings')),
       body: ListenableBuilder(
         listenable: _remote,
         builder: (context, _) => ListView(
@@ -432,8 +438,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Lining up tables, formatting on saving, bullets, Tab. Folders can have their own '
                 'settings: Settings in a folder\'s menu.',
               ),
-              onTap: () =>
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const FolderSettingsScreen(folder: ''))),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FolderSettingsScreen(folder: '', notebookId: _nb.id),
+                ),
+              ),
             ),
             const SizedBox(height: 24),
             AuthorFields(name: _authorName, email: _authorEmail),
@@ -448,132 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               alignment: Alignment.centerRight,
               child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
             ),
-            section('App'),
-            SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-              ],
-              selected: {state.themeMode},
-              onSelectionChanged: (s) => state.setThemeMode(s.first),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Link previews'),
-              subtitle: const Text(
-                'Title and image of web pages linked in notes. The app fetches each linked page to get them.',
-              ),
-              value: state.linkPreviews,
-              onChanged: state.setLinkPreviews,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Close brackets'),
-              subtitle: const Text(
-                'Typing ( [ or ` adds the closing one; typing * _ ~ = ( [ ` or quotes over selected text wraps it.',
-              ),
-              value: state.autoPair,
-              onChanged: state.setAutoPair,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Show hidden files'),
-              subtitle: const Text(
-                'Folders list files and folders whose names start with a dot, like .gitignore and .github. '
-                'Never .git and the trash.',
-              ),
-              value: state.showHidden,
-              onChanged: state.setShowHidden,
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Image captions'),
-              subtitle: const Text('Below images in the preview, from ![alt text](… "title")'),
-              trailing: DropdownButton<ImageCaptions>(
-                value: state.imageCaptions,
-                onChanged: (v) => v == null ? null : state.setImageCaptions(v),
-                items: const [
-                  DropdownMenuItem(value: ImageCaptions.both, child: Text('Alt text and title')),
-                  DropdownMenuItem(value: ImageCaptions.alt, child: Text('Alt text')),
-                  DropdownMenuItem(value: ImageCaptions.title, child: Text('Title')),
-                  DropdownMenuItem(value: ImageCaptions.none, child: Text('None')),
-                ],
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Images in the dark theme'),
-              subtitle: const Text(
-                'Inverting suits drawings and scans. "notheme" or "dotheme" in an image\'s title decides for it.',
-              ),
-              trailing: DropdownButton<ImageTheming>(
-                value: state.imageTheming,
-                onChanged: (v) => v == null ? null : state.setImageTheming(v),
-                items: const [
-                  DropdownMenuItem(value: ImageTheming.off, child: Text('As they are')),
-                  DropdownMenuItem(value: ImageTheming.invert, child: Text('Inverted')),
-                ],
-              ),
-            ),
-            if (Device.backgroundSyncSupported)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Sync while the app is closed'),
-                subtitle: Text(
-                  Device.isAndroid
-                      ? 'Notebooks with automatic sync, when there is a network connection'
-                      : 'Notebooks with automatic sync, with a systemd user timer',
-                ),
-                trailing: DropdownButton<int>(
-                  value: state.backgroundSync,
-                  onChanged: (m) async {
-                    if (m == null) return;
-                    try {
-                      await state.setBackgroundSync(m);
-                    } catch (e) {
-                      setState(() => _error = errorText(e));
-                    }
-                  },
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Off')),
-                    DropdownMenuItem(value: 15, child: Text('15 min')),
-                    DropdownMenuItem(value: 30, child: Text('30 min')),
-                    DropdownMenuItem(value: 60, child: Text('1 hour')),
-                    DropdownMenuItem(value: 360, child: Text('6 hours')),
-                  ],
-                ),
-              )
-            else
-              Text(
-                'The server syncs in the background when started with -sync-every.',
-                style: theme.textTheme.bodySmall,
-              ),
-            section('Backup and import'),
-            Text(
-              'All notebooks with their remotes, the SSH keys and these preferences, '
-              'to set up another device or restore this one.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => exportSettings(context),
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: const Text('Export settings'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => importSettings(context),
-                  icon: const Icon(Icons.download_outlined),
-                  label: const Text('Import settings'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            section('Import and export'),
             Text(
               'Notes from a Google Keep export (Google Takeout), with labels, checklists, colours, '
               'pinned and archived notes, into “${_nb.name}”.',
@@ -583,7 +468,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
-                onPressed: _busy || state.checkedOut != null ? null : () => importKeep(context),
+                onPressed: _busy || (state.current?.id == _nb.id && state.checkedOut != null)
+                    ? null
+                    : () => importKeep(context, _nb),
                 icon: const Icon(Icons.lightbulb_outline),
                 label: const Text('Import from Google Keep'),
               ),

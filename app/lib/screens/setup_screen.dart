@@ -9,6 +9,7 @@ import '../state.dart';
 import '../widgets/remote_form.dart';
 import '../widgets/settings_transfer.dart';
 import '../widgets/storage_location.dart';
+import 'app_settings_screen.dart';
 import 'host_setup_screen.dart';
 
 /// Adding a notebook: clone one, start an empty one, or open a folder.
@@ -32,7 +33,17 @@ class SetupScreen extends StatelessWidget {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(first ? 'Githeft' : 'Add notebook')),
+      appBar: AppBar(
+        title: Text(first ? 'Githeft' : 'Add notebook'),
+        actions: [
+          if (first)
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppSettingsScreen())),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

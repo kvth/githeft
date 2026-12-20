@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
-import '../screens/settings_screen.dart';
+import '../screens/notebook_settings_screen.dart';
 import '../state.dart';
 
 /// Shows the sync state of the open notebook; tapping syncs, or explains
@@ -55,7 +55,8 @@ class SyncButton extends StatelessWidget {
               content: const Text('This notebook has no git remote.'),
               action: SnackBarAction(
                 label: 'Add one',
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const NotebookSettingsScreen())),
               ),
             ),
           );
@@ -71,7 +72,7 @@ class SyncButton extends StatelessWidget {
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context, false);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const NotebookSettingsScreen()));
                   },
                   child: const Text('Remote settings'),
                 ),

@@ -5,14 +5,14 @@ import 'package:grpc/service_api.dart' show CallOptions;
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 
-/// Imports a Google Keep export from Google Takeout into the open notebook:
-/// asks for the folder, then for the .zip or the .json files, and says what
-/// came over.
-Future<void> importKeep(BuildContext context) async {
+/// Imports a Google Keep export from Google Takeout into [notebook], or the open
+/// notebook: asks for the folder, then for the .zip or the .json files, and
+/// says what came over.
+Future<void> importKeep(BuildContext context, [Notebook? notebook]) async {
   final state = AppScope.read(context);
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final nb = state.current!;
+  final nb = notebook ?? state.current!;
   final folder = TextEditingController(text: 'Keep');
   final go = await showDialog<bool>(
     context: context,
@@ -86,7 +86,7 @@ Future<void> importKeep(BuildContext context) async {
     return;
   }
   navigator.pop();
-  state.changed();
+  state.changedIn(nb.id);
   if (!navigator.mounted) return;
   final where = target.isEmpty ? nb.name : target;
   await showDialog<void>(

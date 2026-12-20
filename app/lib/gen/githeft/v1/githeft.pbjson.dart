@@ -596,6 +596,100 @@ const GetSshKeyRequest$json = {
 final $typed_data.Uint8List getSshKeyRequestDescriptor =
     $convert.base64Decode('ChBHZXRTc2hLZXlSZXF1ZXN0Eg4KAmlkGAEgASgJUgJpZA==');
 
+@$core.Deprecated('Use listSshKeysRequestDescriptor instead')
+const ListSshKeysRequest$json = {
+  '1': 'ListSshKeysRequest',
+};
+
+/// Descriptor for `ListSshKeysRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSshKeysRequestDescriptor =
+    $convert.base64Decode('ChJMaXN0U3NoS2V5c1JlcXVlc3Q=');
+
+@$core.Deprecated('Use listSshKeysResponseDescriptor instead')
+const ListSshKeysResponse$json = {
+  '1': 'ListSshKeysResponse',
+  '2': [
+    {
+      '1': 'keys',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.SshKey',
+      '10': 'keys'
+    },
+  ],
+};
+
+/// Descriptor for `ListSshKeysResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSshKeysResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0U3NoS2V5c1Jlc3BvbnNlEiYKBGtleXMYASADKAsyEi5naXRoZWZ0LnYxLlNzaEtleV'
+    'IEa2V5cw==');
+
+@$core.Deprecated('Use deleteSshKeyRequestDescriptor instead')
+const DeleteSshKeyRequest$json = {
+  '1': 'DeleteSshKeyRequest',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeleteSshKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteSshKeyRequestDescriptor = $convert
+    .base64Decode('ChNEZWxldGVTc2hLZXlSZXF1ZXN0Eg4KAmlkGAEgASgJUgJpZA==');
+
+@$core.Deprecated('Use deleteSshKeyResponseDescriptor instead')
+const DeleteSshKeyResponse$json = {
+  '1': 'DeleteSshKeyResponse',
+};
+
+/// Descriptor for `DeleteSshKeyResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteSshKeyResponseDescriptor =
+    $convert.base64Decode('ChREZWxldGVTc2hLZXlSZXNwb25zZQ==');
+
+@$core.Deprecated('Use listHostKeysRequestDescriptor instead')
+const ListHostKeysRequest$json = {
+  '1': 'ListHostKeysRequest',
+};
+
+/// Descriptor for `ListHostKeysRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listHostKeysRequestDescriptor =
+    $convert.base64Decode('ChNMaXN0SG9zdEtleXNSZXF1ZXN0');
+
+@$core.Deprecated('Use hostKeyDescriptor instead')
+const HostKey$json = {
+  '1': 'HostKey',
+  '2': [
+    {'1': 'host', '3': 1, '4': 1, '5': 9, '10': 'host'},
+    {'1': 'type', '3': 2, '4': 1, '5': 9, '10': 'type'},
+    {'1': 'fingerprint', '3': 3, '4': 1, '5': 9, '10': 'fingerprint'},
+  ],
+};
+
+/// Descriptor for `HostKey`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List hostKeyDescriptor = $convert.base64Decode(
+    'CgdIb3N0S2V5EhIKBGhvc3QYASABKAlSBGhvc3QSEgoEdHlwZRgCIAEoCVIEdHlwZRIgCgtmaW'
+    '5nZXJwcmludBgDIAEoCVILZmluZ2VycHJpbnQ=');
+
+@$core.Deprecated('Use listHostKeysResponseDescriptor instead')
+const ListHostKeysResponse$json = {
+  '1': 'ListHostKeysResponse',
+  '2': [
+    {
+      '1': 'keys',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.HostKey',
+      '10': 'keys'
+    },
+  ],
+};
+
+/// Descriptor for `ListHostKeysResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listHostKeysResponseDescriptor = $convert.base64Decode(
+    'ChRMaXN0SG9zdEtleXNSZXNwb25zZRInCgRrZXlzGAEgAygLMhMuZ2l0aGVmdC52MS5Ib3N0S2'
+    'V5UgRrZXlz');
+
 @$core.Deprecated('Use testRemoteRequestDescriptor instead')
 const TestRemoteRequest$json = {
   '1': 'TestRemoteRequest',

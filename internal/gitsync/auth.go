@@ -108,6 +108,37 @@ func (k *KnownHosts) Forget(host string) error {
 	return os.WriteFile(k.Path, []byte(strings.Join(keep, "\n")), 0o600)
 }
 
+// HostKey is a remembered host key.
+type HostKey struct {
+	Host        string // as in known_hosts: example.com or [example.com]:2222
+	Type        string
+	Fingerprint string
+}
+
+// List returns the remembered host keys, one per host and key; hosts on a
+// line together come out on their own.
+func (k *KnownHosts) List() ([]HostKey, error) {
+	data, err := k.Read()
+	if err != nil {
+		return nil, err
+	}
+	var out []HostKey
+	for _, line := range strings.Split(data, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") || strings.HasPrefix(fields[0], "@") {
+			continue
+		}
+		pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.Join(fields[1:], " ")))
+		if err != nil {
+			continue
+		}
+		for _, h := range strings.Split(fields[0], ",") {
+			out = append(out, HostKey{Host: h, Type: pub.Type(), Fingerprint: ssh.FingerprintSHA256(pub)})
+		}
+	}
+	return out, nil
+}
+
 // Read returns the remembered host keys in known_hosts format.
 func (k *KnownHosts) Read() (string, error) {
 	k.mu.Lock()

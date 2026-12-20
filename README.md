@@ -69,7 +69,7 @@ editable with any other tool.
   in a folder changes them for the notes in it and its subfolders, like a
   journal folder whose notes are named by date (see *Folder settings*).
 - **Folder settings** — a folder's menu → Settings writes a `.githeft.yaml`
-  in it; Settings → Editing writes the root's. **Edit as text** there opens
+  in it; Notebook settings → Editing writes the root's. **Edit as text** there opens
   the file itself: a new one starts from a template of recommended
   settings, the setting at the cursor shows its help and values to pick, +
   adds settings in their sections, and mistakes show while typing. Each setting is inherited
@@ -143,6 +143,11 @@ editable with any other tool.
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,
   Codeberg/Gitea/Forgejo, Bitbucket or SourceHut link to the repository,
   commits and files there.
+- **Two kinds of settings** — each notebook's own (remote, author, how
+  notes are named and written; the gear next to it in the drawer, or
+  Notebook settings), and the app's for all of them (Settings: theme,
+  editing, background sync, the author new notebooks start with, the SSH
+  keys with the notebooks that use them, and the remembered host keys).
 - **Settings export and import** — notebooks with their remotes and
   options, SSH host keys and the app's preferences in one JSON file, with or
   without the SSH private keys and HTTPS passwords. Importing it on another

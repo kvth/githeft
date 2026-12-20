@@ -9,7 +9,7 @@ that syncs it names, reads and writes notes the same way. They live in
   subfolders. What it does not set comes from the folders above.
 
 In the app, a folder's menu → **Settings** sets them with a form, and
-Settings → **Editing** does the same for the root. **Edit as text** in both
+Notebook settings → **Editing** does the same for the root. **Edit as text** in both
 opens the file itself, with a template of recommended settings for a new
 file, help on the setting under the cursor, and a check as you type.
 
@@ -117,7 +117,7 @@ A `.githeft.yaml` that sets the same wins.
 
 ## Notes kept on one device
 
-Settings → Notes → **Same on all devices** off keeps the root's note
+Notebook settings → Notes → **Same on all devices** off keeps the root's note
 settings (names, titles, front matter) on that device instead. The editor
 settings and folders' files still apply.
 

@@ -8,11 +8,14 @@ import 'settings_file_screen.dart';
 /// subfolders: how new notes are named and get their front matter, and how
 /// the editor writes them. Each one is inherited from the folders above
 /// (and .editorconfig) unless set here. For the root ([folder] empty) only
-/// the editor settings: the others are the notebook's, in Settings.
+/// the editor settings: the others are in the notebook's settings.
 class FolderSettingsScreen extends StatefulWidget {
-  const FolderSettingsScreen({super.key, required this.folder});
+  const FolderSettingsScreen({super.key, required this.folder, this.notebookId});
 
   final String folder;
+
+  /// The notebook; null for the open one.
+  final String? notebookId;
 
   @override
   State<FolderSettingsScreen> createState() => _FolderSettingsScreenState();
@@ -50,7 +53,7 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
     try {
       _show(
         await state.api.getFolderSettings(
-          GetFolderSettingsRequest(notebookId: state.current!.id, folder: widget.folder),
+          GetFolderSettingsRequest(notebookId: widget.notebookId ?? state.current!.id, folder: widget.folder),
         ),
       );
     } catch (e) {
@@ -89,9 +92,13 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
     });
     try {
       final res = await state.api.setFolderSettings(
-        SetFolderSettingsRequest(notebookId: state.current!.id, folder: widget.folder, settings: own),
+        SetFolderSettingsRequest(
+          notebookId: widget.notebookId ?? state.current!.id,
+          folder: widget.folder,
+          settings: own,
+        ),
       );
-      state.changed();
+      state.changedIn(widget.notebookId ?? state.current!.id);
       if (!mounted) return;
       _show(res);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved in ${_file()}')));
@@ -104,7 +111,12 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
 
   /// Opens the .githeft.yaml itself; what was changed there shows after.
   Future<void> _editText() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsFileScreen(folder: widget.folder)));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsFileScreen(folder: widget.folder, notebookId: widget.notebookId),
+      ),
+    );
     if (mounted) await _load();
   }
 

@@ -1,0 +1,393 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../platform/platform.dart';
+import '../state.dart';
+import '../widgets/settings_transfer.dart';
+import 'notebook_settings_screen.dart';
+import 'setup_screen.dart' show AuthorFields, SetupScreen;
+
+/// Settings of the app rather than of one notebook: how it looks and
+/// edits, syncing while it is closed, the author new notebooks start with,
+/// the SSH keys and host keys, and a backup of all of it. Each notebook's
+/// own settings are in NotebookSettingsScreen.
+class AppSettingsScreen extends StatefulWidget {
+  const AppSettingsScreen({super.key});
+
+  @override
+  State<AppSettingsScreen> createState() => _AppSettingsScreenState();
+}
+
+class _AppSettingsScreenState extends State<AppSettingsScreen> {
+  final _authorName = TextEditingController();
+  final _authorEmail = TextEditingController();
+  List<SshKey>? _keys;
+  List<HostKey>? _hostKeys;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    AuthorFields.prefill(_authorName, _authorEmail).then((_) {
+      for (final c in [_authorName, _authorEmail]) {
+        c.addListener(() => AuthorFields.remember(_authorName.text.trim(), _authorEmail.text.trim()));
+      }
+    });
+    _loadKeys();
+  }
+
+  @override
+  void dispose() {
+    _authorName.dispose();
+    _authorEmail.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadKeys() async {
+    final api = AppScope.read(context).api;
+    try {
+      final keys = await api.listSshKeys(ListSshKeysRequest());
+      final hosts = await api.listHostKeys(ListHostKeysRequest());
+      if (!mounted) return;
+      setState(() {
+        _keys = keys.keys;
+        _hostKeys = hosts.keys;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    }
+  }
+
+  void _snack(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<bool> _confirm(String title, String text, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _deleteKey(SshKey k) async {
+    final api = AppScope.read(context).api;
+    if (!await _confirm(
+      'Delete the SSH key?',
+      '${_keyName(k)}\n${k.fingerprint}\n\nThe key is deleted from this device and cannot be brought back. '
+          'Git hosts that have it as a deploy key keep it until you remove it there.',
+      'Delete',
+    )) {
+      return;
+    }
+    try {
+      await api.deleteSshKey(DeleteSshKeyRequest(id: k.id));
+      _snack('SSH key deleted');
+    } catch (e) {
+      _snack(errorText(e));
+    }
+    await _loadKeys();
+  }
+
+  Future<void> _forgetHost(HostKey k) async {
+    final api = AppScope.read(context).api;
+    if (!await _confirm(
+      'Forget the host key of ${k.host}?',
+      'The next connection accepts the key ${k.host} presents then. Do this only after the server\'s key '
+          'changed for a known reason.',
+      'Forget',
+    )) {
+      return;
+    }
+    try {
+      await api.forgetHostKey(ForgetHostKeyRequest(host: k.host));
+      _snack('Host key forgotten');
+    } catch (e) {
+      _snack(errorText(e));
+    }
+    await _loadKeys();
+  }
+
+  /// The key's type and the comment of its public key, like
+  /// "Ed25519 · githeft@phone".
+  static String _keyName(SshKey k) {
+    final type = switch (k.type) {
+      SshKeyType.SSH_KEY_TYPE_ED25519 => 'Ed25519',
+      SshKeyType.SSH_KEY_TYPE_RSA => 'RSA',
+      _ => k.publicKey.split(' ').first,
+    };
+    final comment = k.publicKey.split(' ').skip(2).join(' ');
+    return comment.isEmpty ? type : '$type · $comment';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall;
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 8),
+      child: Text(title, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+    );
+    Widget toggle(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      value: value,
+      onChanged: onChanged,
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('For the app on this device and all its notebooks.', style: small),
+          section('Appearance'),
+          SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+            ],
+            selected: {state.themeMode},
+            onSelectionChanged: (s) => state.setThemeMode(s.first),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Image captions'),
+            subtitle: const Text('Below images in the preview, from ![alt text](… "title")'),
+            trailing: DropdownButton<ImageCaptions>(
+              value: state.imageCaptions,
+              onChanged: (v) => v == null ? null : state.setImageCaptions(v),
+              items: const [
+                DropdownMenuItem(value: ImageCaptions.both, child: Text('Alt text and title')),
+                DropdownMenuItem(value: ImageCaptions.alt, child: Text('Alt text')),
+                DropdownMenuItem(value: ImageCaptions.title, child: Text('Title')),
+                DropdownMenuItem(value: ImageCaptions.none, child: Text('None')),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Images in the dark theme'),
+            subtitle: const Text(
+              'Inverting suits drawings and scans. "notheme" or "dotheme" in an image\'s title decides for it.',
+            ),
+            trailing: DropdownButton<ImageTheming>(
+              value: state.imageTheming,
+              onChanged: (v) => v == null ? null : state.setImageTheming(v),
+              items: const [
+                DropdownMenuItem(value: ImageTheming.off, child: Text('As they are')),
+                DropdownMenuItem(value: ImageTheming.invert, child: Text('Inverted')),
+              ],
+            ),
+          ),
+          section('Editing'),
+          toggle(
+            'Close brackets',
+            'Typing ( [ or ` adds the closing one; typing * _ ~ = ( [ ` or quotes over selected text wraps it.',
+            state.autoPair,
+            state.setAutoPair,
+          ),
+          toggle(
+            'Preview beside the editor',
+            'On wide screens, the editor and the preview side by side',
+            state.splitView,
+            state.setSplitView,
+          ),
+          toggle(
+            'Checked items to the bottom',
+            'Checklists list checked items below the others',
+            state.checkedToBottom,
+            state.setCheckedToBottom,
+          ),
+          toggle(
+            'Link previews',
+            'Title and image of web pages linked in notes. The app fetches each linked page to get them.',
+            state.linkPreviews,
+            state.setLinkPreviews,
+          ),
+          toggle(
+            'Show hidden files',
+            'Folders list files and folders whose names start with a dot, like .gitignore and .github. '
+                'Never .git and the trash.',
+            state.showHidden,
+            state.setShowHidden,
+          ),
+          section('Sync'),
+          if (Device.backgroundSyncSupported)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sync while the app is closed'),
+              subtitle: Text(
+                Device.isAndroid
+                    ? 'Notebooks with automatic sync, when there is a network connection'
+                    : 'Notebooks with automatic sync, with a systemd user timer',
+              ),
+              trailing: DropdownButton<int>(
+                value: state.backgroundSync,
+                onChanged: (m) async {
+                  if (m == null) return;
+                  try {
+                    await state.setBackgroundSync(m);
+                  } catch (e) {
+                    _snack(errorText(e));
+                  }
+                },
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('Off')),
+                  DropdownMenuItem(value: 15, child: Text('15 min')),
+                  DropdownMenuItem(value: 30, child: Text('30 min')),
+                  DropdownMenuItem(value: 60, child: Text('1 hour')),
+                  DropdownMenuItem(value: 360, child: Text('6 hours')),
+                ],
+              ),
+            )
+          else
+            Text('The server syncs in the background when started with -sync-every.', style: small),
+          const SizedBox(height: 8),
+          Text('Whether a notebook syncs automatically is in its settings.', style: small),
+          section('Notebooks'),
+          for (final n in state.notebooks)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(n.id == state.current?.id ? Icons.book : Icons.book_outlined),
+              title: Text(n.name),
+              subtitle: Text(
+                n.hasRemote() ? n.remote.url : 'Only on this device',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookSettingsScreen(notebookId: n.id))),
+            ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.add),
+            title: const Text('Add notebook'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen())),
+          ),
+          section('New notebooks'),
+          Text(
+            'New notebooks start with this author for their commits; each notebook can have its own '
+            'in its settings.',
+            style: small,
+          ),
+          const SizedBox(height: 12),
+          AuthorFields(name: _authorName, email: _authorEmail),
+          section('SSH keys'),
+          Text(
+            'The keys notebooks sign in to their remotes with. A key no notebook uses can be deleted.',
+            style: small,
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            ),
+          if (_keys case final keys?) ...[
+            if (keys.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('No keys yet.', style: small),
+              ),
+            for (final k in keys) _keyTile(k, state.notebooks),
+          ],
+          section('Host keys'),
+          Text(
+            'The keys of SSH servers, remembered the first time Githeft connects to them. A server that '
+            'presents another key later is refused until its old key is forgotten here.',
+            style: small,
+          ),
+          if (_hostKeys case final hosts?) ...[
+            if (hosts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('No host keys yet.', style: small),
+              ),
+            for (final k in hosts)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(k.host),
+                subtitle: Text('${k.type}\n${k.fingerprint}'),
+                isThreeLine: true,
+                trailing: IconButton(
+                  tooltip: 'Forget',
+                  onPressed: () => _forgetHost(k),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ),
+          ],
+          section('Backup and import'),
+          Text(
+            'All notebooks with their remotes, the SSH keys and these settings, to set up another device '
+            'or restore this one.',
+            style: small,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => exportSettings(context),
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Export settings'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await importSettings(context);
+                  if (!mounted) return;
+                  await AuthorFields.prefill(_authorName, _authorEmail);
+                  await _loadKeys();
+                },
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Import settings'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _keyTile(SshKey k, List<Notebook> notebooks) {
+    final users = [
+      for (final n in notebooks)
+        if (n.hasRemote() && n.remote.authType == AuthType.AUTH_TYPE_SSH && n.remote.sshKeyId == k.id) n.name,
+    ];
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.key),
+      title: Text(_keyName(k)),
+      subtitle: Text('${k.fingerprint}\n${users.isEmpty ? 'Not used' : 'Used by ${users.join(', ')}'}'),
+      isThreeLine: true,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Copy public key',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: k.publicKey));
+              _snack('Public key copied');
+            },
+            icon: const Icon(Icons.copy),
+          ),
+          IconButton(
+            tooltip: users.isEmpty ? 'Delete' : 'In use',
+            onPressed: users.isEmpty ? () => _deleteKey(k) : null,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
+    );
+  }
+}
