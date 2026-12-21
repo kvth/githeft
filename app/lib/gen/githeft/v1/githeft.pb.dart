@@ -4463,11 +4463,13 @@ class GetFileRequest extends $pb.GeneratedMessage {
     $core.String? notebookId,
     $core.String? path,
     $core.String? commit,
+    $core.bool? editor,
   }) {
     final result = GetFileRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (path != null) result.path = path;
     if (commit != null) result.commit = commit;
+    if (editor != null) result.editor = editor;
     return result;
   }
 
@@ -4487,6 +4489,7 @@ class GetFileRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'notebookId')
     ..aOS(2, _omitFieldNames ? '' : 'path')
     ..aOS(3, _omitFieldNames ? '' : 'commit')
+    ..aOB(4, _omitFieldNames ? '' : 'editor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4538,16 +4541,31 @@ class GetFileRequest extends $pb.GeneratedMessage {
   $core.bool hasCommit() => $_has(2);
   @$pb.TagNumber(3)
   void clearCommit() => $_clearField(3);
+
+  /// Also the editor settings .editorconfig files give it, for editing it
+  /// as text.
+  @$pb.TagNumber(4)
+  $core.bool get editor => $_getBF(3);
+  @$pb.TagNumber(4)
+  set editor($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEditor() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEditor() => $_clearField(4);
 }
 
 class GetFileResponse extends $pb.GeneratedMessage {
   factory GetFileResponse({
     $core.List<$core.int>? data,
     $core.String? mimeType,
+    $core.String? revision,
+    EditorSettings? editor,
   }) {
     final result = GetFileResponse._();
     if (data != null) result.data = data;
     if (mimeType != null) result.mimeType = mimeType;
+    if (revision != null) result.revision = revision;
+    if (editor != null) result.editor = editor;
     return result;
   }
 
@@ -4567,6 +4585,9 @@ class GetFileResponse extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
     ..aOS(2, _omitFieldNames ? '' : 'mimeType')
+    ..aOS(3, _omitFieldNames ? '' : 'revision')
+    ..aOM<EditorSettings>(4, _omitFieldNames ? '' : 'editor',
+        subBuilder: EditorSettings.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4608,6 +4629,221 @@ class GetFileResponse extends $pb.GeneratedMessage {
   $core.bool hasMimeType() => $_has(1);
   @$pb.TagNumber(2)
   void clearMimeType() => $_clearField(2);
+
+  /// Changes whenever the file changes, like Note.revision; empty for an
+  /// older version.
+  @$pb.TagNumber(3)
+  $core.String get revision => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set revision($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRevision() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRevision() => $_clearField(3);
+
+  /// With GetFileRequest.editor: only what .editorconfig sets.
+  @$pb.TagNumber(4)
+  EditorSettings get editor => $_getN(3);
+  @$pb.TagNumber(4)
+  set editor(EditorSettings value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEditor() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEditor() => $_clearField(4);
+  @$pb.TagNumber(4)
+  EditorSettings ensureEditor() => $_ensure(3);
+}
+
+class SaveFileRequest extends $pb.GeneratedMessage {
+  factory SaveFileRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? text,
+    $core.String? baseRevision,
+    $core.String? baseText,
+  }) {
+    final result = SaveFileRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (text != null) result.text = text;
+    if (baseRevision != null) result.baseRevision = baseRevision;
+    if (baseText != null) result.baseText = baseText;
+    return result;
+  }
+
+  SaveFileRequest._();
+
+  factory SaveFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveFileRequest()..mergeFromBuffer(data, registry);
+  factory SaveFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SaveFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aOS(4, _omitFieldNames ? '' : 'baseRevision')
+    ..aOS(5, _omitFieldNames ? '' : 'baseText')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveFileRequest copyWith(void Function(SaveFileRequest) updates) =>
+      super.copyWith((message) => updates(message as SaveFileRequest))
+          as SaveFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SaveFileRequest() / SaveFileRequest.new instead')
+  static SaveFileRequest create() => SaveFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SaveFileRequest._();
+  @$core.override
+  SaveFileRequest createEmptyInstance() => SaveFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveFileRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SaveFileRequest>(
+          SaveFileRequest.$_createMessage);
+  static SaveFileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// An existing file that is no note.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  /// The revision and text the editor started from. When the file changed
+  /// in between, the core merges both edits.
+  @$pb.TagNumber(4)
+  $core.String get baseRevision => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set baseRevision($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBaseRevision() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBaseRevision() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get baseText => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set baseText($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBaseText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBaseText() => $_clearField(5);
+}
+
+class SaveFileResponse extends $pb.GeneratedMessage {
+  factory SaveFileResponse({
+    $core.String? text,
+    $core.String? revision,
+    $core.String? conflictCopy,
+  }) {
+    final result = SaveFileResponse._();
+    if (text != null) result.text = text;
+    if (revision != null) result.revision = revision;
+    if (conflictCopy != null) result.conflictCopy = conflictCopy;
+    return result;
+  }
+
+  SaveFileResponse._();
+
+  factory SaveFileResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveFileResponse()..mergeFromBuffer(data, registry);
+  factory SaveFileResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveFileResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveFileResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SaveFileResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..aOS(2, _omitFieldNames ? '' : 'revision')
+    ..aOS(3, _omitFieldNames ? '' : 'conflictCopy')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveFileResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveFileResponse copyWith(void Function(SaveFileResponse) updates) =>
+      super.copyWith((message) => updates(message as SaveFileResponse))
+          as SaveFileResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SaveFileResponse() / SaveFileResponse.new instead')
+  static SaveFileResponse create() => SaveFileResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SaveFileResponse._();
+  @$core.override
+  SaveFileResponse createEmptyInstance() => SaveFileResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SaveFileResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SaveFileResponse>(
+          SaveFileResponse.$_createMessage);
+  static SaveFileResponse? _defaultInstance;
+
+  /// The file as saved, with merged edits.
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get revision => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set revision($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRevision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRevision() => $_clearField(2);
+
+  /// The file had changed and the edits could not be merged line by line;
+  /// the other version was saved as conflict_copy next to it.
+  @$pb.TagNumber(3)
+  $core.String get conflictCopy => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set conflictCopy($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConflictCopy() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConflictCopy() => $_clearField(3);
 }
 
 class ResolveLinkRequest extends $pb.GeneratedMessage {
@@ -4696,9 +4932,11 @@ class ResolveLinkRequest extends $pb.GeneratedMessage {
 class ResolveLinkResponse extends $pb.GeneratedMessage {
   factory ResolveLinkResponse({
     $core.String? path,
+    $core.String? file,
   }) {
     final result = ResolveLinkResponse._();
     if (path != null) result.path = path;
+    if (file != null) result.file = file;
     return result;
   }
 
@@ -4716,6 +4954,7 @@ class ResolveLinkResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: ResolveLinkResponse.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'file')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4750,6 +4989,17 @@ class ResolveLinkResponse extends $pb.GeneratedMessage {
   $core.bool hasPath() => $_has(0);
   @$pb.TagNumber(1)
   void clearPath() => $_clearField(1);
+
+  /// Without a note: the file that is no note (an image, a PDF, …) the link
+  /// points to, if it exists.
+  @$pb.TagNumber(2)
+  $core.String get file => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set file($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFile() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFile() => $_clearField(2);
 }
 
 class GetBacklinksRequest extends $pb.GeneratedMessage {

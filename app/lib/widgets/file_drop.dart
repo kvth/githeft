@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 /// A file to store in the notebook: its name and its content.
 typedef NewFile = (String, Future<Uint8List>);
 
-/// Whether a file name looks like an image the app can show.
-bool isImageName(String name) => RegExp(r'\.(png|jpe?g|gif|webp|bmp)$', caseSensitive: false).hasMatch(name);
+/// Whether a file name looks like an image, as the core's notes.IsImage
+/// says. HEIC and AVIF only show where the platform decodes them (Android,
+/// browsers for AVIF); elsewhere their error builders take over.
+bool isImageName(String name) =>
+    RegExp(r'\.(png|jpe?g|gif|webp|bmp|svg|heic|heif|avif)$', caseSensitive: false).hasMatch(name);
 
 /// Takes files dragged onto [child] from the file manager or, on the web,
 /// from the computer, while its page is the one on top. Shows [label]

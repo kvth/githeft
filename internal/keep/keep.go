@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/kvth/githeft/internal/notes"
 )
 
 // Note is a Keep note.
@@ -162,7 +164,7 @@ func (n Note) Body(attachments []string) string {
 			continue
 		}
 		link := "./" + (&url.URL{Path: a}).EscapedPath()
-		if isImage(a) {
+		if notes.IsImage(a) {
 			parts = append(parts, fmt.Sprintf("![Image](%s)", link))
 		} else {
 			parts = append(parts, fmt.Sprintf("[%s](%s)", a, link))
@@ -186,14 +188,4 @@ func (n Note) Body(attachments []string) string {
 		return ""
 	}
 	return strings.Join(parts, "\n\n") + "\n"
-}
-
-func isImage(name string) bool {
-	name = strings.ToLower(name)
-	for _, ext := range []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic", ".avif"} {
-		if strings.HasSuffix(name, ext) {
-			return true
-		}
-	}
-	return false
 }

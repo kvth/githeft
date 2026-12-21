@@ -119,13 +119,13 @@ editable with any other tool.
   modified, created, title or file name, either way round. Select several
   notes to pin, archive, colour, move or delete them at once; rename, move
   and delete folders. Folders also list their other files, with previews of
-  images. Deleting, archiving and moving can be undone right away.
+  images and PDFs. Deleting, archiving and moving can be undone right away.
 - **Folder notes** — a folder's `README.md` (or else `index.md`) shows above
   it, rendered as on git hosts, folded when long; its links and images work.
 - **Hidden files** — files and folders whose names start with a dot stay
   out of the way; **Show hidden files** (in the view menu of the folders,
-  and in Settings) lists them, dimmed. Small text files like `.gitignore`
-  show their text, `.githeft.yaml` opens in its editor. `.git` and the trash
+  and in Settings) lists them, dimmed. Text files like `.gitignore` open
+  in the text editor, `.githeft.yaml` in its own. `.git` and the trash
   are never listed.
 - **Links follow notes** — renaming or moving a note, a file or a folder
   updates the links to it in every note, and the relative links in what
@@ -163,9 +163,23 @@ editable with any other tool.
   `.json` files) becomes Markdown notes: labels as tags, lists as
   checklists, pinned, archived and colours in the front matter, attached
   images next to the notes. Notes in Keep's trash are left out.
-- **Images** — captions from the alt text or title, full screen with zoom
-  and turning, and optionally inverted in the dark theme (for drawings and
-  scans; `notheme` or `dotheme` in an image's title decides for it).
+- **Images** — PNG, JPEG, GIF, WebP, BMP and SVG; HEIC and AVIF where the
+  system decodes them (Android; AVIF in browsers). Captions from the alt
+  text or title, full screen with zoom and turning, and optionally inverted
+  in the dark theme (for drawings and scans; `notheme` or `dotheme` in an
+  image's title decides for it).
+- **Other files** — files in folders, and links from notes to them
+  (`[paper](paper.pdf)`), open in the app: PDFs page by page with zoom,
+  find, links and text to select; text files like code, data and logs in a
+  plain text editor, coloured in their language (from highlight.js), with
+  find, undo, Tab and Shift+Tab indenting (as `.editorconfig` says, else as
+  the file does) and new lines keeping their indentation. It saves like the
+  note editor and merges edits a sync made meanwhile; line ends and a byte
+  order mark stay as they were. CSV and TSV files also show as a table.
+  Any file opens in another app (on Linux the file itself, so edits there
+  land in the notebook; on the web in a new tab or as a download), can be
+  shared (Android, phone browsers) or saved as a copy. History and trash
+  show PDFs, tables and text the same way, read only.
 - **Drag and drop** (Linux, web) — files dropped onto a note are stored in
   the note's folder and linked from it (images are shown in the preview);
   files dropped onto a folder are stored there under their own name.

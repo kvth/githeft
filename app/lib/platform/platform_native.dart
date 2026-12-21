@@ -173,6 +173,52 @@ WantedBy=timers.target
     if (!await launchUrl(Uri.file(file.path))) throw StateError('No browser to print ${file.path} with');
   }
 
+  /// Opens a file of the notebook in another app. Linux opens the file
+  /// itself at [path] (its absolute path, when the notebook is on this
+  /// device) in its default app, so edits there land in the notebook;
+  /// Android hands a copy of [data] to the app picked for [mimeType].
+  /// False when no app takes it.
+  static Future<bool> openFile({
+    required String name,
+    required Uint8List data,
+    required String mimeType,
+    String? path,
+  }) async {
+    if (isAndroid) {
+      return await _channel.invokeMethod<bool>('openFile', {'name': name, 'data': data, 'mimeType': mimeType}) ?? false;
+    }
+    if (path == null || !File(path).existsSync()) path = (await _tempCopy(name, data)).path;
+    final uri = Uri.file(path);
+    // GTK reports success even when no app takes the file.
+    if (!await canLaunchUrl(uri)) return false;
+    return launchUrl(uri);
+  }
+
+  /// Whether [openFile] only downloads files of this type: on the web.
+  static bool openFileDownloads(String mimeType) => false;
+
+  /// What [openFile] does for files of this type, as a button says it.
+  static String openFileLabel(String mimeType) => 'Open in another app';
+
+  /// Whether [shareFile] can share files here.
+  static bool get canShareFiles => isAndroid;
+
+  /// Opens the share sheet with a copy of the file; false where there is
+  /// none.
+  static Future<bool> shareFile({required String name, required Uint8List data, required String mimeType}) async {
+    if (!isAndroid) return false;
+    return await _channel.invokeMethod<bool>('shareFile', {'name': name, 'data': data, 'mimeType': mimeType}) ?? false;
+  }
+
+  /// A copy of a file in a folder of its own in the temporary directory,
+  /// keeping its name for the app that opens it.
+  static Future<File> _tempCopy(String name, Uint8List data) async {
+    final dir = await Directory.systemTemp.createTemp('githeft-');
+    final file = File(p.join(dir.path, name.replaceAll('/', '_')));
+    await file.writeAsBytes(data);
+    return file;
+  }
+
   /// Opens the share sheet with [text]; false where there is none.
   static Future<bool> shareText({required String subject, required String text}) async {
     if (!isAndroid) return false;

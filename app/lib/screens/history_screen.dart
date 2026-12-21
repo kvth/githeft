@@ -7,12 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
-import '../widgets/bytes_image.dart';
 import '../widgets/file_drop.dart' show isImageName;
+import '../widgets/file_view.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
-import '../widgets/notebook_files.dart' show formatSize, showImage;
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
 /// The first seven characters of a commit hash, as git shows them.
@@ -571,7 +570,7 @@ class _FileChangeScreenState extends State<FileChangeScreen> {
     final theme = Theme.of(context);
     final change = _change;
     final when = formatDateTime(fromUnix(widget.commit.time));
-    final note = !isImageName(widget.path);
+    final note = isRenderedNote(context, widget.path);
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -778,8 +777,15 @@ class DiffView extends StatelessWidget {
   }
 }
 
-/// A file as it was at a commit: notes rendered or as text, images, and
-/// the size of anything else.
+/// Whether a file is a note that shows rendered, with a button to see its
+/// text instead.
+bool isRenderedNote(BuildContext context, String path) {
+  final ext = p.posix.extension(path).toLowerCase();
+  return AppScope.read(context).current!.noteExtensions.contains(ext) && ext != '.txt';
+}
+
+/// A file as it was at a commit: notes rendered or as text, and other
+/// files as FileContentView shows them.
 class FileVersionView extends StatelessWidget {
   const FileVersionView({super.key, required this.path, required this.commit, this.raw = false});
 
@@ -804,21 +810,13 @@ class FileVersionView extends StatelessWidget {
         }
         final data = snap.data?.data;
         if (data == null) return const Center(child: CircularProgressIndicator());
-        if (isImageName(path)) {
-          final image = BytesImage(data, mimeType: snap.data!.mimeType);
-          return GestureDetector(
-            onTap: () => showImage(context, title: p.posix.basename(path), image: image),
-            child: Center(child: image),
-          );
-        }
-        final binary = data.take(8000).contains(0);
-        if (binary) {
-          return Center(child: Text('${p.posix.basename(path)}, ${formatSize(data.length)}'));
-        }
-        final text = utf8.decode(data, allowMalformed: true);
         final ext = p.posix.extension(path).toLowerCase();
         final isNote = nb.noteExtensions.contains(ext) && ext != '.txt';
-        if (raw || !isNote) {
+        if (!isNote || !looksLikeText(data)) {
+          return FileContentView(name: p.posix.basename(path), data: data, mimeType: snap.data!.mimeType);
+        }
+        final text = utf8.decode(data, allowMalformed: true);
+        if (raw) {
           return SelectionArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -853,7 +851,8 @@ class FileVersionView extends StatelessWidget {
         ResolveLinkRequest(notebookId: state.current!.id, fromPath: path, target: target),
       );
       if (!context.mounted) return;
-      if (res.path.isEmpty) {
+      final linked = res.path.isNotEmpty ? res.path : res.file;
+      if (linked.isEmpty) {
         showError(context, 'No note “${Uri.decodeComponent(target)}”');
         return;
       }
@@ -863,7 +862,7 @@ class FileVersionView extends StatelessWidget {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => FileVersionScreen(path: res.path, commit: commitInfo),
+          builder: (_) => FileVersionScreen(path: linked, commit: commitInfo),
         ),
       );
     } catch (e) {
@@ -910,7 +909,7 @@ class _FileVersionScreenState extends State<FileVersionScreen> {
           ],
         ),
         actions: [
-          if (!isImageName(widget.path))
+          if (isRenderedNote(context, widget.path))
             IconButton(
               tooltip: _raw ? 'Preview' : 'Text',
               icon: Icon(_raw ? Icons.visibility_outlined : Icons.code),

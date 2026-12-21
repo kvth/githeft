@@ -91,6 +91,9 @@ service Githeft {
   // Images and other files next to the notes.
   rpc AddAttachment(AddAttachmentRequest) returns (AddAttachmentResponse);
   rpc GetFile(GetFileRequest) returns (GetFileResponse);
+  // Saves a text file that is not a note (code, data, …), merging edits
+  // made to it since it was read like SaveNote does.
+  rpc SaveFile(SaveFileRequest) returns (SaveFileResponse);
   // The notebook's files as a ZIP archive, without the git history.
   rpc ExportZip(ExportZipRequest) returns (ExportZipResponse);
 
@@ -690,11 +693,39 @@ message GetFileRequest {
   string path = 2;
   // The file as it was at this commit instead of now.
   string commit = 3;
+  // Also the editor settings .editorconfig files give it, for editing it
+  // as text.
+  bool editor = 4;
 }
 
 message GetFileResponse {
   bytes data = 1;
   string mime_type = 2;
+  // Changes whenever the file changes, like Note.revision; empty for an
+  // older version.
+  string revision = 3;
+  // With GetFileRequest.editor: only what .editorconfig sets.
+  EditorSettings editor = 4;
+}
+
+message SaveFileRequest {
+  string notebook_id = 1;
+  // An existing file that is no note.
+  string path = 2;
+  string text = 3;
+  // The revision and text the editor started from. When the file changed
+  // in between, the core merges both edits.
+  string base_revision = 4;
+  string base_text = 5;
+}
+
+message SaveFileResponse {
+  // The file as saved, with merged edits.
+  string text = 1;
+  string revision = 2;
+  // The file had changed and the edits could not be merged line by line;
+  // the other version was saved as conflict_copy next to it.
+  string conflict_copy = 3;
 }
 
 message ResolveLinkRequest {
@@ -708,6 +739,9 @@ message ResolveLinkRequest {
 message ResolveLinkResponse {
   // Empty when no note matches.
   string path = 1;
+  // Without a note: the file that is no note (an image, a PDF, …) the link
+  // points to, if it exists.
+  string file = 2;
 }
 
 message GetBacklinksRequest {

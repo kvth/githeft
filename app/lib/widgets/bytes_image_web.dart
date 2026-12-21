@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
+import 'svg_image.dart';
+
 class BytesImage extends StatefulWidget {
   const BytesImage(
     this.data, {
@@ -64,6 +66,16 @@ class _BytesImageState extends State<BytesImage> {
 
   @override
   Widget build(BuildContext context) {
+    // The browser draws SVGs as <img>, but Flutter cannot decode them for
+    // a filter.
+    if (widget.filterable && isSvg(widget.data, widget.mimeType)) {
+      return svgImage(
+        widget.data,
+        fit: widget.fit,
+        semanticLabel: widget.semanticLabel,
+        errorBuilder: widget.errorBuilder,
+      );
+    }
     return Image.network(
       _url,
       webHtmlElementStrategy: widget.filterable ? WebHtmlElementStrategy.never : WebHtmlElementStrategy.prefer,

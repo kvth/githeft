@@ -83,6 +83,59 @@ class Device {
     Future.delayed(const Duration(minutes: 5), () => frame.remove());
   }
 
+  /// Shows a file in a new tab when the browser can show it (PDFs,
+  /// images, text, audio and video), else downloads it. [path] is only
+  /// used natively.
+  static Future<bool> openFile({
+    required String name,
+    required Uint8List data,
+    required String mimeType,
+    String? path,
+  }) async {
+    final viewable = !openFileDownloads(mimeType);
+    final url = web.URL.createObjectURL(web.Blob([data.toJS].toJS, web.BlobPropertyBag(type: mimeType)));
+    // Long enough for the tab to load it or the download to start.
+    Future.delayed(const Duration(minutes: 5), () => web.URL.revokeObjectURL(url));
+    if (viewable) return web.window.open(url, '_blank') != null;
+    final link = web.HTMLAnchorElement()
+      ..href = url
+      ..download = name;
+    web.document.body!.append(link);
+    link.click();
+    link.remove();
+    return true;
+  }
+
+  /// Whether [openFile] downloads files of this type, as the browser
+  /// cannot show them.
+  static bool openFileDownloads(String mimeType) =>
+      !RegExp(r'^(image|text|audio|video)/').hasMatch(mimeType) &&
+      !mimeType.startsWith('application/pdf') &&
+      !mimeType.startsWith('application/json');
+
+  static String openFileLabel(String mimeType) => openFileDownloads(mimeType) ? 'Download' : 'Open in the browser';
+
+  /// Browsers on phones share files; desktop ones mostly do not.
+  static bool get canShareFiles {
+    final navigator = web.window.navigator as JSObject;
+    return navigator.has('share') && navigator.has('canShare');
+  }
+
+  /// The browser's share sheet with the file, where it can share files.
+  static Future<bool> shareFile({required String name, required Uint8List data, required String mimeType}) async {
+    if (!canShareFiles) return false;
+    final file = web.File([data.toJS].toJS, name, web.FilePropertyBag(type: mimeType));
+    final share = web.ShareData(files: [file].toJS);
+    if (!web.window.navigator.canShare(share)) return false;
+    try {
+      await web.window.navigator.share(share).toDart;
+    } catch (e) {
+      if (e.toString().contains('AbortError')) return true;
+      rethrow;
+    }
+    return true;
+  }
+
   /// The browser's share sheet, where it has one (phones, Safari).
   static Future<bool> shareText({required String subject, required String text}) async {
     final navigator = web.window.navigator;

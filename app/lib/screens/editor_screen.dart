@@ -29,6 +29,7 @@ import '../widgets/note_export.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
+import '../widgets/notebook_files.dart' show showNotebookFile;
 import '../widgets/pointer_popup.dart';
 import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
@@ -1584,6 +1585,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       if (!mounted) return;
       if (res.path.isNotEmpty) {
         await _openOther(path: res.path, beside: beside);
+        return;
+      }
+      if (res.file.isNotEmpty) {
+        if (await _save() && mounted) await showNotebookFile(context, widget.notebook.id, res.file);
         return;
       }
       final name = p.posix.basenameWithoutExtension(Uri.decodeComponent(target));

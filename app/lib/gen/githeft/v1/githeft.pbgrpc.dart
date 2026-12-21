@@ -354,6 +354,15 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getFile, request, options: options);
   }
 
+  /// Saves a text file that is not a note (code, data, …), merging edits
+  /// made to it since it was read like SaveNote does.
+  $grpc.ResponseFuture<$0.SaveFileResponse> saveFile(
+    $0.SaveFileRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$saveFile, request, options: options);
+  }
+
   /// The notebook's files as a ZIP archive, without the git history.
   $grpc.ResponseFuture<$0.ExportZipResponse> exportZip(
     $0.ExportZipRequest request, {
@@ -757,6 +766,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetFile',
           ($0.GetFileRequest value) => value.writeToBuffer(),
           $0.GetFileResponse.fromBuffer);
+  static final _$saveFile =
+      $grpc.ClientMethod<$0.SaveFileRequest, $0.SaveFileResponse>(
+          '/githeft.v1.Githeft/SaveFile',
+          ($0.SaveFileRequest value) => value.writeToBuffer(),
+          $0.SaveFileResponse.fromBuffer);
   static final _$exportZip =
       $grpc.ClientMethod<$0.ExportZipRequest, $0.ExportZipResponse>(
           '/githeft.v1.Githeft/ExportZip',
@@ -1211,6 +1225,13 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.GetFileRequest.fromBuffer(value),
         ($0.GetFileResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SaveFileRequest, $0.SaveFileResponse>(
+        'SaveFile',
+        saveFile_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.SaveFileRequest.fromBuffer(value),
+        ($0.SaveFileResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ExportZipRequest, $0.ExportZipResponse>(
         'ExportZip',
         exportZip_Pre,
@@ -1751,6 +1772,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.GetFileResponse> getFile(
       $grpc.ServiceCall call, $0.GetFileRequest request);
+
+  $async.Future<$0.SaveFileResponse> saveFile_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.SaveFileRequest> $request) async {
+    return saveFile($call, await $request);
+  }
+
+  $async.Future<$0.SaveFileResponse> saveFile(
+      $grpc.ServiceCall call, $0.SaveFileRequest request);
 
   $async.Future<$0.ExportZipResponse> exportZip_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ExportZipRequest> $request) async {

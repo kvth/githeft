@@ -45,4 +45,6 @@ flutter {
 dependencies {
     // SyncWorker: syncing while the app is closed.
     implementation("androidx.work:work-runtime:2.11.2")
+    // FilesProvider: files opened in other apps.
+    implementation("androidx.core:core:1.13.1")
 }

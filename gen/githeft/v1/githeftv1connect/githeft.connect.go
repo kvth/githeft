@@ -117,6 +117,8 @@ const (
 	GitheftAddAttachmentProcedure = "/githeft.v1.Githeft/AddAttachment"
 	// GitheftGetFileProcedure is the fully-qualified name of the Githeft's GetFile RPC.
 	GitheftGetFileProcedure = "/githeft.v1.Githeft/GetFile"
+	// GitheftSaveFileProcedure is the fully-qualified name of the Githeft's SaveFile RPC.
+	GitheftSaveFileProcedure = "/githeft.v1.Githeft/SaveFile"
 	// GitheftExportZipProcedure is the fully-qualified name of the Githeft's ExportZip RPC.
 	GitheftExportZipProcedure = "/githeft.v1.Githeft/ExportZip"
 	// GitheftResolveLinkProcedure is the fully-qualified name of the Githeft's ResolveLink RPC.
@@ -250,6 +252,9 @@ type GitheftClient interface {
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
+	// Saves a text file that is not a note (code, data, …), merging edits
+	// made to it since it was read like SaveNote does.
+	SaveFile(context.Context, *connect.Request[v1.SaveFileRequest]) (*connect.Response[v1.SaveFileResponse], error)
 	// The notebook's files as a ZIP archive, without the git history.
 	ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error)
 	// Links between notes: [[wiki links]] and relative Markdown links.
@@ -556,6 +561,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("GetFile")),
 			connect.WithClientOptions(opts...),
 		),
+		saveFile: connect.NewClient[v1.SaveFileRequest, v1.SaveFileResponse](
+			httpClient,
+			baseURL+GitheftSaveFileProcedure,
+			connect.WithSchema(githeftMethods.ByName("SaveFile")),
+			connect.WithClientOptions(opts...),
+		),
 		exportZip: connect.NewClient[v1.ExportZipRequest, v1.ExportZipResponse](
 			httpClient,
 			baseURL+GitheftExportZipProcedure,
@@ -751,6 +762,7 @@ type githeftClient struct {
 	importKeep        *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
 	addAttachment     *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
 	getFile           *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
+	saveFile          *connect.Client[v1.SaveFileRequest, v1.SaveFileResponse]
 	exportZip         *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
 	resolveLink       *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
 	getBacklinks      *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
@@ -978,6 +990,11 @@ func (c *githeftClient) GetFile(ctx context.Context, req *connect.Request[v1.Get
 	return c.getFile.CallUnary(ctx, req)
 }
 
+// SaveFile calls githeft.v1.Githeft.SaveFile.
+func (c *githeftClient) SaveFile(ctx context.Context, req *connect.Request[v1.SaveFileRequest]) (*connect.Response[v1.SaveFileResponse], error) {
+	return c.saveFile.CallUnary(ctx, req)
+}
+
 // ExportZip calls githeft.v1.Githeft.ExportZip.
 func (c *githeftClient) ExportZip(ctx context.Context, req *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error) {
 	return c.exportZip.CallUnary(ctx, req)
@@ -1183,6 +1200,9 @@ type GitheftHandler interface {
 	// Images and other files next to the notes.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error)
+	// Saves a text file that is not a note (code, data, …), merging edits
+	// made to it since it was read like SaveNote does.
+	SaveFile(context.Context, *connect.Request[v1.SaveFileRequest]) (*connect.Response[v1.SaveFileResponse], error)
 	// The notebook's files as a ZIP archive, without the git history.
 	ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error)
 	// Links between notes: [[wiki links]] and relative Markdown links.
@@ -1485,6 +1505,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("GetFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftSaveFileHandler := connect.NewUnaryHandler(
+		GitheftSaveFileProcedure,
+		svc.SaveFile,
+		connect.WithSchema(githeftMethods.ByName("SaveFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftExportZipHandler := connect.NewUnaryHandler(
 		GitheftExportZipProcedure,
 		svc.ExportZip,
@@ -1717,6 +1743,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftAddAttachmentHandler.ServeHTTP(w, r)
 		case GitheftGetFileProcedure:
 			githeftGetFileHandler.ServeHTTP(w, r)
+		case GitheftSaveFileProcedure:
+			githeftSaveFileHandler.ServeHTTP(w, r)
 		case GitheftExportZipProcedure:
 			githeftExportZipHandler.ServeHTTP(w, r)
 		case GitheftResolveLinkProcedure:
@@ -1934,6 +1962,10 @@ func (UnimplementedGitheftHandler) AddAttachment(context.Context, *connect.Reque
 
 func (UnimplementedGitheftHandler) GetFile(context.Context, *connect.Request[v1.GetFileRequest]) (*connect.Response[v1.GetFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetFile is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SaveFile(context.Context, *connect.Request[v1.SaveFileRequest]) (*connect.Response[v1.SaveFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SaveFile is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ExportZip(context.Context, *connect.Request[v1.ExportZipRequest]) (*connect.Response[v1.ExportZipResponse], error) {

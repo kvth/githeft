@@ -1491,13 +1491,15 @@ const GetFileRequest$json = {
     {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
     {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
     {'1': 'commit', '3': 3, '4': 1, '5': 9, '10': 'commit'},
+    {'1': 'editor', '3': 4, '4': 1, '5': 8, '10': 'editor'},
   ],
 };
 
 /// Descriptor for `GetFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getFileRequestDescriptor = $convert.base64Decode(
     'Cg5HZXRGaWxlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCgRwYX'
-    'RoGAIgASgJUgRwYXRoEhYKBmNvbW1pdBgDIAEoCVIGY29tbWl0');
+    'RoGAIgASgJUgRwYXRoEhYKBmNvbW1pdBgDIAEoCVIGY29tbWl0EhYKBmVkaXRvchgEIAEoCFIG'
+    'ZWRpdG9y');
 
 @$core.Deprecated('Use getFileResponseDescriptor instead')
 const GetFileResponse$json = {
@@ -1505,13 +1507,56 @@ const GetFileResponse$json = {
   '2': [
     {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
     {'1': 'mime_type', '3': 2, '4': 1, '5': 9, '10': 'mimeType'},
+    {'1': 'revision', '3': 3, '4': 1, '5': 9, '10': 'revision'},
+    {
+      '1': 'editor',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.EditorSettings',
+      '10': 'editor'
+    },
   ],
 };
 
 /// Descriptor for `GetFileResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getFileResponseDescriptor = $convert.base64Decode(
     'Cg9HZXRGaWxlUmVzcG9uc2USEgoEZGF0YRgBIAEoDFIEZGF0YRIbCgltaW1lX3R5cGUYAiABKA'
-    'lSCG1pbWVUeXBl');
+    'lSCG1pbWVUeXBlEhoKCHJldmlzaW9uGAMgASgJUghyZXZpc2lvbhIyCgZlZGl0b3IYBCABKAsy'
+    'Gi5naXRoZWZ0LnYxLkVkaXRvclNldHRpbmdzUgZlZGl0b3I=');
+
+@$core.Deprecated('Use saveFileRequestDescriptor instead')
+const SaveFileRequest$json = {
+  '1': 'SaveFileRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'base_revision', '3': 4, '4': 1, '5': 9, '10': 'baseRevision'},
+    {'1': 'base_text', '3': 5, '4': 1, '5': 9, '10': 'baseText'},
+  ],
+};
+
+/// Descriptor for `SaveFileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveFileRequestDescriptor = $convert.base64Decode(
+    'Cg9TYXZlRmlsZVJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEgoEcG'
+    'F0aBgCIAEoCVIEcGF0aBISCgR0ZXh0GAMgASgJUgR0ZXh0EiMKDWJhc2VfcmV2aXNpb24YBCAB'
+    'KAlSDGJhc2VSZXZpc2lvbhIbCgliYXNlX3RleHQYBSABKAlSCGJhc2VUZXh0');
+
+@$core.Deprecated('Use saveFileResponseDescriptor instead')
+const SaveFileResponse$json = {
+  '1': 'SaveFileResponse',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'revision', '3': 2, '4': 1, '5': 9, '10': 'revision'},
+    {'1': 'conflict_copy', '3': 3, '4': 1, '5': 9, '10': 'conflictCopy'},
+  ],
+};
+
+/// Descriptor for `SaveFileResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveFileResponseDescriptor = $convert.base64Decode(
+    'ChBTYXZlRmlsZVJlc3BvbnNlEhIKBHRleHQYASABKAlSBHRleHQSGgoIcmV2aXNpb24YAiABKA'
+    'lSCHJldmlzaW9uEiMKDWNvbmZsaWN0X2NvcHkYAyABKAlSDGNvbmZsaWN0Q29weQ==');
 
 @$core.Deprecated('Use resolveLinkRequestDescriptor instead')
 const ResolveLinkRequest$json = {
@@ -1533,12 +1578,14 @@ const ResolveLinkResponse$json = {
   '1': 'ResolveLinkResponse',
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'file', '3': 2, '4': 1, '5': 9, '10': 'file'},
   ],
 };
 
 /// Descriptor for `ResolveLinkResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List resolveLinkResponseDescriptor = $convert
-    .base64Decode('ChNSZXNvbHZlTGlua1Jlc3BvbnNlEhIKBHBhdGgYASABKAlSBHBhdGg=');
+final $typed_data.Uint8List resolveLinkResponseDescriptor = $convert.base64Decode(
+    'ChNSZXNvbHZlTGlua1Jlc3BvbnNlEhIKBHBhdGgYASABKAlSBHBhdGgSEgoEZmlsZRgCIAEoCV'
+    'IEZmlsZQ==');
 
 @$core.Deprecated('Use getBacklinksRequestDescriptor instead')
 const GetBacklinksRequest$json = {

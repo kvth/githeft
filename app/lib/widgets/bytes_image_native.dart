@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import 'svg_image.dart';
+
 class BytesImage extends StatelessWidget {
   const BytesImage(
     this.data, {
@@ -27,6 +29,9 @@ class BytesImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isSvg(data, mimeType)) {
+      return svgImage(data, fit: fit, semanticLabel: semanticLabel, errorBuilder: errorBuilder);
+    }
     final bytes = data is Uint8List ? data as Uint8List : Uint8List.fromList(data);
     return Image.memory(
       bytes,

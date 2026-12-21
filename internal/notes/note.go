@@ -24,6 +24,17 @@ func IsNote(name string, exts []string) bool {
 	return false
 }
 
+// IsImage reports whether a file name looks like an image that notes show
+// with ![…](…): the formats the app can show on some platform. The app's
+// isImageName has the same list.
+func IsImage(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".heic", ".heif", ".avif":
+		return true
+	}
+	return false
+}
+
 // Options say how notes are read and written. The zero value gives the
 // defaults.
 type Options struct {

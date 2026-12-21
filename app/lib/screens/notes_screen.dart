@@ -814,7 +814,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                   ),
                                 ),
                               )
-                            : showNotebookFile(context, AppScope.read(context).current!.id, f)
+                            : showNotebookFile(context, AppScope.read(context).current!.id, f.path)
                       : Navigator.push(
                           context,
                           MaterialPageRoute(

@@ -5,8 +5,8 @@ import 'package:path/path.dart' as p;
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
-import '../widgets/bytes_image.dart';
 import '../widgets/file_drop.dart' show isImageName;
+import '../widgets/file_view.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDate;
@@ -306,11 +306,6 @@ class _TrashItemScreen extends StatelessWidget {
           }
           final data = snap.data?.data;
           if (data == null) return const Center(child: CircularProgressIndicator());
-          if (isImageName(name)) {
-            return InteractiveViewer(
-              child: Center(child: BytesImage(data, mimeType: snap.data!.mimeType)),
-            );
-          }
           if (item.note) {
             final dir = p.posix.dirname(path);
             return NotePreview(
@@ -322,17 +317,7 @@ class _TrashItemScreen extends StatelessWidget {
               onOpenNote: (_) {},
             );
           }
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(fileIcon(name), size: 64),
-                const SizedBox(height: 12),
-                Text(item.path),
-                Text(formatSize(item.size.toInt())),
-              ],
-            ),
-          );
+          return FileContentView(name: name, data: data, mimeType: snap.data!.mimeType);
         },
       ),
     );

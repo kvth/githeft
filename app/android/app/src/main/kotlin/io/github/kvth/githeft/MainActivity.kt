@@ -1,6 +1,8 @@
 package io.github.kvth.githeft
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,8 +14,10 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,8 +25,9 @@ import java.io.File
 
 /**
  * The Flutter activity plus what Flutter has no API for: text and images
- * shared from and to other apps, the background sync job and access to
- * shared storage, files on the clipboard and printing. Dart reaches it
+ * shared from and to other apps, files opened in other apps, the
+ * background sync job and access to shared storage, files on the clipboard
+ * and printing. Dart reaches it
  * over the "githeft/platform" channel.
  */
 class MainActivity : FlutterActivity() {
@@ -73,6 +78,11 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent.createChooser(send, null))
                     result.success(null)
                 }
+                "openFile", "shareFile" -> {
+                    val name = call.argument<String>("name") ?: "file"
+                    val data = call.argument<ByteArray>("data") ?: ByteArray(0)
+                    result.success(openFile(name, data, call.argument<String>("mimeType") ?: "", call.method == "shareFile"))
+                }
                 "clipboardFiles" -> result.success(clipboardFiles())
                 "printHtml" -> {
                     printHtml(call.argument<String>("html") ?: "", call.argument<String>("title") ?: "Note")
@@ -80,6 +90,45 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * Opens a file of the notebook in the app the user picks, or shares it.
+     * The other app reads a copy in the cache, so the notebook's own files
+     * stay private. False when no app takes it.
+     */
+    private fun openFile(name: String, data: ByteArray, mimeType: String, share: Boolean): Boolean {
+        val root = File(cacheDir, "open")
+        // Copies from earlier days are no longer read.
+        val old = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+        root.listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
+        val dir = File(root, System.currentTimeMillis().toString()).apply { mkdirs() }
+        val file = File(dir, name.replace('/', '_'))
+        file.writeBytes(data)
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val type = mimeType.ifEmpty {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+        }
+        val intent = if (share) {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                setType(type)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            Intent.createChooser(send, null)
+        } else {
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, type)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

@@ -18,6 +18,7 @@ import (
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
 	"github.com/kvth/githeft/internal/config"
+	"github.com/kvth/githeft/internal/merge"
 	"github.com/kvth/githeft/internal/notes"
 )
 
@@ -60,7 +61,42 @@ func (s *Service) ResolveLink(ctx context.Context, req *connect.Request[v1.Resol
 	if err != nil {
 		return nil, err
 	}
-	return ok(&v1.ResolveLinkResponse{Path: resolve(all, from, req.Msg.Target, extensions(nb))})
+	res := &v1.ResolveLinkResponse{Path: resolve(all, from, req.Msg.Target, extensions(nb))}
+	if res.Path == "" {
+		res.File = linkedFile(nb.Path, from, req.Msg.Target)
+	}
+	return ok(res)
+}
+
+// linkedFile finds the file that is no note a Markdown link href in the
+// note from points to, like ./paper.pdf, or returns "".
+func linkedFile(root, from, target string) string {
+	target = strings.TrimSpace(target)
+	if !notes.LocalLink(target) {
+		return ""
+	}
+	if i := strings.IndexAny(target, "#?"); i > 0 {
+		target = target[:i]
+	}
+	if u, err := url.PathUnescape(target); err == nil {
+		target = u
+	}
+	var candidates []string
+	if strings.HasPrefix(target, "/") {
+		candidates = append(candidates, strings.TrimPrefix(target, "/"))
+	} else {
+		candidates = append(candidates, path.Join(path.Dir(from), target), target)
+	}
+	for _, c := range candidates {
+		rel, err := cleanPath(c, false)
+		if err != nil {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && fi.Mode().IsRegular() {
+			return rel
+		}
+	}
+	return ""
 }
 
 func (s *Service) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
@@ -124,14 +160,6 @@ func keptName(original string) string {
 	return name
 }
 
-func isImage(name string) bool {
-	switch strings.ToLower(path.Ext(name)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".heic", ".avif":
-		return true
-	}
-	return false
-}
-
 func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	m := req.Msg
 	nb, b, err := s.writable(m.NotebookId)
@@ -174,7 +202,7 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 	}
 	link := "./" + (&url.URL{Path: path.Base(rel)}).EscapedPath()
 	md := fmt.Sprintf("[%s](%s)", path.Base(rel), link)
-	if isImage(rel) {
+	if notes.IsImage(rel) {
 		md = fmt.Sprintf("![Image](%s)", link)
 	}
 	return ok(&v1.AddAttachmentResponse{Path: rel, Markdown: md})
@@ -211,5 +239,76 @@ func (s *Service) GetFile(ctx context.Context, req *connect.Request[v1.GetFileRe
 	if err != nil {
 		return nil, err
 	}
-	return ok(&v1.GetFileResponse{Data: data, MimeType: mimeType})
+	res := &v1.GetFileResponse{Data: data, MimeType: mimeType, Revision: revision(data)}
+	if req.Msg.Editor {
+		ec, _ := editorconfigKeys(nb.Path, rel)
+		res.Editor = editorToProto(ec, false)
+	}
+	return ok(res)
+}
+
+// maxTextFile is the largest text file SaveFile takes; the app edits
+// smaller ones only.
+const maxTextFile = 8 << 20
+
+func (s *Service) SaveFile(ctx context.Context, req *connect.Request[v1.SaveFileRequest]) (*connect.Response[v1.SaveFileResponse], error) {
+	m := req.Msg
+	nb, b, err := s.writable(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := cleanPath(m.Path, false)
+	if err != nil {
+		return nil, err
+	}
+	if notes.IsNote(rel, extensions(nb)) {
+		return nil, invalid("%s is a note", rel)
+	}
+	if len(m.Text) > maxTextFile {
+		return nil, invalid("the text is larger than %d MB", maxTextFile>>20)
+	}
+	full := filepath.Join(nb.Path, filepath.FromSlash(rel))
+	fi, err := os.Stat(full)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no file %s", rel))
+	} else if err != nil {
+		return nil, err
+	}
+	if fi.IsDir() {
+		return nil, invalid("%s is a folder", rel)
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return nil, err
+	}
+	author := signature(nb)
+	res := &v1.SaveFileResponse{}
+	text := m.Text
+	if m.BaseRevision != "" && m.BaseRevision != revision(data) {
+		// Changed by a sync while it was open: merge both edits, or keep
+		// ours and save theirs aside, as for notes.
+		if merged, okMerge := merge.Lines(m.BaseText, text, string(data)); okMerge {
+			text = merged
+		} else {
+			ext := path.Ext(rel)
+			copyRel := unique(nb.Path, strings.TrimSuffix(rel, ext)+notes.ConflictMarker+time.Now().Format("20060102-150405")+ext, " ")
+			if err := writeFile(nb.Path, copyRel, data); err != nil {
+				return nil, err
+			}
+			if err := b.repo.Commit("Added conflict copy "+copyRel, author, copyRel); err != nil {
+				return nil, err
+			}
+			res.ConflictCopy = copyRel
+		}
+	}
+	if text != string(data) {
+		if err := writeFile(nb.Path, rel, []byte(text)); err != nil {
+			return nil, err
+		}
+		if err := b.repo.Commit("Updated "+rel, author, rel); err != nil {
+			return nil, err
+		}
+	}
+	res.Text, res.Revision = text, revision([]byte(text))
+	return ok(res)
 }
