@@ -573,6 +573,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// The scrolling of the text, which tables too wide for it follow.
   final _textScroll = ScrollController();
 
+  /// Set while the text is scrolled down on a phone, where the front
+  /// matter above it would take too much of the screen.
+  bool _frontMatterAway = false;
+
   /// Set while the text is adjusted after typing, which changes it again.
   bool _adjusting = false;
 
@@ -1988,19 +1992,47 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
   );
 
-  /// The front matter above the text, which leaves it out.
+  /// The front matter above the text, which leaves it out. On a phone it
+  /// goes away while the text is scrolled down, and comes back near the
+  /// top; kept offstage, so it stays folded or unfolded.
   Widget? _frontMatterPanel() {
     final front = _raw || _zen ? null : _frontMatter;
     if (front == null) return null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: FrontMatterTable(
-        yaml: front,
-        onEdit: _toggleRaw,
-        valueBuilder: _frontMatterValue,
-        maxHeight: MediaQuery.sizeOf(context).height / 4,
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 150),
+      alignment: Alignment.topCenter,
+      child: Offstage(
+        offstage: _frontMatterAway && _phone,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: FrontMatterTable(
+            yaml: front,
+            onEdit: _toggleRaw,
+            valueBuilder: _frontMatterValue,
+            maxHeight: MediaQuery.sizeOf(context).height / 4,
+          ),
+        ),
       ),
     );
+  }
+
+  bool get _phone => MediaQuery.sizeOf(context).shortestSide < 600;
+
+  /// Puts the front matter away when the text or checklist below it is
+  /// scrolled down, if that is long enough to stay so without it.
+  bool _onContentScroll(Notification n) {
+    final (depth, metrics) = switch (n) {
+      ScrollNotification() => (n.depth, n.metrics),
+      ScrollMetricsNotification() => (n.depth, n.metrics),
+      _ => (-1, null),
+    };
+    if (depth != 0 || metrics == null || metrics.axis != Axis.vertical) return false;
+    const top = 24.0;
+    final away = _frontMatterAway
+        ? metrics.pixels > top
+        : metrics.pixels > top && metrics.maxScrollExtent > metrics.viewportDimension / 2;
+    if (away != _frontMatterAway) setState(() => _frontMatterAway = away);
+    return false;
   }
 
   /// The front matter entries the editor can change in place: pinned and
@@ -2114,7 +2146,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           : Column(
               children: [
                 panel,
-                Expanded(child: list),
+                Expanded(
+                  child: NotificationListener(onNotification: _onContentScroll, child: list),
+                ),
               ],
             );
     }
@@ -2197,7 +2231,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       children: [
         if (_finding && !_zen) _findBar(theme),
         ?_frontMatterPanel(),
-        Expanded(child: field),
+        Expanded(
+          child: NotificationListener(onNotification: _onContentScroll, child: field),
+        ),
         // The view's: the EditorScreen's scaffold takes the keyboard out of
         // the MediaQuery.
         if (!_zen && AppScope.of(context).linkPreviews && View.of(context).viewInsets.bottom == 0)
