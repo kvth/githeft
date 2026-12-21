@@ -9815,6 +9815,9 @@ class Commit extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? parents,
     $core.bool? local,
     $core.String? webUrl,
+    $core.int? additions,
+    $core.int? deletions,
+    $core.int? files,
   }) {
     final result = Commit._();
     if (hash != null) result.hash = hash;
@@ -9825,6 +9828,9 @@ class Commit extends $pb.GeneratedMessage {
     if (parents != null) result.parents.addAll(parents);
     if (local != null) result.local = local;
     if (webUrl != null) result.webUrl = webUrl;
+    if (additions != null) result.additions = additions;
+    if (deletions != null) result.deletions = deletions;
+    if (files != null) result.files = files;
     return result;
   }
 
@@ -9850,6 +9856,9 @@ class Commit extends $pb.GeneratedMessage {
     ..pPS(6, _omitFieldNames ? '' : 'parents')
     ..aOB(7, _omitFieldNames ? '' : 'local')
     ..aOS(8, _omitFieldNames ? '' : 'webUrl')
+    ..aI(9, _omitFieldNames ? '' : 'additions')
+    ..aI(10, _omitFieldNames ? '' : 'deletions')
+    ..aI(11, _omitFieldNames ? '' : 'files')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9944,6 +9953,36 @@ class Commit extends $pb.GeneratedMessage {
   $core.bool hasWebUrl() => $_has(7);
   @$pb.TagNumber(8)
   void clearWebUrl() => $_clearField(8);
+
+  /// Lines added and removed, compared with the first parent, and the files
+  /// changed; in the history of one file, that file's. Only in the list of
+  /// commits and a commit's details.
+  @$pb.TagNumber(9)
+  $core.int get additions => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set additions($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAdditions() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAdditions() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.int get deletions => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set deletions($core.int value) => $_setSignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasDeletions() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearDeletions() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get files => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set files($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasFiles() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearFiles() => $_clearField(11);
 }
 
 class ListCommitsRequest extends $pb.GeneratedMessage {

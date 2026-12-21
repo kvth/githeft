@@ -34,13 +34,16 @@ func web(nb config.Notebook) (hosting.Web, bool) {
 
 func commitToProto(c gitsync.CommitInfo, nb config.Notebook) *v1.Commit {
 	p := &v1.Commit{
-		Hash:    c.Hash,
-		Subject: c.Subject,
-		Body:    c.Body,
-		Author:  &v1.Author{Name: c.Author.Name, Email: c.Author.Email},
-		Time:    c.When.Unix(),
-		Parents: c.Parents,
-		Local:   c.Local,
+		Hash:      c.Hash,
+		Subject:   c.Subject,
+		Body:      c.Body,
+		Author:    &v1.Author{Name: c.Author.Name, Email: c.Author.Email},
+		Time:      c.When.Unix(),
+		Parents:   c.Parents,
+		Local:     c.Local,
+		Additions: int32(c.Additions),
+		Deletions: int32(c.Deletions),
+		Files:     int32(c.Files),
 	}
 	if w, ok := web(nb); ok && !c.Local {
 		p.WebUrl = w.Commit(c.Hash)

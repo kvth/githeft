@@ -43,6 +43,9 @@ type CommitInfo struct {
 	Parents       []string
 	// Local commits are not on the remote yet. Without a remote, none are.
 	Local bool
+	// Lines added and removed, and the files changed, compared with the
+	// first parent; set by Log and Show.
+	Additions, Deletions, Files int
 }
 
 func describe(c *object.Commit) CommitInfo {
@@ -149,6 +152,9 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		}
 		info := describe(c)
 		info.Local = remote != nil && complete && !remote[c.Hash]
+		if err := r.count(&info, c, file); err != nil {
+			return err
+		}
 		commits = append(commits, info)
 		return nil
 	})
@@ -156,6 +162,28 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		err = nil
 	}
 	return commits, more, err
+}
+
+// count fills in how many lines and files c changed; with file set, only
+// that file's lines.
+func (r *Repo) count(info *CommitInfo, c *object.Commit, file string) error {
+	chs, err := r.changes(c)
+	if err != nil {
+		return err
+	}
+	for _, ch := range chs {
+		if file != "" && ch.To.Name != file && ch.From.Name != file {
+			continue
+		}
+		d, err := describeChange(ch)
+		if err != nil {
+			return err
+		}
+		info.Additions += d.Additions
+		info.Deletions += d.Deletions
+		info.Files++
+	}
+	return nil
 }
 
 // ChangeKind is what a commit did to a file.
@@ -276,6 +304,9 @@ func (r *Repo) Show(hash string) (CommitInfo, []Change, error) {
 			return info, nil, err
 		}
 		out = append(out, d)
+		info.Additions += d.Additions
+		info.Deletions += d.Deletions
+		info.Files++
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return info, out, nil

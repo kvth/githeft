@@ -13,6 +13,7 @@ import '../widgets/code_editing.dart';
 import '../widgets/file_view.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart' show FileMenuButton;
+import '../widgets/paragraph_clicks.dart';
 
 /// A text file that is no note, like code, data or a log, as plain text
 /// to edit: coloured in its language, Tab indenting as .editorconfig or
@@ -334,24 +335,27 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
                 Expanded(
                   child: _table
                       ? CsvTableView(text: _text.text, tabs: p.extension(widget.path).toLowerCase() == '.tsv')
-                      : TextField(
+                      : ParagraphClicks(
                           controller: _text,
-                          focusNode: _focus,
-                          undoController: _undo,
-                          expands: true,
-                          maxLines: null,
-                          minLines: null,
-                          keyboardType: TextInputType.multiline,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          smartDashesType: SmartDashesType.disabled,
-                          smartQuotesType: SmartQuotesType.disabled,
-                          inputFormatters: [AutoIndentFormatter()],
-                          textAlignVertical: TextAlignVertical.top,
-                          style: mono,
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          child: TextField(
+                            controller: _text,
+                            focusNode: _focus,
+                            undoController: _undo,
+                            expands: true,
+                            maxLines: null,
+                            minLines: null,
+                            keyboardType: TextInputType.multiline,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            smartDashesType: SmartDashesType.disabled,
+                            smartQuotesType: SmartQuotesType.disabled,
+                            inputFormatters: [AutoIndentFormatter()],
+                            textAlignVertical: TextAlignVertical.top,
+                            style: mono,
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+                            ),
                           ),
                         ),
                 ),

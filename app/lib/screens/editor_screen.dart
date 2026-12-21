@@ -31,6 +31,7 @@ import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime;
 import '../widgets/notebook_files.dart' show showNotebookFile;
 import '../widgets/pointer_popup.dart';
+import '../widgets/paragraph_clicks.dart';
 import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
 import 'history_screen.dart';
@@ -2164,39 +2165,42 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _onKey,
-        child: TextField(
+        child: ParagraphClicks(
           controller: _text,
-          focusNode: _focus,
-          undoController: _undo,
-          scrollController: _textScroll,
-          expands: true,
-          maxLines: null,
-          minLines: null,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          textAlignVertical: TextAlignVertical.top,
-          style: theme.textTheme.bodyLarge,
-          inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
-          // Images the keyboard inserts, like screenshots from its
-          // clipboard.
-          contentInsertionConfiguration: android
-              ? ContentInsertionConfiguration(
-                  onContentInserted: (c) {
-                    final data = c.data;
-                    if (data == null) return;
-                    final ext = c.mimeType.split('/').last.replaceAll('jpeg', 'jpg');
-                    _attachFiles([('inserted.$ext', Future.value(data))]);
-                  },
-                )
-              : null,
-          decoration: InputDecoration(
-            border: InputBorder.none,
-            contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            hintText: _path != null
-                ? null
-                : _type == NoteType.NOTE_TYPE_JOURNAL
-                ? 'What happened today?'
-                : '# Title\n\nWrite here…',
+          child: TextField(
+            controller: _text,
+            focusNode: _focus,
+            undoController: _undo,
+            scrollController: _textScroll,
+            expands: true,
+            maxLines: null,
+            minLines: null,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            textAlignVertical: TextAlignVertical.top,
+            style: theme.textTheme.bodyLarge,
+            inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
+            // Images the keyboard inserts, like screenshots from its
+            // clipboard.
+            contentInsertionConfiguration: android
+                ? ContentInsertionConfiguration(
+                    onContentInserted: (c) {
+                      final data = c.data;
+                      if (data == null) return;
+                      final ext = c.mimeType.split('/').last.replaceAll('jpeg', 'jpg');
+                      _attachFiles([('inserted.$ext', Future.value(data))]);
+                    },
+                  )
+                : null,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              hintText: _path != null
+                  ? null
+                  : _type == NoteType.NOTE_TYPE_JOURNAL
+                  ? 'What happened today?'
+                  : '# Title\n\nWrite here…',
+            ),
           ),
         ),
       ),

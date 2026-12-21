@@ -8179,7 +8179,13 @@ type Commit struct {
 	Local bool `protobuf:"varint,7,opt,name=local,proto3" json:"local,omitempty"`
 	// The commit on the git host's web site; empty without one, or when it is
 	// not synced yet.
-	WebUrl        string `protobuf:"bytes,8,opt,name=web_url,json=webUrl,proto3" json:"web_url,omitempty"`
+	WebUrl string `protobuf:"bytes,8,opt,name=web_url,json=webUrl,proto3" json:"web_url,omitempty"`
+	// Lines added and removed, compared with the first parent, and the files
+	// changed; in the history of one file, that file's. Only in the list of
+	// commits and a commit's details.
+	Additions     int32 `protobuf:"varint,9,opt,name=additions,proto3" json:"additions,omitempty"`
+	Deletions     int32 `protobuf:"varint,10,opt,name=deletions,proto3" json:"deletions,omitempty"`
+	Files         int32 `protobuf:"varint,11,opt,name=files,proto3" json:"files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8268,6 +8274,27 @@ func (x *Commit) GetWebUrl() string {
 		return x.WebUrl
 	}
 	return ""
+}
+
+func (x *Commit) GetAdditions() int32 {
+	if x != nil {
+		return x.Additions
+	}
+	return 0
+}
+
+func (x *Commit) GetDeletions() int32 {
+	if x != nil {
+		return x.Deletions
+	}
+	return 0
+}
+
+func (x *Commit) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
 }
 
 type ListCommitsRequest struct {
@@ -10108,7 +10135,7 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x03app\x18\x04 \x03(\v2+.githeft.v1.ImportSettingsResponse.AppEntryR\x03app\x1a6\n" +
 	"\bAppEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa5\x02\n" +
 	"\x06Commit\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x18\n" +
 	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
@@ -10117,7 +10144,11 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x04time\x18\x05 \x01(\x03R\x04time\x12\x18\n" +
 	"\aparents\x18\x06 \x03(\tR\aparents\x12\x14\n" +
 	"\x05local\x18\a \x01(\bR\x05local\x12\x17\n" +
-	"\aweb_url\x18\b \x01(\tR\x06webUrl\"w\n" +
+	"\aweb_url\x18\b \x01(\tR\x06webUrl\x12\x1c\n" +
+	"\tadditions\x18\t \x01(\x05R\tadditions\x12\x1c\n" +
+	"\tdeletions\x18\n" +
+	" \x01(\x05R\tdeletions\x12\x14\n" +
+	"\x05files\x18\v \x01(\x05R\x05files\"w\n" +
 	"\x12ListCommitsRequest\x12\x1f\n" +
 	"\vnotebook_id\x18\x01 \x01(\tR\n" +
 	"notebookId\x12\x12\n" +

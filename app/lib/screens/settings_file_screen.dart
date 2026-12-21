@@ -6,6 +6,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../markdown/code_highlight.dart' show monoFallback, monoFont;
 import '../state.dart';
 import '../widgets/note_actions.dart';
+import '../widgets/paragraph_clicks.dart';
 import '../widgets/settings_text.dart';
 
 /// A folder's .githeft.yaml as text ([folder] empty: the notebook's root):
@@ -239,21 +240,24 @@ class _SettingsFileScreenState extends State<SettingsFileScreen> {
                       ),
                     ),
                   Expanded(
-                    child: TextField(
+                    child: ParagraphClicks(
                       controller: _text,
-                      focusNode: _focus,
-                      expands: true,
-                      maxLines: null,
-                      minLines: null,
-                      keyboardType: TextInputType.multiline,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textAlignVertical: TextAlignVertical.top,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontFamily: monoFont,
-                        fontFamilyFallback: monoFallback,
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        expands: true,
+                        maxLines: null,
+                        minLines: null,
+                        keyboardType: TextInputType.multiline,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textAlignVertical: TextAlignVertical.top,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontFamily: monoFont,
+                          fontFamilyFallback: monoFallback,
+                        ),
+                        decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.all(16)),
                       ),
-                      decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.all(16)),
                     ),
                   ),
                   ConstrainedBox(

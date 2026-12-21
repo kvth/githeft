@@ -52,6 +52,19 @@ func TestHistory(t *testing.T) {
 	if got := subjects(a.log("note.md")); !slices.Equal(got, []string{"Updated note", "Added notes"}) {
 		t.Errorf("note log %v", got)
 	}
+	type count struct{ add, del, files int }
+	counts := func(commits []CommitInfo) (out []count) {
+		for _, c := range commits {
+			out = append(out, count{c.Additions, c.Deletions, c.Files})
+		}
+		return out
+	}
+	if got := counts(all); !slices.Equal(got, []count{{0, 0, 1}, {1, 1, 1}, {9, 0, 2}}) {
+		t.Errorf("counts %v", got)
+	}
+	if got := counts(a.log("note.md")); !slices.Equal(got, []count{{1, 1, 1}, {8, 0, 1}}) {
+		t.Errorf("note counts %v", got)
+	}
 	page, more, err := a.repo.Log("", 1, 1)
 	if err != nil || len(page) != 1 || page[0].Subject != "Updated note" || !more {
 		t.Errorf("page %v %v %v", subjects(page), more, err)

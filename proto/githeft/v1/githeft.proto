@@ -1212,6 +1212,12 @@ message Commit {
   // The commit on the git host's web site; empty without one, or when it is
   // not synced yet.
   string web_url = 8;
+  // Lines added and removed, compared with the first parent, and the files
+  // changed; in the history of one file, that file's. Only in the list of
+  // commits and a commit's details.
+  int32 additions = 9;
+  int32 deletions = 10;
+  int32 files = 11;
 }
 
 message ListCommitsRequest {

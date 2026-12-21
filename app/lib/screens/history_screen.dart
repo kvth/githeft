@@ -114,6 +114,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _more = false, _loading = true;
   String? _error;
 
+  /// The commits unfolded to show their changes, and the changes loaded.
+  final _expanded = <String>{};
+  final _changes = <String, Future<List<FileDiff>>>{};
+
   @override
   void initState() {
     super.initState();
@@ -129,7 +133,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
       if (!mounted) return;
       setState(() {
-        if (!older) _commits.clear();
+        if (!older) {
+          _commits.clear();
+          _changes.clear();
+        }
         _commits.addAll(res.commits);
         _more = res.more;
         _error = null;
@@ -233,7 +240,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
               return const SizedBox(height: 24);
             }
             final c = _commits[i];
-            return CommitTile(commit: c, shown: c.hash == shown, onTap: () => _open(c));
+            final expanded = _expanded.contains(c.hash);
+            final tile = CommitTile(
+              commit: c,
+              shown: c.hash == shown,
+              wholeNotebook: path == null,
+              expanded: expanded,
+              onTap: () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
+            );
+            if (!expanded) return tile;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                tile,
+                InlineChanges(
+                  commit: c,
+                  oneFile: path != null,
+                  changes: _changes[c.hash] ??= loadChanges(context, c, path),
+                  onOpen: () => _open(c),
+                ),
+                const Divider(height: 1),
+              ],
+            );
           },
         ),
       ),
@@ -241,9 +269,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-/// A commit in a list: its message, author, time and hash.
+/// A commit in a list: its message, author, time and hash, and how many
+/// lines it changed.
 class CommitTile extends StatelessWidget {
-  const CommitTile({super.key, required this.commit, required this.onTap, this.shown = false});
+  const CommitTile({
+    super.key,
+    required this.commit,
+    required this.onTap,
+    this.shown = false,
+    this.wholeNotebook = true,
+    this.expanded,
+  });
 
   final Commit commit;
   final VoidCallback onTap;
@@ -251,10 +287,18 @@ class CommitTile extends StatelessWidget {
   /// The notebook shows this commit right now.
   final bool shown;
 
+  /// In the history of the notebook, not of one file: tells how many files
+  /// changed.
+  final bool wholeNotebook;
+
+  /// Unfolds to show the changes: whether it is unfolded.
+  final bool? expanded;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = commit;
+    final expanded = this.expanded;
     return ListTile(
       leading: Icon(
         shown
@@ -270,14 +314,192 @@ class CommitTile extends StatelessWidget {
           c.author.name,
           formatDateTime(fromUnix(c.time)),
           shortHash(c.hash),
+          if (wholeNotebook && c.files > 1) '${c.files} files',
           if (shown) 'shown now',
           if (c.local) 'not synced yet',
         ].where((s) => s.isNotEmpty).join(' · '),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LineCounts(additions: c.additions, deletions: c.deletions),
+          if (expanded != null) ...[const SizedBox(width: 4), Icon(expanded ? Icons.expand_less : Icons.expand_more)],
+        ],
+      ),
       selected: shown,
       onTap: onTap,
+    );
+  }
+}
+
+/// How many lines were added and removed, in green and red.
+class LineCounts extends StatelessWidget {
+  const LineCounts({super.key, required this.additions, required this.deletions});
+
+  final int additions, deletions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (additions > 0)
+            TextSpan(
+              text: '+$additions',
+              style: TextStyle(color: _addedText(theme)),
+            ),
+          if (additions > 0 && deletions > 0) const TextSpan(text: ' '),
+          if (deletions > 0)
+            TextSpan(
+              text: '−$deletions',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A file a commit changed and its changed lines; none for files that are
+/// no text, or when there are too many files to show them all.
+typedef FileDiff = ({FileChange change, List<DiffLine>? lines, String? error});
+
+/// What unfolding a commit in the history shows of it.
+const _inlineFiles = 10, _inlineLines = 200;
+
+/// Loads the changes of a commit to show them unfolded in the history: of
+/// [path] only, or of the first files it changed.
+Future<List<FileDiff>> loadChanges(BuildContext context, Commit commit, String? path) async {
+  final state = AppScope.read(context);
+  final id = state.current!.id;
+  Future<FileDiff> diff(String file, [FileChange? change]) async {
+    try {
+      final res = await state.api.getFileDiff(GetFileDiffRequest(notebookId: id, hash: commit.hash, path: file));
+      return (change: res.change, lines: res.change.binary ? null : res.lines, error: null);
+    } catch (e) {
+      return (change: change ?? FileChange(path: file), lines: null, error: errorText(e));
+    }
+  }
+
+  if (path != null) return [await diff(path)];
+  final res = await state.api.getCommit(GetCommitRequest(notebookId: id, hash: commit.hash));
+  var shown = 0;
+  return Future.wait([
+    for (final f in res.files)
+      if (!f.binary && !isImageName(f.path) && shown++ < _inlineFiles)
+        diff(f.path, f)
+      else
+        Future.value((change: f, lines: null, error: null)),
+  ]);
+}
+
+/// The changes of a commit unfolded in the history: each file's changed
+/// lines, and a button for the whole commit or change.
+class InlineChanges extends StatelessWidget {
+  const InlineChanges({
+    super.key,
+    required this.commit,
+    required this.changes,
+    required this.onOpen,
+    this.oneFile = false,
+  });
+
+  final Commit commit;
+
+  /// In the history of one file: shows its lines without its name.
+  final bool oneFile;
+
+  final Future<List<FileDiff>> changes;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dim = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return FutureBuilder<List<FileDiff>>(
+      future: changes,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(errorText(snap.error!), style: TextStyle(color: theme.colorScheme.error)),
+          );
+        }
+        final files = snap.data;
+        if (files == null) {
+          return const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 12), child: LinearProgressIndicator());
+        }
+        Widget note(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(text, style: dim),
+        );
+        return SelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final f in files) ...[
+                if (!oneFile)
+                  FileChangeTile(
+                    change: f.change,
+                    dense: true,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FileChangeScreen(commit: commit, path: f.change.path),
+                      ),
+                    ),
+                  ),
+                ?_file(context, f, note),
+              ],
+              if (files.isEmpty) note('No files changed.'),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                  child: TextButton(onPressed: onOpen, child: Text(oneFile ? 'Open the change' : 'Open the commit')),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// What [f] shows below its name: its changed lines, or why there are
+  /// none.
+  Widget? _file(BuildContext context, FileDiff f, Widget Function(String) note) {
+    if (f.error case final error?) return note(error);
+    final lines = f.lines;
+    if (lines == null) return oneFile && f.change.binary ? note('A file that is not text changed.') : null;
+    if (lines.isNotEmpty) return _lines(context, lines);
+    return note(
+      f.change.type == ChangeType.CHANGE_TYPE_RENAMED ? 'Only moved, not changed.' : 'No changes in the text.',
+    );
+  }
+
+  Widget _lines(BuildContext context, List<DiffLine> lines) {
+    final style = DiffStyle(Theme.of(context));
+    final more = lines.length - _inlineLines;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final l in lines.take(_inlineLines)) style.line(l),
+          if (more > 0)
+            InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+                child: Text(more == 1 ? '⋯ 1 more line' : '⋯ $more more lines', style: style.dim),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -462,10 +684,13 @@ Color _addedText(ThemeData theme) =>
 
 /// A file a commit changed, with how many lines it added and removed.
 class FileChangeTile extends StatelessWidget {
-  const FileChangeTile({super.key, required this.change, required this.onTap});
+  const FileChangeTile({super.key, required this.change, required this.onTap, this.dense = false});
 
   final FileChange change;
   final VoidCallback onTap;
+
+  /// Smaller, under a commit unfolded in the history.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -478,28 +703,12 @@ class FileChangeTile extends StatelessWidget {
       _ => (Icons.edit_outlined, null, 'Changed'),
     };
     return ListTile(
-      leading: Icon(icon, color: color),
+      dense: dense,
+      visualDensity: dense ? VisualDensity.compact : null,
+      leading: Icon(icon, color: color, size: dense ? 20 : null),
       title: Text(f.path, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(what, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: f.binary
-          ? const Text('binary')
-          : Text.rich(
-              TextSpan(
-                children: [
-                  if (f.additions > 0)
-                    TextSpan(
-                      text: '+${f.additions}',
-                      style: TextStyle(color: _addedText(theme)),
-                    ),
-                  if (f.additions > 0 && f.deletions > 0) const TextSpan(text: ' '),
-                  if (f.deletions > 0)
-                    TextSpan(
-                      text: '−${f.deletions}',
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                ],
-              ),
-            ),
+      trailing: f.binary ? const Text('binary') : LineCounts(additions: f.additions, deletions: f.deletions),
       onTap: onTap,
     );
   }
@@ -719,59 +928,74 @@ class DiffView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mono = theme.textTheme.bodyMedium!.copyWith(
-      fontFamily: monoFont,
-      fontFamilyFallback: monoFallback,
-      fontSize: 13,
-      height: 1.4,
-    );
-    final dim = mono.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11);
-    Widget number(int n) => SizedBox(
-      width: 34,
-      child: Text(n == 0 ? '' : '$n', style: dim, textAlign: TextAlign.right),
-    );
+    final style = DiffStyle(Theme.of(context));
     return SelectionArea(
       child: ListView.builder(
         padding: const EdgeInsets.only(bottom: 24),
         itemCount: lines.length,
-        itemBuilder: (context, i) {
-          final l = lines[i];
-          if (l.kind == DiffLineKind.DIFF_LINE_KIND_SKIPPED) {
-            return InkWell(
-              onTap: onExpand,
-              child: Container(
-                color: theme.colorScheme.surfaceContainerHighest,
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-                child: Text(
-                  l.skipped == 1 ? '⋯ 1 unchanged line' : '⋯ ${l.skipped} unchanged lines',
-                  style: dim.copyWith(fontSize: 12),
-                ),
-              ),
-            );
-          }
-          final (bg, sign) = switch (l.kind) {
-            DiffLineKind.DIFF_LINE_KIND_ADDED => (_added(theme), '+'),
-            DiffLineKind.DIFF_LINE_KIND_REMOVED => (_removed(theme), '−'),
-            _ => (null, ' '),
-          };
-          return Container(
-            color: bg,
-            padding: const EdgeInsets.only(right: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                number(l.oldLine),
-                number(l.newLine),
-                SizedBox(
-                  width: 20,
-                  child: Text(sign, style: mono, textAlign: TextAlign.center),
-                ),
-                Expanded(child: Text(l.text, style: mono)),
-              ],
-            ),
-          );
-        },
+        itemBuilder: (context, i) => style.line(lines[i], onExpand: onExpand),
+      ),
+    );
+  }
+}
+
+/// How a line of a diff looks: monospaced, green or red, with its line
+/// numbers before and after.
+class DiffStyle {
+  DiffStyle(this.theme)
+    : mono = theme.textTheme.bodyMedium!.copyWith(
+        fontFamily: monoFont,
+        fontFamilyFallback: monoFallback,
+        fontSize: 13,
+        height: 1.4,
+      ) {
+    dim = mono.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11);
+  }
+
+  final ThemeData theme;
+  final TextStyle mono;
+  late final TextStyle dim;
+
+  Widget _number(int n) => SizedBox(
+    width: 34,
+    child: Text(n == 0 ? '' : '$n', style: dim, textAlign: TextAlign.right),
+  );
+
+  /// [l] in a row; unchanged lines left out show how many, and [onExpand]
+  /// on tapping them.
+  Widget line(DiffLine l, {VoidCallback? onExpand}) {
+    if (l.kind == DiffLineKind.DIFF_LINE_KIND_SKIPPED) {
+      return InkWell(
+        onTap: onExpand,
+        child: Container(
+          color: theme.colorScheme.surfaceContainerHighest,
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+          child: Text(
+            l.skipped == 1 ? '⋯ 1 unchanged line' : '⋯ ${l.skipped} unchanged lines',
+            style: dim.copyWith(fontSize: 12),
+          ),
+        ),
+      );
+    }
+    final (bg, sign) = switch (l.kind) {
+      DiffLineKind.DIFF_LINE_KIND_ADDED => (_added(theme), '+'),
+      DiffLineKind.DIFF_LINE_KIND_REMOVED => (_removed(theme), '−'),
+      _ => (null, ' '),
+    };
+    return Container(
+      color: bg,
+      padding: const EdgeInsets.only(right: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _number(l.oldLine),
+          _number(l.newLine),
+          SizedBox(
+            width: 20,
+            child: Text(sign, style: mono, textAlign: TextAlign.center),
+          ),
+          Expanded(child: Text(l.text, style: mono)),
+        ],
       ),
     );
   }

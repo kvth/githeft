@@ -2771,6 +2771,9 @@ const Commit$json = {
     {'1': 'parents', '3': 6, '4': 3, '5': 9, '10': 'parents'},
     {'1': 'local', '3': 7, '4': 1, '5': 8, '10': 'local'},
     {'1': 'web_url', '3': 8, '4': 1, '5': 9, '10': 'webUrl'},
+    {'1': 'additions', '3': 9, '4': 1, '5': 5, '10': 'additions'},
+    {'1': 'deletions', '3': 10, '4': 1, '5': 5, '10': 'deletions'},
+    {'1': 'files', '3': 11, '4': 1, '5': 5, '10': 'files'},
   ],
 };
 
@@ -2779,7 +2782,9 @@ final $typed_data.Uint8List commitDescriptor = $convert.base64Decode(
     'CgZDb21taXQSEgoEaGFzaBgBIAEoCVIEaGFzaBIYCgdzdWJqZWN0GAIgASgJUgdzdWJqZWN0Eh'
     'IKBGJvZHkYAyABKAlSBGJvZHkSKgoGYXV0aG9yGAQgASgLMhIuZ2l0aGVmdC52MS5BdXRob3JS'
     'BmF1dGhvchISCgR0aW1lGAUgASgDUgR0aW1lEhgKB3BhcmVudHMYBiADKAlSB3BhcmVudHMSFA'
-    'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybA==');
+    'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybBIcCglhZGRpdGlv'
+    'bnMYCSABKAVSCWFkZGl0aW9ucxIcCglkZWxldGlvbnMYCiABKAVSCWRlbGV0aW9ucxIUCgVmaW'
+    'xlcxgLIAEoBVIFZmlsZXM=');
 
 @$core.Deprecated('Use listCommitsRequestDescriptor instead')
 const ListCommitsRequest$json = {
