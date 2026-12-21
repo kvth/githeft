@@ -39,8 +39,10 @@ editable with any other tool.
   strikethrough, lists and their indentation (also Tab and Shift+Tab), code
   blocks, tables, lines and a table of contents. Its arrows move lines up and
   down (also Alt and up or down; Alt+Shift copies them): a list item with its
-  sub-items past the whole item next to it, numbered lists numbered again,
-  and in a table the row; the front matter stays in place. In a table, Tab and
+  sub-items past the whole item next to it, and in a table the row; the
+  front matter stays in place. Moving and indenting number numbered lists
+  again, those numbered in order (3. 4. 5.); a list numbered otherwise
+  (1. 1. 1. or 2019. 2024.) stays as it is. In a table, Tab and
   Shift+Tab move between cells (a new row after the last one), and a bar
   adds, removes and moves rows and columns (also Alt and the arrow keys),
   aligns them and sorts the rows by a column; the pipes are lined up as you

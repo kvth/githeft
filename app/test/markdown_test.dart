@@ -381,9 +381,19 @@ void main() {
       expect(shown(c), '- one\n  - tw|o\n    - sub\n- three');
       expect(c.indentList(out: true), isTrue);
       expect(shown(c), '- one\n- tw|o\n  - sub\n- three');
-      final n = at('1. one\n2. tw|o');
+      final n = at('1. one\n2. tw|o\n3. three');
       n.indentList();
-      expect(n.text, '1. one\n   2. two');
+      expect(shown(n), '1. one\n   1. tw|o\n2. three');
+      n.indentList(out: true);
+      expect(shown(n), '1. one\n2. tw|o\n3. three');
+      // Into the list of the item above.
+      final into = at('1. one\n   1. a\n2. tw|o');
+      into.indentList();
+      expect(into.text, '1. one\n   1. a\n   2. two');
+      // Numbered otherwise on purpose: left as it is.
+      final own = at('2019. one\n2024. tw|o\n2025. three');
+      own.indentList();
+      expect(own.text, '2019. one\n      2024. two\n2025. three');
       expect(at('plain| text').indentList(), isFalse);
       final first = at('- fir|st');
       expect(first.indentList(), isTrue);
@@ -450,6 +460,9 @@ void main() {
       final single = at('- x\n  3. a|');
       single.moveLines(copy: true);
       expect(single.text, '- x\n  3. a\n  4. a');
+      final own = at('1. a\n3. b|\n10. c');
+      own.moveLines(up: true);
+      expect(own.text, '3. b\n1. a\n10. c');
       final alike = at('1. a|\n1. b');
       alike.moveLines();
       expect(alike.text, '1. b\n1. a');

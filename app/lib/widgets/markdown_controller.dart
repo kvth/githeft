@@ -528,19 +528,31 @@ class MarkdownController extends TextEditingController {
           l.substring(min(-delta, l.length - l.trimLeft().length)),
     ];
     final replaced = changed.join('\n');
-    value = TextEditingValue(
-      text: text.replaceRange(first, last, replaced),
-      selection: sel.isCollapsed
-          ? TextSelection.collapsed(offset: (sel.baseOffset + delta).clamp(first, first + changed.first.length))
-          : TextSelection(baseOffset: first, extentOffset: first + replaced.length),
+    final from = _lineIndex(first), to = _lineIndex(last);
+    value = _renumbered(
+      text.split('\n'),
+      TextEditingValue(
+        text: text.replaceRange(first, last, replaced),
+        selection: sel.isCollapsed
+            ? TextSelection.collapsed(offset: (sel.baseOffset + delta).clamp(first, first + changed.first.length))
+            : TextSelection(baseOffset: first, extentOffset: first + replaced.length),
+      ),
+      from - 1,
+      to + 1,
+      to + 1,
+      origin: from,
     );
     return true;
   }
 
+  /// The line [offset] is in, counted from 0.
+  int _lineIndex(int offset) => '\n'.allMatches(text.substring(0, offset)).length;
+
   /// Moves the selected lines, or the cursor's line, one line up or down,
   /// or with [copy] puts a copy of them above or below. In a table it moves
   /// the cursor's row. A list item takes its sub-items along and moves past
-  /// the whole item next to it; numbered lists are numbered again. The
+  /// the whole item next to it; numbered lists are numbered again
+  /// ([_renumbered]). The
   /// front matter's dashes stay, and no line moves into or out of it.
   void moveLines({bool up = false, bool copy = false}) {
     if (table case final t?) {
@@ -553,7 +565,7 @@ class MarkdownController extends TextEditingController {
     }
     final sel = _sel;
     final lines = text.split('\n');
-    int lineOf(int offset) => '\n'.allMatches(text.substring(0, offset)).length;
+    final lineOf = _lineIndex;
     int indentOf(String l) => l.length - l.trimLeft().length;
     final first = lineOf(sel.start);
     var last = lineOf(sel.end);
@@ -619,44 +631,87 @@ class MarkdownController extends TextEditingController {
       return (line + shift, offset - _lineStart(offset));
     }
 
-    var (baseLine, baseColumn) = place(sel.baseOffset);
-    var (extentLine, extentColumn) = place(sel.extentOffset);
-    final baseLength = out[baseLine].length, extentLength = out[extentLine].length;
-
-    // Each numbered list starts again from where the list there started;
-    // null for one numbered all alike (1. 1. 1.) on purpose, which stays so.
-    final starts = <String, int?>{
-      for (final l in _numberedLists(lines, lo - 1, hi + 1).reversed)
-        _listKey(lines[l.first]): l.length > 1 && l.every((i) => _number(lines[i]) == _number(lines[l.first]))
-            ? null
-            : _number(lines[l.first]),
-    };
-    for (final l in _numberedLists(out, lo - 1, (copy ? hi + block.length : hi) + 1)) {
-      final key = _listKey(out[l.first]);
-      if (starts.containsKey(key) && starts[key] == null) continue;
-      var n = starts[key] ?? l.map((i) => _number(out[i])).reduce(min);
-      for (final i in l) {
-        out[i] = out[i].replaceFirstMapped(_ordered, (m) => '${m[1]}${n++}${m[3]}${m[4]}');
-      }
-    }
-    int renumbered(int line, int column, int length) {
-      final i = indentOf(out[line]);
-      return column <= i ? column : max(i, column + out[line].length - length);
-    }
-
-    baseColumn = renumbered(baseLine, baseColumn, baseLength);
-    extentColumn = renumbered(extentLine, extentColumn, extentLength);
+    final (baseLine, baseColumn) = place(sel.baseOffset);
+    final (extentLine, extentColumn) = place(sel.extentOffset);
     final starting = [0];
     for (final l in out) {
       starting.add(starting.last + l.length + 1);
     }
     int offset(int line, int column) => min(starting[line] + column, starting.last - 1);
-    value = TextEditingValue(
-      text: out.join('\n'),
-      selection: TextSelection(
-        baseOffset: offset(baseLine, baseColumn),
-        extentOffset: offset(extentLine, extentColumn),
+    value = _renumbered(
+      lines,
+      TextEditingValue(
+        text: out.join('\n'),
+        selection: TextSelection(
+          baseOffset: offset(baseLine, baseColumn),
+          extentOffset: offset(extentLine, extentColumn),
+        ),
       ),
+      lo - 1,
+      hi + 1,
+      (copy ? hi + block.length : hi) + 1,
+    );
+  }
+
+  /// [after] with the numbered lists that have items in its lines [from] to
+  /// [to] numbered again, each from where it started in [before] (lines
+  /// [from] to [beforeTo] there); a new list from 1, unless the items came
+  /// from the list at line [origin] of [before] and it was not in order.
+  /// Only lists numbered in order before (3. 4. 5.) are, not those numbered
+  /// otherwise on purpose (1. 1. 1. or 2019. 2024.). The selection keeps its
+  /// place.
+  static TextEditingValue _renumbered(
+    List<String> before,
+    TextEditingValue after,
+    int from,
+    int beforeTo,
+    int to, {
+    int? origin,
+  }) {
+    // Where each list started, null for one not numbered in order.
+    int? start(List<int> l) {
+      final first = _number(before[l.first]);
+      for (var k = 1; k < l.length; k++) {
+        if (_number(before[l[k]]) != first + k) return null;
+      }
+      return first;
+    }
+
+    final starts = <String, int?>{
+      for (final l in _numberedLists(before, from, beforeTo).reversed) _listKey(before[l.first]): start(l),
+    };
+    final fresh = origin == null || _numberedLists(before, origin, origin).every((l) => start(l) != null) ? 1 : null;
+    final lines = after.text.split('\n');
+    // How much longer each changed line got.
+    final grown = <int, int>{};
+    for (final l in _numberedLists(lines, from, to)) {
+      final key = _listKey(lines[l.first]);
+      if ((starts.containsKey(key) ? starts[key] : fresh) case var n?) {
+        for (final i in l) {
+          final length = lines[i].length;
+          lines[i] = lines[i].replaceFirstMapped(_ordered, (m) => '${m[1]}${n++}${m[3]}${m[4]}');
+          grown[i] = lines[i].length - length;
+        }
+      }
+    }
+    int place(int offset) {
+      var was = 0, now = 0;
+      for (var i = 0; i < lines.length; i++) {
+        final d = grown[i] ?? 0, length = lines[i].length - d;
+        if (offset <= was + length) {
+          final column = offset - was, indent = lines[i].length - lines[i].trimLeft().length;
+          return now + (column <= indent ? column : max(indent, column + d));
+        }
+        was += length + 1;
+        now += lines[i].length + 1;
+      }
+      return now - 1;
+    }
+
+    final sel = after.selection;
+    return TextEditingValue(
+      text: lines.join('\n'),
+      selection: sel.copyWith(baseOffset: place(sel.baseOffset), extentOffset: place(sel.extentOffset)),
     );
   }
 
