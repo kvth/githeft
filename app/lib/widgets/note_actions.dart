@@ -153,6 +153,7 @@ Future<Note?> renameFile(BuildContext context, String path) async {
     final res = await state.api.renameNote(
       RenameNoteRequest(notebookId: state.current!.id, path: path, newPath: dir == '.' ? newName : '$dir/$newName'),
     );
+    state.notesMoved(state.current!.id, {path: res.note.summary.path});
     state.changed();
     showRelinked(messenger, res.relinked);
     return res.note;
@@ -208,6 +209,7 @@ Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async 
   if (folder == null) return null;
   try {
     final res = await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: paths, folder: folder));
+    state.notesMoved(nb.id, {for (var i = 0; i < paths.length && i < res.paths.length; i++) paths[i]: res.paths[i]});
     state.changed();
     // Back to the folders they came from.
     final back = <String, List<String>>{};
@@ -224,7 +226,10 @@ Future<List<String>?> moveNotes(BuildContext context, List<String> paths) async 
         'Moved ${_notes(paths.length)} to ${folder.isEmpty ? nb.name : folder}$relinked',
         () async {
           for (final MapEntry(key: dir, value: moved) in back.entries) {
-            await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: moved, folder: dir));
+            final undone = await state.api.moveNotes(MoveNotesRequest(notebookId: nb.id, paths: moved, folder: dir));
+            state.notesMoved(nb.id, {
+              for (var i = 0; i < moved.length && i < undone.paths.length; i++) moved[i]: undone.paths[i],
+            });
           }
         },
       );
@@ -245,6 +250,7 @@ Future<bool> deleteNotes(BuildContext context, List<NoteSummary> notes) async {
   final paths = [for (final n in notes) n.path];
   try {
     final res = await state.api.deleteNote(DeleteNoteRequest(notebookId: nb.id, paths: paths));
+    state.notesGone(nb.id, paths);
     state.changed();
     final what = notes.length == 1 ? '“${notes.single.title}”' : _notes(notes.length);
     final trashed = [

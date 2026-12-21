@@ -4,11 +4,35 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../platform/platform.dart';
 import '../state.dart';
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
 /// user@host:path or ssh://…
 bool isSshUrl(String url) => url.startsWith('ssh://') || RegExp(r'^[\w.-]+@[\w.-]+:').hasMatch(url.trim());
+
+/// The type of the key and its name, like "Ed25519 · githeft@Android".
+String sshKeyName(SshKey k) {
+  final type = switch (k.type) {
+    SshKeyType.SSH_KEY_TYPE_ED25519 => 'Ed25519',
+    SshKeyType.SSH_KEY_TYPE_RSA => 'RSA',
+    _ => k.publicKey.split(' ').first,
+  };
+  return k.name.isEmpty ? type : '$type · ${k.name}';
+}
+
+/// The names of the notebooks that sign in with the key.
+List<String> sshKeyUsers(SshKey k, List<Notebook> notebooks, {String? except}) => [
+  for (final n in notebooks)
+    if (n.id != except && n.hasRemote() && n.remote.authType == AuthType.AUTH_TYPE_SSH && n.remote.sshKeyId == k.id)
+      n.name,
+];
+
+/// What the device is to a git host: Android, Linux or web.
+String deviceName() => Device.isAndroid ? 'Android' : (Device.isLinux ? 'Linux' : 'web');
+
+/// The name new keys get, like "githeft@Android".
+String newSshKeyName() => 'githeft@${deviceName()}';
 
 /// The values of a [RemoteForm].
 class RemoteFormController extends ChangeNotifier {
@@ -63,11 +87,15 @@ class RemoteFormController extends ChangeNotifier {
 }
 
 /// Clone URL plus credentials: an SSH key for SSH URLs, user name and
-/// password or token for HTTPS.
+/// password or token for HTTPS. The SSH key can be one already on the
+/// device, which other notebooks may use too.
 class RemoteForm extends StatefulWidget {
-  const RemoteForm({super.key, required this.controller});
+  const RemoteForm({super.key, required this.controller, this.notebookId});
 
   final RemoteFormController controller;
+
+  /// The notebook being edited, left out of the notebooks a key is used by.
+  final String? notebookId;
 
   @override
   State<RemoteForm> createState() => _RemoteFormState();
@@ -76,6 +104,7 @@ class RemoteForm extends StatefulWidget {
 class _RemoteFormState extends State<RemoteForm> {
   bool _busy = false;
   bool _showPassword = false;
+  List<SshKey> _saved = [];
 
   RemoteFormController get c => widget.controller;
 
@@ -84,6 +113,7 @@ class _RemoteFormState extends State<RemoteForm> {
     super.initState();
     c.addListener(_changed);
     if (c.keyId.isNotEmpty && c.key == null) _loadKey();
+    _loadSaved();
   }
 
   @override
@@ -104,12 +134,21 @@ class _RemoteFormState extends State<RemoteForm> {
     }
   }
 
+  Future<void> _loadSaved() async {
+    try {
+      final res = await AppScope.read(context).api.listSshKeys(ListSshKeysRequest());
+      if (mounted) setState(() => _saved = res.keys);
+    } catch (_) {
+      // Without the list, a key can still be generated or added.
+    }
+  }
+
   Future<void> _generate(SshKeyType type) async {
     setState(() => _busy = true);
     try {
       final key = await AppScope.read(
         context,
-      ).api.generateSshKey(GenerateSshKeyRequest(type: type, comment: 'githeft'));
+      ).api.generateSshKey(GenerateSshKeyRequest(type: type, comment: newSshKeyName()));
       c.setKey(key);
     } catch (e) {
       _snack(errorText(e));
@@ -119,7 +158,7 @@ class _RemoteFormState extends State<RemoteForm> {
   }
 
   Future<void> _import() async {
-    final imported = await showDialog<SshKey>(context: context, builder: (_) => const _ImportKeyDialog());
+    final imported = await showDialog<SshKey>(context: context, builder: (_) => const ImportKeyDialog());
     if (imported != null) c.setKey(imported);
   }
 
@@ -145,6 +184,8 @@ class _RemoteFormState extends State<RemoteForm> {
     final theme = Theme.of(context);
     final ssh = c.ssh;
     final url = c.url.text.trim();
+    final notebooks = AppScope.of(context).notebooks;
+    final others = c.key == null ? const <String>[] : sshKeyUsers(c.key!, notebooks, except: widget.notebookId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -165,9 +206,24 @@ class _RemoteFormState extends State<RemoteForm> {
           const SizedBox(height: 8),
           if (c.key == null) ...[
             Text(
-              'Githeft signs in with an SSH key. Generate one on this device, or use a key you already have.',
+              _saved.isEmpty
+                  ? 'Githeft signs in with an SSH key. Generate one on this device, or use a key you already have.'
+                  : 'Githeft signs in with an SSH key. Pick one on this device, generate a new one, or add a key '
+                        'you already have.',
               style: theme.textTheme.bodyMedium,
             ),
+            for (final k in _saved)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.key),
+                title: Text(sshKeyName(k)),
+                subtitle: Text(() {
+                  final users = sshKeyUsers(k, notebooks, except: widget.notebookId);
+                  return '${k.fingerprint}\n${users.isEmpty ? 'Not used' : 'Used by ${users.join(', ')}'}';
+                }()),
+                isThreeLine: true,
+                onTap: () => c.setKey(k),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -184,13 +240,17 @@ class _RemoteFormState extends State<RemoteForm> {
                   onPressed: _busy ? null : () => _generate(SshKeyType.SSH_KEY_TYPE_RSA),
                   child: const Text('Generate RSA key'),
                 ),
-                OutlinedButton(onPressed: _busy ? null : _import, child: const Text('Use existing key')),
+                OutlinedButton(onPressed: _busy ? null : _import, child: const Text('Add existing key')),
               ],
             ),
           ] else ...[
             Text(
-              'Add this public key to the repository as a deploy key with write access '
-              '(or to your account\'s SSH keys):',
+              others.isEmpty
+                  ? 'Add this public key to the repository as a deploy key with write access '
+                        '(or to your account\'s SSH keys):'
+                  : 'This key is also used by ${others.join(', ')}. GitHub, GitLab and Codeberg take a deploy key '
+                        'for one repository only: to sign in to several with it, add it to your account\'s SSH '
+                        'keys instead.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
@@ -206,7 +266,7 @@ class _RemoteFormState extends State<RemoteForm> {
               ),
             ),
             const SizedBox(height: 4),
-            Text(c.key!.fingerprint, style: theme.textTheme.bodySmall),
+            Text('${sshKeyName(c.key!)} · ${c.key!.fingerprint}', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -220,7 +280,7 @@ class _RemoteFormState extends State<RemoteForm> {
                   icon: const Icon(Icons.copy),
                   label: const Text('Copy key'),
                 ),
-                if (_deployKeyPage() case final page?)
+                if (_deployKeyPage() case final page? when others.isEmpty)
                   OutlinedButton.icon(
                     onPressed: () => launchUrl(page, mode: LaunchMode.externalApplication),
                     icon: const Icon(Icons.open_in_new),
@@ -231,6 +291,7 @@ class _RemoteFormState extends State<RemoteForm> {
                     c.key = null;
                     c.keyId = '';
                     _changed();
+                    _loadSaved();
                   },
                   child: const Text('Use another key'),
                 ),
@@ -288,16 +349,19 @@ class _RemoteFormState extends State<RemoteForm> {
   }
 }
 
-class _ImportKeyDialog extends StatefulWidget {
-  const _ImportKeyDialog();
+/// Adds a private key the user already has; returns the stored key, which
+/// is the one already on the device if it was added before.
+class ImportKeyDialog extends StatefulWidget {
+  const ImportKeyDialog({super.key});
 
   @override
-  State<_ImportKeyDialog> createState() => _ImportKeyDialogState();
+  State<ImportKeyDialog> createState() => _ImportKeyDialogState();
 }
 
-class _ImportKeyDialogState extends State<_ImportKeyDialog> {
+class _ImportKeyDialogState extends State<ImportKeyDialog> {
   final _key = TextEditingController();
   final _passphrase = TextEditingController();
+  final _name = TextEditingController();
   String? _error;
   bool _busy = false;
 
@@ -305,6 +369,7 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
   void dispose() {
     _key.dispose();
     _passphrase.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -319,9 +384,9 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
       _error = null;
     });
     try {
-      final key = await AppScope.read(
-        context,
-      ).api.importSshKey(ImportSshKeyRequest(privateKey: _key.text, passphrase: _passphrase.text));
+      final key = await AppScope.read(context).api.importSshKey(
+        ImportSshKeyRequest(privateKey: _key.text, passphrase: _passphrase.text, name: _name.text.trim()),
+      );
       if (mounted) Navigator.pop(context, key);
     } catch (e) {
       setState(() => _error = errorText(e));
@@ -333,7 +398,7 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Use existing SSH key'),
+      title: const Text('Add existing SSH key'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -363,6 +428,15 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
               obscureText: true,
               decoration: const InputDecoration(labelText: 'Passphrase (if any)', border: OutlineInputBorder()),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(
+                labelText: 'Name (optional)',
+                hintText: 'e.g. GitHub account',
+                border: OutlineInputBorder(),
+              ),
+            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -373,7 +447,7 @@ class _ImportKeyDialogState extends State<_ImportKeyDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _busy ? null : _save, child: const Text('Use key')),
+        FilledButton(onPressed: _busy ? null : _save, child: const Text('Add key')),
       ],
     );
   }

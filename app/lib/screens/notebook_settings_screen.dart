@@ -295,7 +295,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
             const SizedBox(height: 8),
             Text(_nb.path, style: theme.textTheme.bodySmall),
             section('Sync'),
-            RemoteForm(controller: _remote),
+            RemoteForm(controller: _remote, notebookId: _nb.id),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Sync automatically'),

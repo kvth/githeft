@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:grpc/service_api.dart' show CallOptions;
@@ -27,6 +28,9 @@ enum ImageCaptions { none, alt, title, both }
 /// brightness (keeping their colours), which suits drawings and scans.
 enum ImageTheming { off, invert }
 
+/// A note opened lately, with its title as it was then.
+typedef RecentNote = ({String path, String title});
+
 /// App-wide state: the notebooks, the open one and its sync status. Screens
 /// listen to it and reload their notes when [notesVersion] changes.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
@@ -43,6 +47,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
     splitView = _prefs.getBool('splitView') ?? true;
+    notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
   }
 
@@ -72,6 +77,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wide screens show the editor and the preview side by side.
   late bool splitView;
+
+  /// The share of the width the first of two notes side by side takes.
+  late double notesSplit;
 
   /// Folders list their hidden files and folders too, whose names start
   /// with a dot.
@@ -338,11 +346,72 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setNotesSplit(double v) async {
+    notesSplit = v;
+    await _prefs.setDouble('notesSplit', v);
+  }
+
   Future<void> setShowHidden(bool v) async {
     showHidden = v;
     await _prefs.setBool('showHidden', v);
     notesVersion++;
     notifyListeners();
+  }
+
+  /// How many notes [recentNotes] keeps per notebook.
+  static const recentCount = 6;
+
+  /// The notes last opened in the notebook [id], the latest first.
+  List<RecentNote> recentNotes(String id) {
+    try {
+      return [
+        for (final e in jsonDecode(_prefs.getString('recent.$id') ?? '[]') as List)
+          (path: e['path'] as String, title: e['title'] as String),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _setRecent(String id, List<RecentNote> notes) {
+    final seen = <String>{};
+    final kept = notes.where((n) => seen.add(n.path)).take(recentCount);
+    unawaited(
+      _prefs.setString(
+        'recent.$id',
+        jsonEncode([
+          for (final n in kept) {'path': n.path, 'title': n.title},
+        ]),
+      ),
+    );
+  }
+
+  /// The note at [path] of the notebook [id] was opened (or saved under a
+  /// new title): it goes to the top of [recentNotes].
+  void noteOpened(String id, String path, String title) =>
+      _setRecent(id, [(path: path, title: title.isEmpty ? path : title), ...recentNotes(id)]);
+
+  /// Notes of the notebook [id] were renamed or moved, from the keys of
+  /// [moves] to their values; a key ending in / is a folder.
+  void notesMoved(String id, Map<String, String> moves) {
+    String moved(String path) {
+      for (final MapEntry(key: from, value: to) in moves.entries) {
+        if (path == from) return to;
+        if (from.endsWith('/') && path.startsWith(from)) return to + path.substring(from.length);
+      }
+      return path;
+    }
+
+    _setRecent(id, [for (final n in recentNotes(id)) (path: moved(n.path), title: n.title)]);
+  }
+
+  /// Notes of the notebook [id] are gone; a path ending in / is a folder.
+  void notesGone(String id, Iterable<String> paths) {
+    bool gone(String path) => paths.any((g) => path == g || (g.endsWith('/') && path.startsWith(g)));
+    _setRecent(id, [
+      for (final n in recentNotes(id))
+        if (!gone(n.path)) n,
+    ]);
   }
 
   /// The app's own preferences for a settings export.

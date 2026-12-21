@@ -559,7 +559,7 @@ func keyToProto(k keys.Key) *v1.SshKey {
 	if k.Type == "ssh-rsa" {
 		t = v1.SshKeyType_SSH_KEY_TYPE_RSA
 	}
-	return &v1.SshKey{Id: k.ID, Type: t, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint}
+	return &v1.SshKey{Id: k.ID, Type: t, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint, Name: k.Comment}
 }
 
 func (s *Service) GenerateSshKey(ctx context.Context, req *connect.Request[v1.GenerateSshKeyRequest]) (*connect.Response[v1.SshKey], error) {
@@ -579,9 +579,17 @@ func (s *Service) GenerateSshKey(ctx context.Context, req *connect.Request[v1.Ge
 }
 
 func (s *Service) ImportSshKey(ctx context.Context, req *connect.Request[v1.ImportSshKeyRequest]) (*connect.Response[v1.SshKey], error) {
-	k, err := s.keys.Import(req.Msg.PrivateKey, req.Msg.Passphrase)
+	k, err := s.keys.Import(req.Msg.PrivateKey, req.Msg.Passphrase, req.Msg.Name)
 	if err != nil {
 		return nil, invalid("%v", err)
+	}
+	return ok(keyToProto(k))
+}
+
+func (s *Service) RenameSshKey(ctx context.Context, req *connect.Request[v1.RenameSshKeyRequest]) (*connect.Response[v1.SshKey], error) {
+	k, err := s.keys.Rename(req.Msg.Id, req.Msg.Name)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	return ok(keyToProto(k))
 }

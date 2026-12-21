@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../state.dart';
+import '../widgets/remote_form.dart' show ImportKeyDialog, newSshKeyName, sshKeyName, sshKeyUsers;
 import '../widgets/settings_transfer.dart';
 import 'notebook_settings_screen.dart';
 import 'setup_screen.dart' show AuthorFields, SetupScreen;
@@ -25,6 +26,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   List<SshKey>? _keys;
   List<HostKey>? _hostKeys;
   String? _error;
+  bool _generating = false;
 
   @override
   void initState() {
@@ -79,7 +81,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     final api = AppScope.read(context).api;
     if (!await _confirm(
       'Delete the SSH key?',
-      '${_keyName(k)}\n${k.fingerprint}\n\nThe key is deleted from this device and cannot be brought back. '
+      '${sshKeyName(k)}\n${k.fingerprint}\n\nThe key is deleted from this device and cannot be brought back. '
           'Git hosts that have it as a deploy key keep it until you remove it there.',
       'Delete',
     )) {
@@ -113,16 +115,41 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     await _loadKeys();
   }
 
-  /// The key's type and the comment of its public key, like
-  /// "Ed25519 · githeft@phone".
-  static String _keyName(SshKey k) {
-    final type = switch (k.type) {
-      SshKeyType.SSH_KEY_TYPE_ED25519 => 'Ed25519',
-      SshKeyType.SSH_KEY_TYPE_RSA => 'RSA',
-      _ => k.publicKey.split(' ').first,
-    };
-    final comment = k.publicKey.split(' ').skip(2).join(' ');
-    return comment.isEmpty ? type : '$type · $comment';
+  Future<void> _generateKey(SshKeyType type) async {
+    final api = AppScope.read(context).api;
+    setState(() => _generating = true);
+    SshKey? k;
+    try {
+      k = await api.generateSshKey(GenerateSshKeyRequest(type: type, comment: newSshKeyName()));
+      await _loadKeys();
+    } catch (e) {
+      _snack(errorText(e));
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+    if (k != null && mounted) await _renameKey(k, title: 'Name the new key');
+  }
+
+  Future<void> _importKey() async {
+    final k = await showDialog<SshKey>(context: context, builder: (_) => const ImportKeyDialog());
+    if (k == null) return;
+    if (_keys?.any((old) => old.id == k.id) ?? false) _snack('The key is already on this device');
+    await _loadKeys();
+  }
+
+  Future<void> _renameKey(SshKey k, {String title = 'Rename the SSH key'}) async {
+    final api = AppScope.read(context).api;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _NameDialog(title: title, name: k.name),
+    );
+    if (name == null || name == k.name) return;
+    try {
+      await api.renameSshKey(RenameSshKeyRequest(id: k.id, name: name));
+    } catch (e) {
+      _snack(errorText(e));
+    }
+    await _loadKeys();
   }
 
   @override
@@ -284,7 +311,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           AuthorFields(name: _authorName, email: _authorEmail),
           section('SSH keys'),
           Text(
-            'The keys notebooks sign in to their remotes with. A key no notebook uses can be deleted.',
+            'The keys notebooks sign in to their remotes with. One key can serve several notebooks: pick it '
+            'in their remote settings. A key no notebook uses can be deleted.',
             style: small,
           ),
           if (_error != null)
@@ -300,6 +328,25 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               ),
             for (final k in keys) _keyTile(k, state.notebooks),
           ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _generating ? null : () => _generateKey(SshKeyType.SSH_KEY_TYPE_ED25519),
+                icon: _generating
+                    ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.key),
+                label: const Text('Generate key'),
+              ),
+              OutlinedButton(
+                onPressed: _generating ? null : () => _generateKey(SshKeyType.SSH_KEY_TYPE_RSA),
+                child: const Text('Generate RSA key'),
+              ),
+              OutlinedButton(onPressed: _importKey, child: const Text('Add existing key')),
+            ],
+          ),
           section('Host keys'),
           Text(
             'The keys of SSH servers, remembered the first time Githeft connects to them. A server that '
@@ -360,19 +407,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _keyTile(SshKey k, List<Notebook> notebooks) {
-    final users = [
-      for (final n in notebooks)
-        if (n.hasRemote() && n.remote.authType == AuthType.AUTH_TYPE_SSH && n.remote.sshKeyId == k.id) n.name,
-    ];
+    final users = sshKeyUsers(k, notebooks);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.key),
-      title: Text(_keyName(k)),
+      title: Text(sshKeyName(k)),
       subtitle: Text('${k.fingerprint}\n${users.isEmpty ? 'Not used' : 'Used by ${users.join(', ')}'}'),
       isThreeLine: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          IconButton(tooltip: 'Rename', onPressed: () => _renameKey(k), icon: const Icon(Icons.edit_outlined)),
           IconButton(
             tooltip: 'Copy public key',
             onPressed: () {
@@ -390,4 +435,48 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ),
     );
   }
+}
+
+/// Asks for a key's name.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, required this.name});
+
+  final String title;
+  final String name;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _name = TextEditingController(text: widget.name)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.pop(context, _name.text.trim());
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _name,
+      autofocus: true,
+      decoration: const InputDecoration(
+        labelText: 'Name',
+        hintText: 'e.g. GitHub account',
+        helperText: 'The comment of the public key',
+        border: OutlineInputBorder(),
+      ),
+      onSubmitted: (_) => _save(),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
 }

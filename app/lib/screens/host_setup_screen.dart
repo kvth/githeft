@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
-import '../platform/platform.dart';
 import '../state.dart';
+import '../widgets/remote_form.dart' show deviceName, newSshKeyName;
 import '../widgets/storage_location.dart';
 import 'setup_screen.dart' show AuthorFields;
 
@@ -192,14 +192,13 @@ class _HostSetupScreenState extends State<HostSetupScreen> {
         );
       } else {
         setState(() => _busy = 'Generating an SSH key…');
-        final device = Device.isAndroid ? 'Android' : (Device.isLinux ? 'Linux' : 'web');
-        final key = await state.api.generateSshKey(GenerateSshKeyRequest(comment: 'githeft@$device'));
+        final key = await state.api.generateSshKey(GenerateSshKeyRequest(comment: newSshKeyName()));
         setState(() => _busy = 'Adding it to ${repo.fullName} as a deploy key…');
         await state.api.hostAddDeployKey(
           HostAddDeployKeyRequest(
             account: _account,
             fullName: repo.fullName,
-            title: 'Githeft ($device, ${DateTime.now().toIso8601String().substring(0, 10)})',
+            title: 'Githeft (${deviceName()}, ${DateTime.now().toIso8601String().substring(0, 10)})',
             publicKey: key.publicKey,
           ),
         );

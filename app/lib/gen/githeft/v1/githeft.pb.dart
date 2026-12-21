@@ -1059,12 +1059,14 @@ class SshKey extends $pb.GeneratedMessage {
     SshKeyType? type,
     $core.String? publicKey,
     $core.String? fingerprint,
+    $core.String? name,
   }) {
     final result = SshKey._();
     if (id != null) result.id = id;
     if (type != null) result.type = type;
     if (publicKey != null) result.publicKey = publicKey;
     if (fingerprint != null) result.fingerprint = fingerprint;
+    if (name != null) result.name = name;
     return result;
   }
 
@@ -1086,6 +1088,7 @@ class SshKey extends $pb.GeneratedMessage {
         enumValues: SshKeyType.values)
     ..aOS(3, _omitFieldNames ? '' : 'publicKey')
     ..aOS(4, _omitFieldNames ? '' : 'fingerprint')
+    ..aOS(5, _omitFieldNames ? '' : 'name')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1144,6 +1147,16 @@ class SshKey extends $pb.GeneratedMessage {
   $core.bool hasFingerprint() => $_has(3);
   @$pb.TagNumber(4)
   void clearFingerprint() => $_clearField(4);
+
+  /// The comment of the public key, e.g. "githeft@Android"; may be empty.
+  @$pb.TagNumber(5)
+  $core.String get name => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set name($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearName() => $_clearField(5);
 }
 
 class GenerateSshKeyRequest extends $pb.GeneratedMessage {
@@ -1223,10 +1236,12 @@ class ImportSshKeyRequest extends $pb.GeneratedMessage {
   factory ImportSshKeyRequest({
     $core.String? privateKey,
     $core.String? passphrase,
+    $core.String? name,
   }) {
     final result = ImportSshKeyRequest._();
     if (privateKey != null) result.privateKey = privateKey;
     if (passphrase != null) result.passphrase = passphrase;
+    if (name != null) result.name = name;
     return result;
   }
 
@@ -1245,6 +1260,7 @@ class ImportSshKeyRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ImportSshKeyRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'privateKey')
     ..aOS(2, _omitFieldNames ? '' : 'passphrase')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1288,6 +1304,16 @@ class ImportSshKeyRequest extends $pb.GeneratedMessage {
   $core.bool hasPassphrase() => $_has(1);
   @$pb.TagNumber(2)
   void clearPassphrase() => $_clearField(2);
+
+  /// The key's name; a key already stored is returned as it is.
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
 }
 
 class GetSshKeyRequest extends $pb.GeneratedMessage {
@@ -1439,6 +1465,76 @@ class ListSshKeysResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<SshKey> get keys => $_getList(0);
+}
+
+class RenameSshKeyRequest extends $pb.GeneratedMessage {
+  factory RenameSshKeyRequest({
+    $core.String? id,
+    $core.String? name,
+  }) {
+    final result = RenameSshKeyRequest._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  RenameSshKeyRequest._();
+
+  factory RenameSshKeyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameSshKeyRequest()..mergeFromBuffer(data, registry);
+  factory RenameSshKeyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameSshKeyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameSshKeyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameSshKeyRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameSshKeyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameSshKeyRequest copyWith(void Function(RenameSshKeyRequest) updates) =>
+      super.copyWith((message) => updates(message as RenameSshKeyRequest))
+          as RenameSshKeyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RenameSshKeyRequest() / RenameSshKeyRequest.new instead')
+  static RenameSshKeyRequest create() => RenameSshKeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RenameSshKeyRequest._();
+  @$core.override
+  RenameSshKeyRequest createEmptyInstance() => RenameSshKeyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RenameSshKeyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameSshKeyRequest>(
+          RenameSshKeyRequest.$_createMessage);
+  static RenameSshKeyRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
 }
 
 class DeleteSshKeyRequest extends $pb.GeneratedMessage {

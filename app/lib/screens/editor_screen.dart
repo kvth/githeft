@@ -34,9 +34,8 @@ import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
 import 'history_screen.dart';
 
-/// Edits one note: as Markdown, as a checklist or as a journal entry. The
-/// text is saved (and committed) when leaving the editor and when the app
-/// goes to the background; the notes list then syncs.
+/// Edits notes: the one it opens with, and where there is room another one
+/// beside it. Returns whether it saved anything.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
@@ -48,6 +47,417 @@ class EditorScreen extends StatefulWidget {
     this.initialText = '',
     this.initialFiles = const [],
     this.raw = false,
+  });
+
+  /// The note it opens with, as for [NoteEditor].
+  final Notebook notebook;
+  final String? path;
+  final String folder;
+  final List<String> tags;
+  final NoteType type;
+  final String initialText;
+  final List<NewFile> initialFiles;
+  final bool raw;
+
+  @override
+  State<EditorScreen> createState() => _EditorScreenState();
+}
+
+/// A note open in the [EditorScreen], with what it was opened with.
+class _Pane {
+  _Pane({
+    this.path,
+    this.folder = '',
+    this.tags = const [],
+    this.type = NoteType.NOTE_TYPE_MARKDOWN,
+    this.initialText = '',
+    this.initialFiles = const [],
+    this.raw = false,
+  });
+
+  final String? path;
+  final String folder;
+  final List<String> tags;
+  final NoteType type;
+  final String initialText;
+  final List<NewFile> initialFiles;
+  final bool raw;
+
+  final key = GlobalKey<NoteEditorState>();
+  NoteEditorState? get editor => key.currentState;
+}
+
+class _EditorScreenState extends State<EditorScreen> {
+  late final _panes = [
+    _Pane(
+      path: widget.path,
+      folder: widget.folder,
+      tags: widget.tags,
+      type: widget.type,
+      initialText: widget.initialText,
+      initialFiles: widget.initialFiles,
+      raw: widget.raw,
+    ),
+  ];
+
+  /// The pane the back button and the shortcuts go to; on a narrow screen
+  /// the one shown, the other one being the reference below it.
+  late _Pane _active = _panes.first;
+
+  /// Whether a pane closed meanwhile saved anything.
+  bool _changed = false;
+
+  /// The active pane is in zen mode and has the whole screen.
+  bool _zen = false;
+
+  /// The first pane's share of the width, when two are side by side.
+  late double _split = AppScope.read(context).notesSplit;
+
+  /// Whether the screen is wide enough for two side by side, as last laid
+  /// out.
+  bool _room = false;
+
+  /// The reference below the note on a narrow screen: open, or only its
+  /// header, and its share of the height when open.
+  bool _referenceOpen = true;
+  double _referenceShare = 0.4;
+
+  /// The narrowest a note gets beside another.
+  static const _minPane = 360.0;
+
+  /// Makes [pane] the active one; side by side its text gets the focus,
+  /// on a phone that would bring up the keyboard.
+  void _activate(_Pane pane) {
+    setState(() => _active = pane);
+    if (_room) WidgetsBinding.instance.addPostFrameCallback((_) => pane.editor?.focus());
+  }
+
+  void _switch() {
+    if (_panes.length > 1) _activate(_panes.firstWhere((p) => p != _active));
+  }
+
+  void _close(_Pane pane, bool changed) {
+    _changed |= changed;
+    if (_panes.length == 1) {
+      Navigator.pop(context, _changed);
+      return;
+    }
+    setState(() => _panes.remove(pane));
+    _activate(_panes.first);
+  }
+
+  /// Opens a note beside [from]: in place of the other one if two are
+  /// open. A note open already is shown.
+  Future<void> _openBeside(_Pane from, {String? path, String? newTitle}) async {
+    final other = _panes.where((p) => p != from).firstOrNull;
+    if (other == null) {
+      if (_shown(path)) return;
+      setState(() {
+        _panes.add(_newPane(from, path: path, newTitle: newTitle));
+        _referenceOpen = true;
+      });
+      return;
+    }
+    await _openInstead(other, path: path, newTitle: newTitle, folder: from.editor?.folder);
+  }
+
+  /// Opens a note in place of [pane], which is saved first. A note open
+  /// already is shown.
+  Future<void> _openInstead(_Pane pane, {String? path, String? newTitle, String? folder}) async {
+    if (_shown(path)) return;
+    if (pane.editor case final editor?) {
+      if (!await editor.save() || !mounted) return;
+      _changed |= editor.savedSomething;
+    }
+    final at = _panes.indexOf(pane);
+    if (at < 0) return;
+    final next = _newPane(pane, path: path, newTitle: newTitle, folder: folder);
+    setState(() {
+      _panes[at] = next;
+      if (_active == pane) _active = next;
+      _referenceOpen = true;
+    });
+  }
+
+  _Pane _newPane(_Pane from, {String? path, String? newTitle, String? folder}) => _Pane(
+    path: path,
+    folder: folder ?? from.editor?.folder ?? '',
+    initialText: newTitle == null ? '' : '# $newTitle\n\n',
+  );
+
+  /// Shows the note at [path] if it is open: side by side it gets the
+  /// focus, as the reference it opens.
+  bool _shown(String? path) {
+    final open = _panes.where((p) => path != null && p.editor?.path == path).firstOrNull;
+    if (open == null) return false;
+    if (_room || open == _active) {
+      _activate(open);
+    } else {
+      setState(() => _referenceOpen = true);
+    }
+    return true;
+  }
+
+  /// A pane saved: the other may show what changed, like a new backlink.
+  void _saved(_Pane from) {
+    for (final pane in _panes) {
+      if (pane != from) unawaited(pane.editor?.refresh());
+    }
+  }
+
+  void _back() {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (!_room && !_zen && _panes.length > 1 && _referenceOpen && !keyboard) {
+      // The reference first, as a sheet would.
+      setState(() => _referenceOpen = false);
+    } else {
+      _active.editor?.back();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The keyboard, which the scaffold below takes out of the MediaQuery.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.backslash, control: true): () => _active.editor?.pickBeside(),
+          const SingleActivator(LogicalKeyboardKey.tab, control: true): _switch,
+          const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): _switch,
+        },
+        // The panes have scaffolds of their own; this one shows the snack
+        // bars once, across both.
+        child: Scaffold(
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final room = _room = width >= 2 * _minPane + _SplitHandle.width;
+              Widget pane(_Pane pane, {NoteReference? reference}) => Listener(
+                onPointerDown: (_) {
+                  if (_active != pane && reference == null) setState(() => _active = pane);
+                },
+                child: NoteEditor(
+                  key: pane.key,
+                  notebook: widget.notebook,
+                  path: pane.path,
+                  folder: pane.folder,
+                  tags: pane.tags,
+                  type: pane.type,
+                  initialText: pane.initialText,
+                  initialFiles: pane.initialFiles,
+                  raw: pane.raw,
+                  inSplit: _panes.length > 1,
+                  reference: reference,
+                  onClose: (changed) => _close(pane, changed),
+                  onSaved: () => _saved(pane),
+                  onOpenBeside: _zen ? null : ({path, newTitle}) => _openBeside(pane, path: path, newTitle: newTitle),
+                  onOpenInstead: ({path, newTitle}) => _openInstead(pane, path: path, newTitle: newTitle),
+                  onZen: (on) => setState(() => _zen = on),
+                ),
+              );
+              if (_panes.length == 1 || _zen) {
+                return IndexedStack(index: _panes.indexOf(_active), children: [for (final p in _panes) pane(p)]);
+              }
+              if (!room) {
+                // A phone: the note, and the other one's preview below it,
+                // only its header while typing.
+                final other = _panes.firstWhere((p) => p != _active);
+                final height = constraints.maxHeight;
+                final open = _referenceOpen && !keyboard;
+                final tallest = max(_ReferenceHeader.height, height - 160);
+                final double shown = open
+                    ? (height * _referenceShare).clamp(min(_ReferenceHeader.height + 80, tallest), tallest)
+                    : _ReferenceHeader.height;
+                return Column(
+                  children: [
+                    // The reference is at the bottom of the screen, not the
+                    // note: no room kept for the system's navigation bar.
+                    Expanded(
+                      child: MediaQuery.removePadding(context: context, removeBottom: true, child: pane(_active)),
+                    ),
+                    SizedBox(
+                      height: shown,
+                      child: pane(
+                        other,
+                        reference: NoteReference(
+                          open: open,
+                          header: (title) => _ReferenceHeader(
+                            title: title,
+                            open: open,
+                            onToggle: () {
+                              if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
+                              setState(() => _referenceOpen = !open);
+                            },
+                            onDragStart: () {
+                              if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
+                            },
+                            onDrag: (dy) => setState(() {
+                              _referenceOpen = true;
+                              _referenceShare = ((shown - dy) / height).clamp(0.0, 1.0);
+                            }),
+                            onDragEnd: () {
+                              // Dragged nearly shut: only the header.
+                              if (shown < _ReferenceHeader.height + 60) {
+                                setState(() {
+                                  _referenceOpen = false;
+                                  _referenceShare = 0.4;
+                                });
+                              }
+                            },
+                            onSwap: _switch,
+                            onClose: () => other.editor?.close(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final shared = width - _SplitHandle.width;
+              final first = (shared * _split).clamp(_minPane, shared - _minPane);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: first, child: pane(_panes[0])),
+                  _SplitHandle(
+                    onDrag: (dx) => setState(() => _split = ((first + dx) / shared).clamp(0, 1)),
+                    onEnd: () => AppScope.read(context).setNotesSplit(_split),
+                    onReset: () {
+                      setState(() => _split = 0.5);
+                      AppScope.read(context).setNotesSplit(_split);
+                    },
+                  ),
+                  Expanded(child: pane(_panes[1])),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The header of the reference below a note on a phone: tapped it opens
+/// and closes, dragged it gets taller or shorter; its buttons edit the
+/// reference instead and close it.
+class _ReferenceHeader extends StatelessWidget {
+  const _ReferenceHeader({
+    required this.title,
+    required this.open,
+    required this.onToggle,
+    required this.onDragStart,
+    required this.onDrag,
+    required this.onDragEnd,
+    required this.onSwap,
+    required this.onClose,
+  });
+
+  static const height = 48.0;
+
+  final String title;
+  final bool open;
+  final VoidCallback onToggle;
+  final VoidCallback onDragStart;
+  final ValueChanged<double> onDrag;
+  final VoidCallback onDragEnd;
+  final VoidCallback onSwap;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // The finger's whole way, not from where it became a drag.
+      dragStartBehavior: DragStartBehavior.down,
+      onTap: onToggle,
+      onVerticalDragStart: (_) => onDragStart(),
+      onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
+      onVerticalDragEnd: (_) => onDragEnd(),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Icon(open ? Icons.expand_more : Icons.expand_less, color: theme.colorScheme.onSurfaceVariant),
+              ),
+              Expanded(
+                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+              ),
+              IconButton(tooltip: 'Edit this note instead', icon: const Icon(Icons.swap_vert), onPressed: onSwap),
+              IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: onClose),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The line between two notes side by side: dragged to share the width
+/// differently, double clicked to share it evenly.
+class _SplitHandle extends StatelessWidget {
+  const _SplitHandle({required this.onDrag, required this.onEnd, required this.onReset});
+
+  static const width = 6.0;
+
+  final ValueChanged<double> onDrag;
+  final VoidCallback onEnd;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragUpdate: (d) => onDrag(d.delta.dx),
+        onHorizontalDragEnd: (_) => onEnd(),
+        onDoubleTap: onReset,
+        child: ColoredBox(
+          color: theme.colorScheme.surface,
+          child: VerticalDivider(width: width, thickness: 1, color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+    );
+  }
+}
+
+/// Edits one note: as Markdown, as a checklist or as a journal entry. The
+/// text is saved (and committed) when leaving the editor and when the app
+/// goes to the background; the notes list then syncs.
+///
+/// One pane of an [EditorScreen], which shows two side by side when there
+/// is room; it says through the callbacks when it closes and what it opens.
+class NoteEditor extends StatefulWidget {
+  const NoteEditor({
+    super.key,
+    required this.notebook,
+    this.path,
+    this.folder = '',
+    this.tags = const [],
+    this.type = NoteType.NOTE_TYPE_MARKDOWN,
+    this.initialText = '',
+    this.initialFiles = const [],
+    this.raw = false,
+    required this.onClose,
+    this.onSaved,
+    this.onOpenBeside,
+    this.onOpenInstead,
+    this.onZen,
+    this.inSplit = false,
+    this.reference,
   });
 
   final Notebook notebook;
@@ -66,11 +476,43 @@ class EditorScreen extends StatefulWidget {
   /// Edit the whole file, front matter included.
   final bool raw;
 
+  /// The editor is done, with whether it saved anything.
+  final ValueChanged<bool> onClose;
+
+  /// The editor saved something, which may change the other pane's note.
+  final VoidCallback? onSaved;
+
+  /// Opens a note in the other pane, or a new one with the title; null
+  /// when there is no room for two.
+  final void Function({String? path, String? newTitle})? onOpenBeside;
+
+  /// Opens a note, or a new one with the title, in place of this one.
+  final void Function({String? path, String? newTitle})? onOpenInstead;
+
+  /// Zen mode went on or off.
+  final ValueChanged<bool>? onZen;
+
+  /// Another note is open too: closing goes back to it.
+  final bool inSplit;
+
+  /// Set while the note is the reference below another one on a phone.
+  final NoteReference? reference;
+
   @override
-  State<EditorScreen> createState() => _EditorScreenState();
+  State<NoteEditor> createState() => NoteEditorState();
 }
 
-class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver {
+/// How a note shows as the reference below another one: under the
+/// [header], which gets its title, its preview while [open]. Its links open
+/// in its place.
+class NoteReference {
+  const NoteReference({required this.header, required this.open});
+
+  final Widget Function(String title) header;
+  final bool open;
+}
+
+class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   final _text = MarkdownController();
   final _focus = FocusNode();
   final _undo = UndoHistoryController();
@@ -150,6 +592,69 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   String get _folder => _path == null ? widget.folder : p.posix.dirname(_path!).replaceFirst(RegExp(r'^\.$'), '');
 
+  /// The pane itself, which takes the focus when its text does not show,
+  /// for the shortcuts.
+  final _paneFocus = FocusNode(skipTraversal: true);
+
+  /// The editor's width, which decides whether the preview fits beside the
+  /// text.
+  double _width = 0;
+
+  /// The note's file, once it has one.
+  String? get path => _path;
+
+  /// The folder the note is in, or goes into.
+  String get folder => _folder;
+
+  /// Whether the editor saved anything so far.
+  bool get savedSomething => _savedSomething;
+
+  /// Saves if anything changed. Returns false when saving failed.
+  Future<bool> save() => _save();
+
+  /// What the back button does: leaves zen mode or find, or closes.
+  void back() {
+    if (_zen) {
+      _setZen(false);
+    } else if (_finding) {
+      _closeFind();
+    } else {
+      _close();
+    }
+  }
+
+  /// Saves and closes.
+  Future<void> close() => _close();
+
+  /// Puts the focus into the text, or onto the pane when it shows none.
+  void focus() {
+    if (_focus.context != null) {
+      _focus.requestFocus();
+    } else {
+      _paneFocus.requestFocus();
+    }
+  }
+
+  /// Something else saved: takes over the note if it changed and is not
+  /// being edited, and its backlinks.
+  Future<void> refresh() async {
+    await _reloadIfChanged();
+    await _loadBacklinks();
+  }
+
+  /// Asks for a note and opens it beside.
+  Future<void> pickBeside() async {
+    if (widget.onOpenBeside == null) return;
+    final note = await pickNote(context, title: 'Open beside');
+    if (note == null || !mounted) return;
+    widget.onOpenBeside?.call(path: note.path);
+  }
+
+  void _markSaved() {
+    _savedSomething = true;
+    widget.onSaved?.call();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -178,6 +683,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _text.dispose();
     _textScroll.dispose();
     _focus.dispose();
+    _paneFocus.dispose();
     _undo.dispose();
     _find.dispose();
     _findFocus.dispose();
@@ -312,18 +818,21 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   /// Follows a link of the note: to one of its headings, a web page or
-  /// another note.
-  Future<void> _followLink(String href) async {
+  /// another note, [beside] this one or with Shift held.
+  Future<void> _followLink(String href, {bool? beside}) async {
     if (href.startsWith('#')) {
       _jumpTo(href.substring(1));
     } else if (href.startsWith('wiki:')) {
-      await _openLink(Uri.decodeComponent(href.substring(5)));
+      await _openLink(Uri.decodeComponent(href.substring(5)), beside: beside);
     } else if (Uri.tryParse(href) case final uri? when uri.hasScheme) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
-      await _openLink(href);
+      await _openLink(href, beside: beside);
     }
   }
+
+  /// Whether a link to [href] can open beside: one to another note.
+  bool _opensBeside(String href) => widget.onOpenBeside != null && !href.startsWith('#') && !isWebLink(href);
 
   /// Shows the heading [fragment] (its id or text): scrolled to in the
   /// preview, the cursor put on it in the text.
@@ -445,6 +954,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   void _setZen(bool on) {
     setState(() => _zen = on);
+    widget.onZen?.call(on);
     if (Device.isAndroid) {
       SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
     }
@@ -470,6 +980,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       });
       unawaited(_loadBacklinks());
     } catch (e) {
+      if (mounted && e is GrpcError && e.code == StatusCode.notFound) {
+        AppScope.read(context).notesGone(widget.notebook.id, [path]);
+      }
       setState(() {
         _loading = false;
         _error = errorText(e);
@@ -504,6 +1017,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   void _setNote(Note note) {
+    AppScope.read(context).noteOpened(widget.notebook.id, note.summary.path, note.summary.title);
     _note = note;
     _path = note.summary.path;
     _type = note.summary.type;
@@ -528,7 +1042,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       final note = await AppScope.read(context).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: path));
       if (mounted && !_dirty && (always || note.revision != _baseRevision)) setState(() => _setNote(note));
     } on GrpcError catch (e) {
-      if (mounted && e.code == StatusCode.notFound) Navigator.pop(context, true);
+      if (mounted && e.code == StatusCode.notFound) widget.onClose(true);
     } catch (_) {}
   }
 
@@ -554,11 +1068,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           type: _path == null ? _type : null,
         ),
       );
-      _savedSomething = true;
+      _markSaved();
       _tags = null;
       _note = res.note;
       if (res.note.hasEditor()) _settings = res.note.editor;
       _path = res.note.summary.path;
+      state.noteOpened(widget.notebook.id, _path!, res.note.summary.title);
       _baseRevision = res.note.revision;
       final saved = _raw ? res.note.raw : res.note.body;
       // Typing may have continued while saving; only take over the saved
@@ -616,7 +1131,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   Future<void> _close() async {
-    if (await _save() && mounted) Navigator.pop(context, _savedSomething);
+    if (await _save() && mounted) widget.onClose(_savedSomething);
   }
 
   Future<void> _editTags() async {
@@ -727,7 +1242,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       final note = await state.api.updateNoteMeta(
         UpdateNoteMetaRequest(notebookId: widget.notebook.id, path: _path, pinned: pinned, type: type, color: color),
       );
-      _savedSomething = true;
+      _markSaved();
       setState(() => _setNote(note));
     } catch (e) {
       if (mounted) showError(context, e);
@@ -750,11 +1265,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (!await _save() || !mounted || _note == null) return;
         final archived = _note!.summary.archived;
         if (!await archiveNotes(context, [_note!.summary], archive: !archived) || !mounted) return;
-        _savedSomething = true;
+        _markSaved();
         if (archived) {
           await _reloadIfChanged(always: true);
         } else {
-          Navigator.pop(context, true);
+          widget.onClose(true);
         }
       case 'checklist':
         await _updateMeta(
@@ -764,14 +1279,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (_path == null || !await _save() || !mounted) return;
         final note = await renameFile(context, _path!);
         if (note != null) {
-          _savedSomething = true;
+          _markSaved();
           setState(() => _setNote(note));
         }
       case 'move':
         if (_path == null || !await _save() || !mounted) return;
         final moved = await moveNotes(context, [_path!]);
         if (moved == null || !mounted) return;
-        _savedSomething = true;
+        _markSaved();
         try {
           final note = await AppScope.read(
             context,
@@ -804,6 +1319,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         );
       case 'zen':
         _setZen(true);
+      case 'beside':
+        await pickBeside();
       case 'discard':
         final yes = await confirm(
           context,
@@ -820,14 +1337,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (_path == null) {
           _text.clear();
           _baseContent = '';
-          if (mounted) Navigator.pop(context, false);
+          if (mounted) widget.onClose(false);
           return;
         }
         final summary = _note?.summary ?? NoteSummary(path: _path, title: _path);
         if (await deleteNotes(context, [summary]) && mounted) {
           _baseContent = _text.text;
           _tags = null;
-          Navigator.pop(context, true);
+          widget.onClose(true);
         }
     }
   }
@@ -908,7 +1425,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ),
           options: state.long,
         );
-        _savedSomething = true;
+        _markSaved();
         stored++;
         // The preview shows no cursor, so links go to the end there.
         if (!_text.selection.isValid || _preview) {
@@ -1053,8 +1570,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   }
 
   /// Follows a link in the preview: to an existing note, or offers to
-  /// create it.
-  Future<void> _openLink(String target) async {
+  /// create it; [beside] this one or with Shift held.
+  Future<void> _openLink(String target, {bool? beside}) async {
+    beside ??= HardwareKeyboard.instance.isShiftPressed;
     final state = AppScope.read(context);
     // [[Note#Heading]] opens the note.
     if (target.contains('#') && !target.startsWith('#')) target = target.substring(0, target.indexOf('#'));
@@ -1065,7 +1583,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       );
       if (!mounted) return;
       if (res.path.isNotEmpty) {
-        await _openOther(path: res.path);
+        await _openOther(path: res.path, beside: beside);
         return;
       }
       final name = p.posix.basenameWithoutExtension(Uri.decodeComponent(target));
@@ -1080,14 +1598,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ],
         ),
       );
-      if (create == true) await _openOther(newTitle: name);
+      if (create == true) await _openOther(newTitle: name, beside: beside);
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _openOther({String? path, String? newTitle}) async {
+  /// Opens another note, or a new one with the title: [beside] this one,
+  /// in its place while it is a reference, else over it.
+  Future<void> _openOther({String? path, String? newTitle, bool beside = false}) async {
     if (!await _save() || !mounted) return;
+    if (widget.onOpenInstead case final open? when widget.reference != null) {
+      open(path: path, newTitle: newTitle);
+      return;
+    }
+    if (widget.onOpenBeside case final open? when beside) {
+      open(path: path, newTitle: newTitle);
+      return;
+    }
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -1100,13 +1628,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ),
     );
     if (changed == true) {
-      _savedSomething = true;
+      _markSaved();
       unawaited(_loadBacklinks());
     }
   }
 
   /// Wide enough for the preview beside the text.
-  bool get _wide => MediaQuery.sizeOf(context).width >= 900;
+  bool get _wide => _width >= 900;
+
+  /// The notes opened lately other than this one, to open in its place.
+  List<RecentNote> get _otherRecent => [
+    for (final n in AppScope.read(context).recentNotes(widget.notebook.id))
+      if (n.path != _path) n,
+  ];
 
   /// The note's front matter as last saved, for the preview.
   String? get _frontMatter => _note == null ? null : splitFrontMatter(_note!.raw).$1;
@@ -1121,6 +1655,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final checklist = _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw;
+    if (widget.reference case final reference?) return _referenceView(reference);
     if (_popup.key != null && (_preview || checklist)) {
       // The text with the link is gone; its exit event will not come.
       WidgetsBinding.instance.addPostFrameCallback((_) => _hidePopup());
@@ -1128,177 +1663,241 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final pinned = _note?.summary.pinned ?? false;
     final theme = Theme.of(context);
     final background = noteColor(context, _note?.summary.color ?? '');
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (_zen) {
-          _setZen(false);
-        } else if (_finding) {
-          _closeFind();
-        } else {
-          _close();
-        }
-      },
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _save(),
-          const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => _text.wrap('**'),
-          const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
-          const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => setState(() => _preview = !_preview),
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-            if (!checklist && !_loading && _error == null) _openFind();
+    // Back goes to the EditorScreen, which calls back().
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _width = constraints.maxWidth;
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _save(),
+            const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => _text.wrap('**'),
+            const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
+            const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => setState(() => _preview = !_preview),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+              if (!checklist && !_loading && _error == null) _openFind();
+            },
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              if (_finding) {
+                _closeFind();
+              } else if (_zen) {
+                _setZen(false);
+              }
+            },
           },
-          const SingleActivator(LogicalKeyboardKey.escape): () {
-            if (_finding) {
-              _closeFind();
-            } else if (_zen) {
-              _setZen(false);
-            }
-          },
-        },
-        child: Scaffold(
-          backgroundColor: background,
-          appBar: _zen
-              ? null
-              : AppBar(
-                  backgroundColor: background,
-                  leading: BackButton(onPressed: _close),
-                  title: GestureDetector(
-                    onTap: _path == null ? null : () => _menu('rename'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        if (_path != null)
-                          Text(
-                            p.posix.basename(_path!),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    IconButton(
-                      tooltip: pinned ? 'Unpin' : 'Pin to top',
-                      icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
-                      isSelected: pinned,
-                      onPressed: _loading || _error != null ? null : () => _menu('pin'),
-                    ),
-                    if (!checklist && _wide)
-                      IconButton(
-                        tooltip: AppScope.of(context).splitView ? 'Hide the preview beside' : 'Preview beside',
-                        icon: Icon(
-                          AppScope.of(context).splitView ? Icons.vertical_split : Icons.vertical_split_outlined,
-                        ),
-                        onPressed: _loading || _error != null
-                            ? null
-                            : () {
-                                final state = AppScope.read(context);
-                                state.setSplitView(!state.splitView);
-                                setState(() => _preview = false);
-                              },
-                      ),
-                    if (!checklist)
-                      IconButton(
-                        tooltip: _preview ? 'Edit' : 'Preview',
-                        icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
-                        onPressed: _loading || _error != null ? null : () => setState(() => _preview = !_preview),
-                      ),
-                    if (!_raw)
-                      IconButton(
-                        tooltip: 'Tags',
-                        icon: Badge(
-                          isLabelVisible: _tags != null,
-                          smallSize: 6,
-                          child: const Icon(Icons.label_outline),
-                        ),
-                        onPressed: _loading || _error != null ? null : _editTags,
-                      ),
-                    PopupMenuButton<String>(
-                      onSelected: _menu,
-                      itemBuilder: (_) => [
-                        if (!checklist) const PopupMenuItem(value: 'find', child: Text('Find in note')),
-                        if (!checklist) const PopupMenuItem(value: 'outline', child: Text('Outline')),
-                        if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
-                        const PopupMenuItem(value: 'share', child: Text('Share')),
-                        const PopupMenuItem(value: 'export', child: Text('Export or print')),
-                        PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
-                        if (!_raw) const PopupMenuItem(value: 'tag', child: Text('Add tag')),
-                        PopupMenuItem(
-                          value: 'archive',
-                          child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
-                        ),
-                        PopupMenuItem(
-                          value: 'color',
-                          child: Row(
+          child: Focus(
+            focusNode: _paneFocus,
+            child: Listener(
+              // A click into the pane makes it the one the keys go to.
+              onPointerDown: (_) {
+                if (!_paneFocus.hasFocus) _paneFocus.requestFocus();
+              },
+              child: Scaffold(
+                backgroundColor: background,
+                appBar: _zen
+                    ? null
+                    : AppBar(
+                        backgroundColor: background,
+                        leading: widget.inSplit
+                            ? IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: _close)
+                            : BackButton(onPressed: _close),
+                        title: GestureDetector(
+                          onTap: _path == null ? null : () => _menu('rename'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Expanded(child: Text('Colour')),
-                              if (noteColor(context, _note?.summary.color ?? '') case final c?)
-                                Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                    color: c,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: theme.colorScheme.outline),
+                              Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              if (_path != null)
+                                Text(
+                                  p.posix.basename(_path!),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                             ],
                           ),
                         ),
-                        CheckedPopupMenuItem(
-                          value: 'checklist',
-                          checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
-                          child: const Text('Checklist'),
-                        ),
-                        CheckedPopupMenuItem(value: 'raw', checked: _raw, child: const Text('Edit whole file')),
-                        if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file')),
-                        if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder')),
-                        if (_path != null) const PopupMenuItem(value: 'history', child: Text('History')),
-                        if (_note?.webUrl.isNotEmpty == true)
-                          PopupMenuItem(value: 'web', child: Text(openOnLabel(context))),
-                        if (_path != null && _dirty)
-                          const PopupMenuItem(value: 'discard', child: Text('Discard changes')),
-                        PopupMenuItem(value: 'delete', child: Text(_path == null ? 'Discard' : 'Delete')),
-                      ],
-                    ),
-                  ],
-                  bottom: _attaching
-                      ? const PreferredSize(
-                          preferredSize: Size.fromHeight(3),
-                          child: LinearProgressIndicator(minHeight: 3),
-                        )
-                      : null,
-                ),
-          body: FileDropTarget(
-            label: 'Add to the note',
-            enabled: !_loading && _error == null,
-            onDrop: _dropFiles,
-            child: _zen
-                ? Stack(
-                    children: [
-                      SafeArea(child: _body(checklist)),
-                      SafeArea(
-                        child: Align(
-                          alignment: Alignment.topRight,
-                          child: IconButton(
-                            tooltip: 'Leave zen mode',
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                            icon: const Icon(Icons.fullscreen_exit),
-                            onPressed: () => _setZen(false),
+                        actions: [
+                          if (widget.onOpenInstead case final open? when _otherRecent.isNotEmpty)
+                            PopupMenuButton<String>(
+                              tooltip: 'Recent notes',
+                              icon: const Icon(Icons.schedule),
+                              onSelected: (path) => open(path: path),
+                              itemBuilder: (_) => [
+                                for (final n in _otherRecent)
+                                  PopupMenuItem(
+                                    value: n.path,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        Text(
+                                          n.path,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall?.copyWith(
+                                            color: theme.colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          // Narrow, the menu has it, leaving room for the title.
+                          if (_width >= 600)
+                            IconButton(
+                              tooltip: pinned ? 'Unpin' : 'Pin to top',
+                              icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+                              isSelected: pinned,
+                              onPressed: _loading || _error != null ? null : () => _menu('pin'),
+                            ),
+                          if (!checklist && _wide)
+                            IconButton(
+                              tooltip: AppScope.of(context).splitView ? 'Hide the preview beside' : 'Preview beside',
+                              icon: Icon(
+                                AppScope.of(context).splitView ? Icons.vertical_split : Icons.vertical_split_outlined,
+                              ),
+                              onPressed: _loading || _error != null
+                                  ? null
+                                  : () {
+                                      final state = AppScope.read(context);
+                                      state.setSplitView(!state.splitView);
+                                      setState(() => _preview = false);
+                                    },
+                            ),
+                          if (!checklist)
+                            IconButton(
+                              tooltip: _preview ? 'Edit' : 'Preview',
+                              icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
+                              onPressed: _loading || _error != null ? null : () => setState(() => _preview = !_preview),
+                            ),
+                          if (!_raw)
+                            IconButton(
+                              tooltip: 'Tags',
+                              icon: Badge(
+                                isLabelVisible: _tags != null,
+                                smallSize: 6,
+                                child: const Icon(Icons.label_outline),
+                              ),
+                              onPressed: _loading || _error != null ? null : _editTags,
+                            ),
+                          PopupMenuButton<String>(
+                            onSelected: _menu,
+                            itemBuilder: (_) => [
+                              if (!checklist) const PopupMenuItem(value: 'find', child: Text('Find in note')),
+                              if (!checklist) const PopupMenuItem(value: 'outline', child: Text('Outline')),
+                              if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
+                              if (widget.onOpenBeside != null)
+                                const PopupMenuItem(value: 'beside', child: Text('Open note beside')),
+                              const PopupMenuItem(value: 'share', child: Text('Share')),
+                              const PopupMenuItem(value: 'export', child: Text('Export or print')),
+                              PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
+                              if (!_raw) const PopupMenuItem(value: 'tag', child: Text('Add tag')),
+                              PopupMenuItem(
+                                value: 'archive',
+                                child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
+                              ),
+                              PopupMenuItem(
+                                value: 'color',
+                                child: Row(
+                                  children: [
+                                    const Expanded(child: Text('Colour')),
+                                    if (noteColor(context, _note?.summary.color ?? '') case final c?)
+                                      Container(
+                                        width: 16,
+                                        height: 16,
+                                        decoration: BoxDecoration(
+                                          color: c,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: theme.colorScheme.outline),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              CheckedPopupMenuItem(
+                                value: 'checklist',
+                                checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
+                                child: const Text('Checklist'),
+                              ),
+                              CheckedPopupMenuItem(value: 'raw', checked: _raw, child: const Text('Edit whole file')),
+                              if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file')),
+                              if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder')),
+                              if (_path != null) const PopupMenuItem(value: 'history', child: Text('History')),
+                              if (_note?.webUrl.isNotEmpty == true)
+                                PopupMenuItem(value: 'web', child: Text(openOnLabel(context))),
+                              if (_path != null && _dirty)
+                                const PopupMenuItem(value: 'discard', child: Text('Discard changes')),
+                              PopupMenuItem(value: 'delete', child: Text(_path == null ? 'Discard' : 'Delete')),
+                            ],
                           ),
-                        ),
+                        ],
+                        bottom: _attaching
+                            ? const PreferredSize(
+                                preferredSize: Size.fromHeight(3),
+                                child: LinearProgressIndicator(minHeight: 3),
+                              )
+                            : null,
                       ),
-                    ],
-                  )
-                : _body(checklist),
+                body: FileDropTarget(
+                  label: 'Add to the note',
+                  enabled: !_loading && _error == null,
+                  onDrop: _dropFiles,
+                  child: _zen
+                      ? Stack(
+                          children: [
+                            SafeArea(child: _body(checklist)),
+                            SafeArea(
+                              child: Align(
+                                alignment: Alignment.topRight,
+                                child: IconButton(
+                                  tooltip: 'Leave zen mode',
+                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                  icon: const Icon(Icons.fullscreen_exit),
+                                  onPressed: () => _setZen(false),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : _body(checklist),
+                ),
+              ),
+            ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  /// The note as the reference below another one: its preview under the
+  /// header, which is all of it while closed.
+  Widget _referenceView(NoteReference reference) {
+    if (_popup.key != null) WidgetsBinding.instance.addPostFrameCallback((_) => _hidePopup());
+    final Widget preview;
+    if (!reference.open) {
+      preview = const SizedBox.shrink();
+    } else if (_loading) {
+      preview = const Center(child: CircularProgressIndicator());
+    } else if (_error != null) {
+      preview = Center(
+        child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)),
+      );
+    } else {
+      preview = _previewOf(_text.text);
+    }
+    return Material(
+      color: noteColor(context, _note?.summary.color ?? '') ?? Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        children: [
+          reference.header(_title),
+          Expanded(child: preview),
+        ],
       ),
     );
   }
@@ -1365,7 +1964,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       MaterialPageRoute(builder: (_) => ConflictScreen(path: _path!)),
     );
     if (resolved != true || !mounted) return;
-    _savedSomething = true;
+    _markSaved();
     // A copy that was opened is gone now; the note has the result.
     await _reloadIfChanged(always: true);
   }
@@ -1380,7 +1979,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     frontMatter: _raw || beside ? null : _frontMatter,
     backlinks: _backlinks,
     onOpenLink: _openLink,
-    onOpenNote: (n) => _openOther(path: n.path),
+    onOpenNote: (n) => _openOther(path: n.path, beside: HardwareKeyboard.instance.isShiftPressed),
     onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
   );
 
@@ -1594,7 +2193,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         if (_finding && !_zen) _findBar(theme),
         ?_frontMatterPanel(),
         Expanded(child: field),
-        if (!_zen && AppScope.of(context).linkPreviews && MediaQuery.viewInsetsOf(context).bottom == 0)
+        // The view's: the EditorScreen's scaffold takes the keyboard out of
+        // the MediaQuery.
+        if (!_zen && AppScope.of(context).linkPreviews && View.of(context).viewInsets.bottom == 0)
           LinkPreviewStrip(controller: _text),
         // Taps on these bars and the toolbar keep the text focused.
         if (_cursorLink case final link? when !_zen)
@@ -1605,14 +2206,27 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 width: double.infinity,
                 alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: ActionChip(
-                  avatar: const Icon(Icons.open_in_new, size: 16),
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    child: Text('Open ${_linkLabel(link)}', overflow: TextOverflow.ellipsis),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _followLink(link),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.open_in_new, size: 16),
+                      label: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: Text('Open ${_linkLabel(link)}', overflow: TextOverflow.ellipsis),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _followLink(link),
+                    ),
+                    if (_opensBeside(link))
+                      ActionChip(
+                        avatar: const Icon(Icons.vertical_split_outlined, size: 16),
+                        label: const Text('Beside'),
+                        tooltip: 'Open beside (Shift+click)',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _followLink(link, beside: true),
+                      ),
+                  ],
                 ),
               ),
             ),

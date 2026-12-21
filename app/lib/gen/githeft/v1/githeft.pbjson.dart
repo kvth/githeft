@@ -540,6 +540,7 @@ const SshKey$json = {
     },
     {'1': 'public_key', '3': 3, '4': 1, '5': 9, '10': 'publicKey'},
     {'1': 'fingerprint', '3': 4, '4': 1, '5': 9, '10': 'fingerprint'},
+    {'1': 'name', '3': 5, '4': 1, '5': 9, '10': 'name'},
   ],
 };
 
@@ -547,7 +548,7 @@ const SshKey$json = {
 final $typed_data.Uint8List sshKeyDescriptor = $convert.base64Decode(
     'CgZTc2hLZXkSDgoCaWQYASABKAlSAmlkEioKBHR5cGUYAiABKA4yFi5naXRoZWZ0LnYxLlNzaE'
     'tleVR5cGVSBHR5cGUSHQoKcHVibGljX2tleRgDIAEoCVIJcHVibGljS2V5EiAKC2ZpbmdlcnBy'
-    'aW50GAQgASgJUgtmaW5nZXJwcmludA==');
+    'aW50GAQgASgJUgtmaW5nZXJwcmludBISCgRuYW1lGAUgASgJUgRuYW1l');
 
 @$core.Deprecated('Use generateSshKeyRequestDescriptor instead')
 const GenerateSshKeyRequest$json = {
@@ -576,13 +577,14 @@ const ImportSshKeyRequest$json = {
   '2': [
     {'1': 'private_key', '3': 1, '4': 1, '5': 9, '10': 'privateKey'},
     {'1': 'passphrase', '3': 2, '4': 1, '5': 9, '10': 'passphrase'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
   ],
 };
 
 /// Descriptor for `ImportSshKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List importSshKeyRequestDescriptor = $convert.base64Decode(
     'ChNJbXBvcnRTc2hLZXlSZXF1ZXN0Eh8KC3ByaXZhdGVfa2V5GAEgASgJUgpwcml2YXRlS2V5Eh'
-    '4KCnBhc3NwaHJhc2UYAiABKAlSCnBhc3NwaHJhc2U=');
+    '4KCnBhc3NwaHJhc2UYAiABKAlSCnBhc3NwaHJhc2USEgoEbmFtZRgDIAEoCVIEbmFtZQ==');
 
 @$core.Deprecated('Use getSshKeyRequestDescriptor instead')
 const GetSshKeyRequest$json = {
@@ -624,6 +626,20 @@ const ListSshKeysResponse$json = {
 final $typed_data.Uint8List listSshKeysResponseDescriptor = $convert.base64Decode(
     'ChNMaXN0U3NoS2V5c1Jlc3BvbnNlEiYKBGtleXMYASADKAsyEi5naXRoZWZ0LnYxLlNzaEtleV'
     'IEa2V5cw==');
+
+@$core.Deprecated('Use renameSshKeyRequestDescriptor instead')
+const RenameSshKeyRequest$json = {
+  '1': 'RenameSshKeyRequest',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+  ],
+};
+
+/// Descriptor for `RenameSshKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameSshKeyRequestDescriptor = $convert.base64Decode(
+    'ChNSZW5hbWVTc2hLZXlSZXF1ZXN0Eg4KAmlkGAEgASgJUgJpZBISCgRuYW1lGAIgASgJUgRuYW'
+    '1l');
 
 @$core.Deprecated('Use deleteSshKeyRequestDescriptor instead')
 const DeleteSshKeyRequest$json = {

@@ -2,12 +2,16 @@ package server
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"golang.org/x/crypto/ssh"
 
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
 )
@@ -93,5 +97,76 @@ func TestSSHKeysAndHostKeys(t *testing.T) {
 	}
 	if len(hk.Msg.Keys) != 2 {
 		t.Fatalf("after forgetting: %v", hk.Msg.Keys)
+	}
+}
+
+func TestSSHKeyNamesAndReuse(t *testing.T) {
+	ctx := context.Background()
+	c := client(t, t.TempDir())
+
+	gen, err := c.GenerateSshKey(ctx, connect.NewRequest(&v1.GenerateSshKeyRequest{Comment: "githeft@phone"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gen.Msg.Name != "githeft@phone" {
+		t.Fatalf("name of a generated key: %q", gen.Msg.Name)
+	}
+
+	// Renaming changes the comment of the public key, on one line.
+	renamed, err := c.RenameSshKey(ctx, connect.NewRequest(&v1.RenameSshKeyRequest{Id: gen.Msg.Id, Name: " Work\nlaptop "}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renamed.Msg.Name != "Work laptop" || !strings.HasSuffix(renamed.Msg.PublicKey, " Work laptop") ||
+		renamed.Msg.Fingerprint != gen.Msg.Fingerprint {
+		t.Fatalf("renamed: %v", renamed.Msg)
+	}
+	got, err := c.GetSshKey(ctx, connect.NewRequest(&v1.GetSshKeyRequest{Id: gen.Msg.Id}))
+	if err != nil || got.Msg.Name != "Work laptop" {
+		t.Fatalf("after renaming: %v %v", got, err)
+	}
+	if _, err := c.RenameSshKey(ctx, connect.NewRequest(&v1.RenameSshKeyRequest{Id: "0123456789abcdef"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("renaming a missing key: %v", err)
+	}
+
+	// Importing a key twice gives the stored one, not a copy.
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	block, err := ssh.MarshalPrivateKey(priv, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pemKey := string(pem.EncodeToMemory(block))
+	first, err := c.ImportSshKey(ctx, connect.NewRequest(&v1.ImportSshKeyRequest{PrivateKey: pemKey, Name: "GitHub"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Msg.Name != "GitHub" {
+		t.Fatalf("imported name: %q", first.Msg.Name)
+	}
+	again, err := c.ImportSshKey(ctx, connect.NewRequest(&v1.ImportSshKeyRequest{PrivateKey: pemKey, Name: "other"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Msg.Id != first.Msg.Id || again.Msg.Name != "GitHub" {
+		t.Fatalf("imported again: %v, first %v", again.Msg, first.Msg)
+	}
+	list, err := c.ListSshKeys(ctx, connect.NewRequest(&v1.ListSshKeysRequest{}))
+	if err != nil || len(list.Msg.Keys) != 2 {
+		t.Fatalf("keys: %v %v", list, err)
+	}
+
+	// One key for two notebooks.
+	for _, name := range []string{"A", "B"} {
+		if _, err := c.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{
+			Name:   name,
+			Source: &v1.CreateNotebookRequest_Empty{Empty: true},
+			Remote: &v1.Remote{Url: "git@githeft.invalid:me/" + name + ".git", AuthType: v1.AuthType_AUTH_TYPE_SSH, SshKeyId: first.Msg.Id},
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = c.DeleteSshKey(ctx, connect.NewRequest(&v1.DeleteSshKeyRequest{Id: first.Msg.Id}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "A, B") {
+		t.Fatalf("deleting a key two notebooks use: %v", err)
 	}
 }

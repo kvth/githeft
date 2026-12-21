@@ -27,6 +27,7 @@ type Key struct {
 	Type        string // ssh-ed25519, ssh-rsa, …
 	PublicKey   string // authorized_keys line
 	Fingerprint string
+	Comment     string // the key's name
 }
 
 var validID = regexp.MustCompile(`^[a-f0-9]{16}$`)
@@ -55,18 +56,50 @@ func (s Store) Generate(kind, comment string) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
-	return s.save(pem.EncodeToMemory(block), "", comment)
+	return s.save(pem.EncodeToMemory(block), "", cleanComment(comment))
 }
 
 // Import stores an existing private key after checking that it opens with
-// the passphrase.
-func (s Store) Import(privateKey, passphrase string) (Key, error) {
+// the passphrase. A key already stored is returned as it is, so pasting it
+// again for another notebook does not make a copy.
+func (s Store) Import(privateKey, passphrase, comment string) (Key, error) {
 	data := []byte(strings.TrimSpace(privateKey) + "\n")
-	if _, err := parse(data, passphrase); err != nil {
+	signer, err := parse(data, passphrase)
+	if err != nil {
 		return Key{}, err
 	}
-	return s.save(data, passphrase, "")
+	stored, err := s.List()
+	if err != nil {
+		return Key{}, err
+	}
+	fp := ssh.FingerprintSHA256(signer.PublicKey())
+	for _, k := range stored {
+		if k.Fingerprint == fp {
+			return k, nil
+		}
+	}
+	return s.save(data, passphrase, cleanComment(comment))
 }
+
+// Rename sets the comment of a key's public key, which names it.
+func (s Store) Rename(id, comment string) (Key, error) {
+	k, err := s.Get(id)
+	if err != nil {
+		return Key{}, err
+	}
+	pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k.PublicKey))
+	if err != nil {
+		return Key{}, err
+	}
+	k = describe(id, pub, cleanComment(comment))
+	if err := os.WriteFile(s.path(id, ".pub"), []byte(k.PublicKey+"\n"), 0o644); err != nil {
+		return Key{}, err
+	}
+	return k, nil
+}
+
+// cleanComment keeps a comment on the one line of the public key.
+func cleanComment(c string) string { return strings.Join(strings.Fields(c), " ") }
 
 // Restore stores a key from a settings export under a new id, keeping the
 // comment of its public key.
@@ -119,7 +152,7 @@ func describe(id string, pub ssh.PublicKey, comment string) Key {
 	if comment != "" {
 		line += " " + comment
 	}
-	return Key{ID: id, Type: pub.Type(), PublicKey: line, Fingerprint: ssh.FingerprintSHA256(pub)}
+	return Key{ID: id, Type: pub.Type(), PublicKey: line, Fingerprint: ssh.FingerprintSHA256(pub), Comment: comment}
 }
 
 func (s Store) path(id, ext string) string { return filepath.Join(s.Dir, id+ext) }

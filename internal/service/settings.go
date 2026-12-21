@@ -65,7 +65,6 @@ func (s *Service) ExportSettings(ctx context.Context, req *connect.Request[v1.Ex
 	f := settingsFile{Githeft: settingsVersion, Exported: time.Now().UTC().Truncate(time.Second), Secrets: secrets, App: req.Msg.App}
 
 	s.mu.Lock()
-	keyIDs := []string{}
 	for _, nb := range s.cfg.Notebooks {
 		nb = effective(nb)
 		e := exportedNotebook{
@@ -86,29 +85,20 @@ func (s *Service) ExportSettings(ctx context.Context, req *connect.Request[v1.Ex
 				r.Password = ""
 			}
 			e.Remote = &r
-			if r.SSHKeyID != "" {
-				keyIDs = append(keyIDs, r.SSHKeyID)
-			}
 		}
 		f.Notebooks = append(f.Notebooks, e)
 	}
 	s.mu.Unlock()
 
-	// Only the keys notebooks use, not those left over from abandoned setups.
-	done := map[string]bool{}
-	for _, id := range keyIDs {
-		if done[id] {
-			continue
-		}
-		done[id] = true
-		k, err := s.keys.Get(id)
-		if err != nil {
-			log.Printf("export: notebook key %s: %v", id, err)
-			continue
-		}
+	// All keys, also those no notebook uses yet: they are kept in Settings.
+	keys, err := s.keys.List()
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range keys {
 		e := exportedKey{ID: k.ID, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint}
 		if secrets {
-			priv, pass, err := s.keys.Private(id)
+			priv, pass, err := s.keys.Private(k.ID)
 			if err != nil {
 				return nil, err
 			}

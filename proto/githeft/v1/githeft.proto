@@ -20,6 +20,8 @@ service Githeft {
   rpc ImportSshKey(ImportSshKeyRequest) returns (SshKey);
   rpc GetSshKey(GetSshKeyRequest) returns (SshKey);
   rpc ListSshKeys(ListSshKeysRequest) returns (ListSshKeysResponse);
+  // Names a key, to tell it apart when picking one for a notebook.
+  rpc RenameSshKey(RenameSshKeyRequest) returns (SshKey);
   // Deletes a key no notebook uses.
   rpc DeleteSshKey(DeleteSshKeyRequest) returns (DeleteSshKeyResponse);
   // The SSH host keys remembered on first use.
@@ -320,6 +322,8 @@ message SshKey {
   // OpenSSH authorized_keys line, to add as a deploy key on the git host.
   string public_key = 3;
   string fingerprint = 4;
+  // The comment of the public key, e.g. "githeft@Android"; may be empty.
+  string name = 5;
 }
 
 message GenerateSshKeyRequest {
@@ -332,6 +336,8 @@ message ImportSshKeyRequest {
   // PEM or OpenSSH private key.
   string private_key = 1;
   string passphrase = 2;
+  // The key's name; a key already stored is returned as it is.
+  string name = 3;
 }
 
 message GetSshKeyRequest {
@@ -342,6 +348,11 @@ message ListSshKeysRequest {}
 
 message ListSshKeysResponse {
   repeated SshKey keys = 1;
+}
+
+message RenameSshKeyRequest {
+  string id = 1;
+  string name = 2;
 }
 
 message DeleteSshKeyRequest {

@@ -53,6 +53,11 @@ func TestSettingsExportImport(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
+	// A key no notebook uses goes along too, with its name.
+	spare, err := phone.GenerateSshKey(ctx, connect.NewRequest(&v1.GenerateSshKeyRequest{Comment: "GitHub account"}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	hostLine := "githeft.invalid " + strings.Join(strings.Fields(key.Msg.PublicKey)[:2], " ")
 	if err := os.WriteFile(filepath.Join(dir, "phone", "known_hosts"), []byte(hostLine+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -63,7 +68,8 @@ func TestSettingsExportImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(plain.Msg.Data); strings.Contains(s, "PRIVATE KEY") || !strings.Contains(s, key.Msg.Fingerprint) {
+	if s := string(plain.Msg.Data); strings.Contains(s, "PRIVATE KEY") || !strings.Contains(s, key.Msg.Fingerprint) ||
+		!strings.Contains(s, spare.Msg.Fingerprint) {
 		t.Fatalf("export without secrets:\n%s", s)
 	}
 	laptop := client(t, filepath.Join(dir, "laptop"))
@@ -108,7 +114,7 @@ func TestSettingsExportImport(t *testing.T) {
 	var f struct {
 		SSHKeys []struct{ PrivateKey string } `json:"sshKeys"`
 	}
-	if err := json.Unmarshal(full.Msg.Data, &f); err != nil || len(f.SSHKeys) != 1 || !strings.Contains(f.SSHKeys[0].PrivateKey, "PRIVATE KEY") {
+	if err := json.Unmarshal(full.Msg.Data, &f); err != nil || len(f.SSHKeys) != 2 || !strings.Contains(f.SSHKeys[0].PrivateKey, "PRIVATE KEY") {
 		t.Fatalf("export with secrets %v:\n%s", err, full.Msg.Data)
 	}
 	res, err = laptop.ImportSettings(ctx, connect.NewRequest(&v1.ImportSettingsRequest{Data: full.Msg.Data}))
@@ -121,8 +127,19 @@ func TestSettingsExportImport(t *testing.T) {
 			t.Errorf("again %s: %v %q, want %v", r.Name, r.Result, r.Message, want[r.Name])
 		}
 	}
-	if res.Msg.KeysAdded != 1 || !res.Msg.HadSecrets {
+	if res.Msg.KeysAdded != 2 || !res.Msg.HadSecrets {
 		t.Errorf("import with secrets %+v", res.Msg)
+	}
+	keys, err := laptop.ListSshKeys(ctx, connect.NewRequest(&v1.ListSshKeysRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, k := range keys.Msg.Keys {
+		names[k.Fingerprint] = k.Name
+	}
+	if names[spare.Msg.Fingerprint] != "GitHub account" || names[key.Msg.Fingerprint] != "githeft@phone" {
+		t.Errorf("imported keys %v", keys.Msg.Keys)
 	}
 	res, err = laptop.ImportSettings(ctx, connect.NewRequest(&v1.ImportSettingsRequest{Data: full.Msg.Data}))
 	if err != nil || res.Msg.KeysAdded != 0 {

@@ -379,6 +379,7 @@ class _NotesScreenState extends State<NotesScreen> {
           final res = await state.api.renameFolder(
             RenameFolderRequest(notebookId: id, path: f.path, newPath: join(parent, newName)),
           );
+          state.notesMoved(id, {'${f.path}/': '${join(parent, newName)}/'});
           if (mounted) showRelinked(ScaffoldMessenger.of(context), res.relinked);
         case 'move':
           final to = await pickFolder(context, title: 'Move “$name” to', exclude: f.path);
@@ -386,6 +387,7 @@ class _NotesScreenState extends State<NotesScreen> {
           final res = await state.api.renameFolder(
             RenameFolderRequest(notebookId: id, path: f.path, newPath: join(to, name)),
           );
+          state.notesMoved(id, {'${f.path}/': '${join(to, name)}/'});
           if (mounted) showRelinked(ScaffoldMessenger.of(context), res.relinked);
         case 'delete':
           final notes = f.noteCount == 1 ? '1 note' : '${f.noteCount} notes';
@@ -398,6 +400,7 @@ class _NotesScreenState extends State<NotesScreen> {
           if (!yes || !mounted) return;
           final messenger = ScaffoldMessenger.of(context);
           final res = await state.api.deleteFolder(DeleteFolderRequest(notebookId: id, path: f.path));
+          state.notesGone(id, ['${f.path}/']);
           showUndo(messenger, state, 'Moved “$name” to the trash', () async {
             final trashed = [
               for (final t in res.trashPaths)
@@ -579,6 +582,7 @@ class _NotesScreenState extends State<NotesScreen> {
           onFolders: () => _show(_Mode.folder),
           onArchive: () => _show(_Mode.archive),
           onTag: (t) => _show(_Mode.tag, tag: t),
+          onNote: (path) => _open(NoteSummary(path: path)),
         ),
         floatingActionButton: _selected.isNotEmpty || state.checkedOut != null || _mode == _Mode.archive
             ? null
@@ -834,12 +838,16 @@ class _Drawer extends StatelessWidget {
     required this.onFolders,
     required this.onArchive,
     required this.onTag,
+    required this.onNote,
   });
 
   final _Mode mode;
   final String? tag;
   final VoidCallback onAll, onFolders, onArchive;
   final ValueChanged<String> onTag;
+
+  /// Opens the note at the path, one of the recent ones.
+  final ValueChanged<String> onNote;
 
   @override
   Widget build(BuildContext context) {
@@ -851,6 +859,7 @@ class _Drawer extends StatelessWidget {
     }
 
     const padding = EdgeInsets.symmetric(horizontal: 28);
+    final recent = state.checkedOut == null ? state.recentNotes(nb.id) : const <RecentNote>[];
     return NavigationDrawer(
       children: [
         Padding(
@@ -914,6 +923,20 @@ class _Drawer extends StatelessWidget {
           title: const Text('Trash'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const TrashScreen()))),
         ),
+        if (recent.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 16, 16, 4),
+            child: Text('Recent', style: Theme.of(context).textTheme.titleSmall),
+          ),
+          for (final n in recent)
+            ListTile(
+              contentPadding: padding,
+              dense: true,
+              leading: const Icon(Icons.description_outlined),
+              title: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => go(() => onNote(n.path)),
+            ),
+        ],
         _DrawerTags(selected: tag, onTag: (t) => go(() => onTag(t))),
         const Divider(),
         ListTile(

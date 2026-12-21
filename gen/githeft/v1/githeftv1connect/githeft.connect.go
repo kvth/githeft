@@ -49,6 +49,8 @@ const (
 	GitheftGetSshKeyProcedure = "/githeft.v1.Githeft/GetSshKey"
 	// GitheftListSshKeysProcedure is the fully-qualified name of the Githeft's ListSshKeys RPC.
 	GitheftListSshKeysProcedure = "/githeft.v1.Githeft/ListSshKeys"
+	// GitheftRenameSshKeyProcedure is the fully-qualified name of the Githeft's RenameSshKey RPC.
+	GitheftRenameSshKeyProcedure = "/githeft.v1.Githeft/RenameSshKey"
 	// GitheftDeleteSshKeyProcedure is the fully-qualified name of the Githeft's DeleteSshKey RPC.
 	GitheftDeleteSshKeyProcedure = "/githeft.v1.Githeft/DeleteSshKey"
 	// GitheftListHostKeysProcedure is the fully-qualified name of the Githeft's ListHostKeys RPC.
@@ -180,6 +182,8 @@ type GitheftClient interface {
 	ImportSshKey(context.Context, *connect.Request[v1.ImportSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	GetSshKey(context.Context, *connect.Request[v1.GetSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	ListSshKeys(context.Context, *connect.Request[v1.ListSshKeysRequest]) (*connect.Response[v1.ListSshKeysResponse], error)
+	// Names a key, to tell it apart when picking one for a notebook.
+	RenameSshKey(context.Context, *connect.Request[v1.RenameSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	// Deletes a key no notebook uses.
 	DeleteSshKey(context.Context, *connect.Request[v1.DeleteSshKeyRequest]) (*connect.Response[v1.DeleteSshKeyResponse], error)
 	// The SSH host keys remembered on first use.
@@ -358,6 +362,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			httpClient,
 			baseURL+GitheftListSshKeysProcedure,
 			connect.WithSchema(githeftMethods.ByName("ListSshKeys")),
+			connect.WithClientOptions(opts...),
+		),
+		renameSshKey: connect.NewClient[v1.RenameSshKeyRequest, v1.SshKey](
+			httpClient,
+			baseURL+GitheftRenameSshKeyProcedure,
+			connect.WithSchema(githeftMethods.ByName("RenameSshKey")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteSshKey: connect.NewClient[v1.DeleteSshKeyRequest, v1.DeleteSshKeyResponse](
@@ -709,6 +719,7 @@ type githeftClient struct {
 	importSshKey      *connect.Client[v1.ImportSshKeyRequest, v1.SshKey]
 	getSshKey         *connect.Client[v1.GetSshKeyRequest, v1.SshKey]
 	listSshKeys       *connect.Client[v1.ListSshKeysRequest, v1.ListSshKeysResponse]
+	renameSshKey      *connect.Client[v1.RenameSshKeyRequest, v1.SshKey]
 	deleteSshKey      *connect.Client[v1.DeleteSshKeyRequest, v1.DeleteSshKeyResponse]
 	listHostKeys      *connect.Client[v1.ListHostKeysRequest, v1.ListHostKeysResponse]
 	testRemote        *connect.Client[v1.TestRemoteRequest, v1.TestRemoteResponse]
@@ -805,6 +816,11 @@ func (c *githeftClient) GetSshKey(ctx context.Context, req *connect.Request[v1.G
 // ListSshKeys calls githeft.v1.Githeft.ListSshKeys.
 func (c *githeftClient) ListSshKeys(ctx context.Context, req *connect.Request[v1.ListSshKeysRequest]) (*connect.Response[v1.ListSshKeysResponse], error) {
 	return c.listSshKeys.CallUnary(ctx, req)
+}
+
+// RenameSshKey calls githeft.v1.Githeft.RenameSshKey.
+func (c *githeftClient) RenameSshKey(ctx context.Context, req *connect.Request[v1.RenameSshKeyRequest]) (*connect.Response[v1.SshKey], error) {
+	return c.renameSshKey.CallUnary(ctx, req)
 }
 
 // DeleteSshKey calls githeft.v1.Githeft.DeleteSshKey.
@@ -1099,6 +1115,8 @@ type GitheftHandler interface {
 	ImportSshKey(context.Context, *connect.Request[v1.ImportSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	GetSshKey(context.Context, *connect.Request[v1.GetSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	ListSshKeys(context.Context, *connect.Request[v1.ListSshKeysRequest]) (*connect.Response[v1.ListSshKeysResponse], error)
+	// Names a key, to tell it apart when picking one for a notebook.
+	RenameSshKey(context.Context, *connect.Request[v1.RenameSshKeyRequest]) (*connect.Response[v1.SshKey], error)
 	// Deletes a key no notebook uses.
 	DeleteSshKey(context.Context, *connect.Request[v1.DeleteSshKeyRequest]) (*connect.Response[v1.DeleteSshKeyResponse], error)
 	// The SSH host keys remembered on first use.
@@ -1273,6 +1291,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		GitheftListSshKeysProcedure,
 		svc.ListSshKeys,
 		connect.WithSchema(githeftMethods.ByName("ListSshKeys")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftRenameSshKeyHandler := connect.NewUnaryHandler(
+		GitheftRenameSshKeyProcedure,
+		svc.RenameSshKey,
+		connect.WithSchema(githeftMethods.ByName("RenameSshKey")),
 		connect.WithHandlerOptions(opts...),
 	)
 	githeftDeleteSshKeyHandler := connect.NewUnaryHandler(
@@ -1629,6 +1653,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetSshKeyHandler.ServeHTTP(w, r)
 		case GitheftListSshKeysProcedure:
 			githeftListSshKeysHandler.ServeHTTP(w, r)
+		case GitheftRenameSshKeyProcedure:
+			githeftRenameSshKeyHandler.ServeHTTP(w, r)
 		case GitheftDeleteSshKeyProcedure:
 			githeftDeleteSshKeyHandler.ServeHTTP(w, r)
 		case GitheftListHostKeysProcedure:
@@ -1780,6 +1806,10 @@ func (UnimplementedGitheftHandler) GetSshKey(context.Context, *connect.Request[v
 
 func (UnimplementedGitheftHandler) ListSshKeys(context.Context, *connect.Request[v1.ListSshKeysRequest]) (*connect.Response[v1.ListSshKeysResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListSshKeys is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RenameSshKey(context.Context, *connect.Request[v1.RenameSshKeyRequest]) (*connect.Response[v1.SshKey], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RenameSshKey is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) DeleteSshKey(context.Context, *connect.Request[v1.DeleteSshKeyRequest]) (*connect.Response[v1.DeleteSshKeyResponse], error) {

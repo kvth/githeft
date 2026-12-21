@@ -12,8 +12,11 @@ editable with any other tool.
   existing repository in place.
 - **Sync over HTTPS and SSH** — HTTPS with user name and password or access
   token; SSH with a key generated on the device (Ed25519 or RSA) or an
-  imported one. SSH host keys are remembered on first use and a changed key
-  is refused until you forget the old one.
+  imported one. Keys live apart from the notebooks: add, name and delete them
+  in Settings, and pick one key for as many notebooks as you like (as an
+  account key; hosts take a deploy key for one repository only). Adding a key
+  that is already there gives the stored one. SSH host keys are remembered on
+  first use and a changed key is refused until you forget the old one.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
   or by hand.
@@ -35,6 +38,17 @@ editable with any other tool.
   matter. Undo and redo, find in note, an outline to jump to headings, zen
   mode, discard changes, renaming, moving and sharing the note. Saving only
   touches the lines it changes, so diffs stay small.
+- **Two notes side by side** on wide screens: Shift+click a note link or a
+  backlink, the Beside button next to a link's Open, or Open note beside
+  (Ctrl+\\) opens one next to the note, the focus staying in it; a third
+  takes the other's place. Drag the line between them (double click shares
+  the width evenly), Ctrl+Tab goes to the other, ✕ closes one. Saving one
+  updates the other's backlinks. On a phone (or a window too narrow for
+  both) the other note is a reference below the one being written: its
+  preview under a header, which shrinks to just the header while the
+  keyboard is up. Tap the header to open or close it, drag it to make it
+  taller; its links open in its place, ⇅ edits it instead, ✕ closes it,
+  and Back closes it before the note.
 - **Writing Markdown** — the toolbar does headings (again for smaller ones),
   strikethrough, lists and their indentation (also Tab and Shift+Tab), code
   blocks, tables, lines and a table of contents. Its arrows move lines up and
@@ -116,6 +130,10 @@ editable with any other tool.
 - **Archive and colours** — archived notes (`archived: true` in the front
   matter) leave the lists but stay in search and folders; notes can have one
   of eleven colours (`color: teal`).
+- **Recent notes** — the menu lists the last six notes opened in the
+  notebook, the latest first, to get back to them in one tap; in the
+  editor the clock button opens one in place of the note. Renaming,
+  moving and deleting keep the list right; it stays on the device.
 - **Tags** — listed in the menu with their colours; rename a tag in every
   note at once (tags below it included), merge it into another by giving
   that one's name, remove it, or give it a colour. Tag colours live in the

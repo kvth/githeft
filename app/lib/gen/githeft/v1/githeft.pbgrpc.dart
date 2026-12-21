@@ -94,6 +94,14 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listSshKeys, request, options: options);
   }
 
+  /// Names a key, to tell it apart when picking one for a notebook.
+  $grpc.ResponseFuture<$0.SshKey> renameSshKey(
+    $0.RenameSshKeyRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$renameSshKey, request, options: options);
+  }
+
   /// Deletes a key no notebook uses.
   $grpc.ResponseFuture<$0.DeleteSshKeyResponse> deleteSshKey(
     $0.DeleteSshKeyRequest request, {
@@ -590,6 +598,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ListSshKeys',
           ($0.ListSshKeysRequest value) => value.writeToBuffer(),
           $0.ListSshKeysResponse.fromBuffer);
+  static final _$renameSshKey =
+      $grpc.ClientMethod<$0.RenameSshKeyRequest, $0.SshKey>(
+          '/githeft.v1.Githeft/RenameSshKey',
+          ($0.RenameSshKeyRequest value) => value.writeToBuffer(),
+          $0.SshKey.fromBuffer);
   static final _$deleteSshKey =
       $grpc.ClientMethod<$0.DeleteSshKeyRequest, $0.DeleteSshKeyResponse>(
           '/githeft.v1.Githeft/DeleteSshKey',
@@ -941,6 +954,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.ListSshKeysRequest.fromBuffer(value),
             ($0.ListSshKeysResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RenameSshKeyRequest, $0.SshKey>(
+        'RenameSshKey',
+        renameSshKey_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RenameSshKeyRequest.fromBuffer(value),
+        ($0.SshKey value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.DeleteSshKeyRequest, $0.DeleteSshKeyResponse>(
             'DeleteSshKey',
@@ -1463,6 +1484,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListSshKeysResponse> listSshKeys(
       $grpc.ServiceCall call, $0.ListSshKeysRequest request);
+
+  $async.Future<$0.SshKey> renameSshKey_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.RenameSshKeyRequest> $request) async {
+    return renameSshKey($call, await $request);
+  }
+
+  $async.Future<$0.SshKey> renameSshKey(
+      $grpc.ServiceCall call, $0.RenameSshKeyRequest request);
 
   $async.Future<$0.DeleteSshKeyResponse> deleteSshKey_Pre(
       $grpc.ServiceCall $call,
