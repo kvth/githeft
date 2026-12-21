@@ -125,7 +125,7 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	headingLine, heading := -1, ""
 	for i, l := range lines {
 		if strings.HasPrefix(l, "# ") {
-			heading = strings.TrimSpace(strings.TrimRight(l[2:], "# \r"))
+			heading = headingText(l[2:])
 			headingLine = i
 			break
 		}
@@ -276,7 +276,7 @@ func FileName(body string, byTitle bool, now time.Time, ext string) string {
 		lines := strings.Split(body, "\n")
 		for _, l := range lines {
 			if strings.HasPrefix(l, "# ") {
-				if name := slug(l[2:]); name != "" {
+				if name := slug(headingText(l[2:])); name != "" {
 					return name + ext
 				}
 				break
@@ -305,6 +305,17 @@ func slug(title string) string {
 
 // imageLine is a line with nothing but an image, which says nothing to
 // name a note after.
+// headingAttributes are Pandoc's attributes at the end of a heading:
+// # Intro {#start .class}.
+var headingAttributes = regexp.MustCompile(`\s*\{(?:[#.][^{}]*|-|[\w:-]+=[^{}]*)\}\s*$`)
+
+// headingText is the text of a heading after its # marks: without the
+// closing marks and the attributes.
+func headingText(s string) string {
+	s = strings.TrimSpace(strings.TrimRight(s, "# \r"))
+	return strings.TrimSpace(strings.TrimRight(headingAttributes.ReplaceAllString(s, ""), "# "))
+}
+
 var imageLine = regexp.MustCompile(`^(?:!\[[^\]]*\]\([^)]*\)\s*)+$`)
 
 // markup matches what starts a Markdown line but is no part of its text:

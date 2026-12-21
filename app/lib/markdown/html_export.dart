@@ -183,7 +183,31 @@ String _unescape(String s) => s
     .replaceAll('&#39;', "'")
     .replaceAll('&amp;', '&');
 
-const _css = '''
+/// The fenced divs shown as callouts, as in the preview: their classes and
+/// colour.
+const _callouts = {
+  'note': '#0969da',
+  'info': '#0969da',
+  'tip': '#1a7f37',
+  'hint': '#1a7f37',
+  'important': '#8250df',
+  'warning': '#9a6700',
+  'attention': '#9a6700',
+  'caution': '#cf222e',
+  'danger': '#cf222e',
+  'error': '#cf222e',
+};
+
+final _calloutCss = [
+  for (final MapEntry(key: kind, value: color) in _callouts.entries) ...[
+    'div.$kind, div.callout-$kind { border-left: .25em solid $color; background: ${color}14; padding: .4em 1em; margin: 1em 0; }',
+    'div.$kind::before, div.callout-$kind::before { content: "${kind[0].toUpperCase()}${kind.substring(1)}"; display: block; font-weight: 600; color: $color; }',
+    'div.$kind[title]::before, div.callout-$kind[title]::before { content: attr(title); }',
+  ],
+].join('\n');
+
+final _css =
+    '''
 body { margin: 0; background: #fff; color: #1f2328; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, "Noto Sans", Helvetica, Arial, sans-serif; }
 main { max-width: 820px; margin: 0 auto; padding: 32px 24px; }
 h1, h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .3em; }
@@ -213,5 +237,15 @@ li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.4em; }
 li > input[type=checkbox] { margin-right: .4em; }
 hr { border: 0; border-top: 1px solid #d1d9e0; margin: 1.5em 0; }
 section.footnotes { font-size: 90%; color: #59636e; border-top: 1px solid #d1d9e0; margin-top: 2em; }
+dt { font-weight: 600; margin-top: .6em; }
+dd { margin: .2em 0 .6em 1.5em; }
+caption { font-style: italic; color: #59636e; text-align: left; padding-bottom: .4em; }
+.citation { color: #59636e; }
+.smallcaps { font-variant: small-caps; }
+.underline { text-decoration: underline; }
+span.mark, span.highlight { background: #fff176; }
+.columns { display: flex; gap: 1.5em; }
+.columns > .column { flex: 1; }
+$_calloutCss
 @media print { main { max-width: none; padding: 0; } pre { white-space: pre-wrap; } a { color: inherit; } }
 ''';

@@ -1,9 +1,12 @@
 import 'package:markdown/markdown.dart' as md;
 
+import 'pandoc.dart';
+
 /// How notes are parsed, for the preview and for exporting them: GitHub
 /// flavoured Markdown plus what other note apps understand, like wiki links,
 /// math, ==highlights==, ~sub~ and ^super^scripts, :emoji:, footnotes, a
-/// [TOC] and some HTML (<details>, <kbd>, <u>, <br>).
+/// [TOC] and some HTML (<details>, <kbd>, <u>, <br>), and much of Pandoc's
+/// Markdown (see pandoc.dart).
 
 /// A heading of the note, for the table of contents and links to it.
 class Heading {
@@ -58,14 +61,21 @@ ParsedNote parseMarkdown(String text, {bool encodeHtml = false, bool blankLines 
       const DetailsSyntax(),
       const MathBlockSyntax(),
       const TocSyntax(),
+      const FencedDivSyntax(),
       const md.FencedCodeBlockSyntax(),
+      const GridTableSyntax(),
+      const DashTableSyntax(),
       const md.TableSyntax(),
+      const LineBlockSyntax(),
       if (blankLines) const _UnorderedListSyntax() else const md.UnorderedListWithCheckboxSyntax(),
       if (blankLines) const _OrderedListSyntax() else const md.OrderedListWithCheckboxSyntax(),
       const md.FootnoteDefSyntax(),
+      const DefinitionListSyntax(),
     ],
     inlineSyntaxes: [
       WikiLinkSyntax(),
+      BracketedSpanSyntax(),
+      CitationSyntax(),
       InlineMathSyntax(),
       HtmlCommentSyntax(),
       HtmlTagSyntax(),
@@ -100,7 +110,8 @@ ParsedNote parseMarkdown(String text, {bool encodeHtml = false, bool blankLines 
     extensionSet: md.ExtensionSet.none,
     encodeHtml: encodeHtml,
   );
-  final nodes = doc.parseLines(text.replaceAll('\r\n', '\n').split('\n'));
+  final nodes = doc.parseLines(pandocPreprocess(text.replaceAll('\r\n', '\n')).split('\n'));
+  applyPandocAttributes(nodes, encodeHtml: encodeHtml);
   final headings = <Heading>[];
   _prepare(nodes, headings, <String, int>{});
   return ParsedNote(nodes, headings);
@@ -114,7 +125,7 @@ String slugify(String text) => text
     .replaceAll(RegExp(r'[^\p{L}\p{N}\s_-]', unicode: true), '')
     .replaceAll(RegExp(r'\s'), '-');
 
-const _containers = {'blockquote', 'section', 'ol', 'ul', 'li'};
+const _containers = {'blockquote', 'section', 'ol', 'ul', 'li', 'div', 'dl', 'dd'};
 
 /// Gives headings their ids and puts anchors before headings, footnotes and
 /// the blocks with footnote references, which links scroll to.
@@ -125,7 +136,8 @@ void _prepare(List<md.Node> nodes, List<Heading> headings, Map<String, int> used
     final anchors = <String>[];
     if (RegExp(r'^h[1-6]$').hasMatch(node.tag)) {
       final text = node.textContent.trim();
-      var id = slugify(text);
+      // An id of its own ({#id}) or one from its text.
+      var id = node.attributes['id'] ?? slugify(text);
       final n = used[id];
       used[id] = (n ?? 0) + 1;
       if (n != null) id = '$id-$n';
@@ -140,7 +152,7 @@ void _prepare(List<md.Node> nodes, List<Heading> headings, Map<String, int> used
       continue;
     } else if (_containers.contains(node.tag)) {
       final children = node.children;
-      if (children != null && !(node.tag == 'li' && _isTight(children))) {
+      if (children != null && !((node.tag == 'li' || node.tag == 'dd') && _isTight(children))) {
         _prepare(children, headings, used);
         continue;
       }
@@ -157,7 +169,23 @@ void _prepare(List<md.Node> nodes, List<Heading> headings, Map<String, int> used
 bool _isTight(List<md.Node> children) =>
     children.every((c) => c is md.Text || (c is md.Element && !_blockTags.contains(c.tag)));
 
-const _blockTags = {'p', 'ul', 'ol', 'blockquote', 'pre', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'};
+const _blockTags = {
+  'p',
+  'ul',
+  'ol',
+  'blockquote',
+  'pre',
+  'table',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'hr',
+  'div',
+  'dl',
+};
 
 void _footnoteRefs(md.Node node, List<String> out) {
   if (node is! md.Element) return;
@@ -510,7 +538,7 @@ List<int> taskItems(String text) {
     if (f != null && (fence == null || (f[1]![0] == fence[0] && f[1]!.length >= fence.length))) {
       fence = fence == null ? f[1] : null;
     } else if (fence == null) {
-      final m = RegExp(r'^(\s*(?:>\s?)*(?:[-*+]|\d+[.)])\s+)\[[ xX]\]').firstMatch(line);
+      final m = RegExp(r'^(\s*(?:>\s?)*(?:[:~]\s+)?(?:[-*+]|\d+[.)]|\(@[\w-]*\))\s+)\[[ xX]\]').firstMatch(line);
       if (m != null) out.add(offset + m[1]!.length + 1);
     }
     offset += line.length + 1;

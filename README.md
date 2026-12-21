@@ -76,6 +76,17 @@ editable with any other tool.
   `[[_TOC_]]`), `==highlights==`, `~sub~` and `^super^`scripts, `:emoji:`,
   folded `<details>` and HTML like `<kbd>`, `<u>` and `<br>`. The front
   matter shows as a small table above the note.
+- **Pandoc's Markdown** — the preview and the export also understand
+  definition lists (`Term` then `:   Definition`), fenced divs (`::: warning`
+  … `:::`, shown as callouts for note, tip, important, warning, caution and
+  Quarto's `callout-…`; `::: columns` side by side), line blocks (`| …`),
+  grid, simple and multiline tables with captions (`Table: …`), attributes
+  (`# Heading {#id}`, ```` ```{.python} ````, `` `code`{.lang} ``,
+  `![](x.png){width=50%}`, `[text]{.smallcaps}`, `.underline`, `.mark`),
+  citations (`[see @key, p. 3]`, marked but kept as written, as there is no
+  bibliography), inline footnotes (`^[…]`) and example lists (`(@)`,
+  `(@label)`). Cells of grid tables show as text, with line breaks for their
+  list items and paragraphs.
 - **Export and print** — a note as one web page with its images inside, or
   printed (or saved as PDF from the print dialog), or as its Markdown file.
 - **Notes as you like them** — titles from the first heading (the default),

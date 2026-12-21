@@ -204,3 +204,15 @@ func TestFileNameSkipsImages(t *testing.T) {
 		t.Fatalf("image then text: %s", got)
 	}
 }
+
+func TestHeadingAttributesLeftOut(t *testing.T) {
+	if got := Describe("a.md", "# Intro {#start .big}\n\ntext", time.Time{}, Options{}).Title; got != "Intro" {
+		t.Errorf("title %q", got)
+	}
+	if got := Describe("a.md", "# Sets {a, b}\n", time.Time{}, Options{}).Title; got != "Sets {a, b}" {
+		t.Errorf("braces that are no attributes: %q", got)
+	}
+	if got := FileName("# Intro {-}\n", true, time.Time{}, ".md"); got != "intro.md" {
+		t.Errorf("file name %s", got)
+	}
+}

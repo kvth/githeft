@@ -124,36 +124,93 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
       _disposeRecognizers();
       final parsed = _parsed = parseMarkdown(widget.data, blankLines: true);
       _sortTables(parsed.nodes, 0);
+      _adapt(parsed.nodes, null);
       _checkbox = widget.checkboxOffset;
-      final styleSheet = noteStyleSheet(theme);
-      _children = MarkdownBuilder(
-        delegate: this,
-        selectable: false,
-        styleSheet: styleSheet,
-        imageDirectory: null,
-        imageBuilder: widget.imageBuilder,
-        checkboxBuilder: _checkboxWidget,
-        bulletBuilder: null,
-        builders: {
-          'hr': _Builder(build: (e, _, _) => _customBlock(e, parsed, styleSheet)),
-          'pre': _Builder(build: (e, _, _) => _codeBlock(e, styleSheet)),
-          'math': _Builder(build: (e, _, parent) => _inlineMath(e.attributes['tex']!, parent ?? styleSheet.p)),
-          'sup': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: true)),
-          'sub': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: false)),
-          'kbd': _Builder(build: (e, _, parent) => _key(e.textContent, parent ?? styleSheet.p, theme)),
-          _sortTag: _Builder(build: (e, _, _) => _sortButton(e, theme)),
-        },
-        paddingBuilders: const {},
-        fitContent: true,
-        listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.baseline,
-        onSelectionChanged: null,
-        onTapText: null,
-        contextMenuBuilder: null,
-        softLineBreak: false,
-      ).build(parsed.nodes);
+      _children = _build(parsed.nodes, parsed, noteStyleSheet(theme));
     }
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _children);
   }
+
+  /// The widgets of [nodes], a part of [parsed]; the divs and definition
+  /// lists in them build their insides by this too.
+  List<Widget> _build(List<md.Node> nodes, ParsedNote parsed, MarkdownStyleSheet styleSheet) {
+    final theme = Theme.of(context);
+    return MarkdownBuilder(
+      delegate: this,
+      selectable: false,
+      styleSheet: styleSheet,
+      imageDirectory: null,
+      imageBuilder: widget.imageBuilder,
+      checkboxBuilder: _checkboxWidget,
+      bulletBuilder: null,
+      builders: {
+        'hr': _Builder(build: (e, _, _) => _customBlock(e, parsed, styleSheet)),
+        'pre': _Builder(build: (e, _, _) => _codeBlock(e, styleSheet)),
+        'math': _Builder(build: (e, _, parent) => _inlineMath(e.attributes['tex']!, parent ?? styleSheet.p)),
+        'sup': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: true)),
+        'sub': _Builder(build: (e, _, parent) => _script(e, parent ?? styleSheet.p, up: false)),
+        'kbd': _Builder(build: (e, _, parent) => _key(e.textContent, parent ?? styleSheet.p, theme)),
+        _smallCapsTag: _Builder(build: (e, _, parent) => _smallCaps(e.textContent, parent ?? styleSheet.p)),
+        _sizedImageTag: _Builder(build: (e, _, _) => _sizedImage(e)),
+        _sortTag: _Builder(build: (e, _, _) => _sortButton(e, theme)),
+      },
+      paddingBuilders: const {},
+      fitContent: true,
+      listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.baseline,
+      onSelectionChanged: null,
+      onTapText: null,
+      contextMenuBuilder: null,
+      softLineBreak: false,
+    ).build(nodes);
+  }
+
+  static const _smallCapsTag = 'x-smallcaps', _sizedImageTag = 'x-img';
+
+  /// The elements of Pandoc's that flutter_markdown_plus does not know,
+  /// changed into what it shows: divs, definition lists and table captions
+  /// into blocks of our own (see [customBlock]) whose elements [_inside]
+  /// keeps, spans into the formatting their classes stand for, and images
+  /// with a width or height into [_sizedImageTag], with the [link] they
+  /// are in.
+  void _adapt(List<md.Node> nodes, String? link) {
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      if (node is! md.Element) continue;
+      final children = node.children;
+      if (children != null) _adapt(children, node.tag == 'a' ? node.attributes['href'] : link);
+      switch (node.tag) {
+        case 'div' || 'dl':
+          nodes[i] = customBlock(node.tag);
+          _inside[nodes[i] as md.Element] = node;
+        case 'table':
+          if (children?.firstOrNull case md.Element(tag: 'caption') && final caption) {
+            children!.removeAt(0);
+            final block = customBlock('caption');
+            _inside[block] = md.Element('p', caption.children);
+            nodes.insert(i++, block);
+          }
+        case 'span':
+          final classes = (node.attributes['class'] ?? '').split(' ');
+          final tag = classes.contains('underline')
+              ? 'u'
+              : classes.contains('mark') || classes.contains('highlight')
+              ? 'mark'
+              : classes.contains('smallcaps')
+              ? _smallCapsTag
+              : classes.contains('citation')
+              ? 'x-cite'
+              : null;
+          if (tag != null) nodes[i] = md.Element(tag, children)..attributes.addAll(node.attributes);
+        case 'img' when node.attributes.containsKey('width') || node.attributes.containsKey('height'):
+          nodes[i] = md.Element.empty(_sizedImageTag)
+            ..attributes.addAll(node.attributes)
+            ..attributes.addAll({'x-href': ?link});
+      }
+    }
+  }
+
+  /// The elements that blocks of our own stand for.
+  static final _inside = Expando<md.Element>();
 
   static const _sortTag = 'x-sort';
 
@@ -250,6 +307,18 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
     'math' => _DisplayMath(tex: e.attributes['tex']!, style: styleSheet.p),
     'toc' => _Toc(headings: parsed.headings, onTap: scrollTo),
     'details' => _details(e),
+    'div' => _div(_inside[e]!, parsed, styleSheet),
+    'dl' => _definitions(_inside[e]!, parsed, styleSheet),
+    'caption' => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _build(
+        [_inside[e]!],
+        parsed,
+        styleSheet.copyWith(
+          p: styleSheet.p?.copyWith(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+    ),
     'blank' => SizedBox(height: _blankHeight(int.parse(e.attributes['lines']!), styleSheet)),
     _ => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -268,6 +337,176 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
     final line = painter.height;
     painter.dispose();
     return lines * line + (lines - 1) * styleSheet.blockSpacing!;
+  }
+
+  /// A fenced div: a callout for the classes that stand for one (note,
+  /// tip, warning, …, also as Quarto's callout-note), columns side by side
+  /// for .columns, else just what is in it.
+  Widget _div(md.Element div, ParsedNote parsed, MarkdownStyleSheet styleSheet) {
+    final classes = (div.attributes['class'] ?? '').split(' ');
+    final inside = div.children ?? const <md.Node>[];
+    if (classes.contains('columns')) {
+      final columns = [
+        for (final c in inside)
+          if (c is md.Element && customKind(c) == 'div') _inside[c]!,
+      ];
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, c) in columns.indexed) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(
+              flex: double.tryParse((c.attributes['width'] ?? '').replaceAll('%', ''))?.round() ?? 1,
+              child: _div(c, parsed, styleSheet),
+            ),
+          ],
+        ],
+      );
+    }
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _build(inside, parsed, styleSheet),
+    );
+    final kind = classes.map((c) => c.replaceFirst('callout-', '')).where(_callouts.containsKey).firstOrNull;
+    if (kind == null) return body;
+    final theme = Theme.of(context);
+    final (icon, light, dark) = _callouts[kind]!;
+    final color = theme.brightness == Brightness.dark ? dark : light;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        border: Border(left: BorderSide(color: color, width: 4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  div.attributes['title'] ?? '${kind[0].toUpperCase()}${kind.substring(1)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          body,
+        ],
+      ),
+    );
+  }
+
+  /// The classes of divs shown as callouts: their icon and colour in the
+  /// light and the dark theme.
+  static const _callouts = {
+    'note': (Icons.info_outline, Color(0xFF0969DA), Color(0xFF4493F8)),
+    'info': (Icons.info_outline, Color(0xFF0969DA), Color(0xFF4493F8)),
+    'tip': (Icons.lightbulb_outline, Color(0xFF1A7F37), Color(0xFF3FB950)),
+    'hint': (Icons.lightbulb_outline, Color(0xFF1A7F37), Color(0xFF3FB950)),
+    'important': (Icons.feedback_outlined, Color(0xFF8250DF), Color(0xFFAB7DF8)),
+    'warning': (Icons.warning_amber, Color(0xFF9A6700), Color(0xFFD29922)),
+    'attention': (Icons.warning_amber, Color(0xFF9A6700), Color(0xFFD29922)),
+    'caution': (Icons.report_outlined, Color(0xFFCF222E), Color(0xFFF85149)),
+    'danger': (Icons.report_outlined, Color(0xFFCF222E), Color(0xFFF85149)),
+    'error': (Icons.report_outlined, Color(0xFFCF222E), Color(0xFFF85149)),
+  };
+
+  /// A definition list: the terms in bold, their definitions indented
+  /// below them.
+  Widget _definitions(md.Element dl, ParsedNote parsed, MarkdownStyleSheet styleSheet) {
+    final children = <Widget>[];
+    for (final node in dl.children ?? const <md.Node>[]) {
+      if (node is md.Element && node.tag == 'dt') {
+        if (children.isNotEmpty) children.add(SizedBox(height: styleSheet.blockSpacing));
+        children.addAll(
+          _build(
+            [
+              md.Element('p', [md.Element('strong', node.children)]),
+            ],
+            parsed,
+            styleSheet,
+          ),
+        );
+      } else if (node is md.Element && node.tag == 'dd') {
+        final inside = node.children ?? const <md.Node>[];
+        final blocks = inside.every((c) => c is md.Text || (c is md.Element && !_isBlock(c)))
+            ? [md.Element('p', inside)]
+            : inside;
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 24, top: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _build(blocks, parsed, styleSheet),
+            ),
+          ),
+        );
+      } else {
+        children.addAll(_build([node], parsed, styleSheet));
+      }
+    }
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+
+  static bool _isBlock(md.Element e) =>
+      const {'p', 'ul', 'ol', 'blockquote', 'pre', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'}.contains(e.tag);
+
+  /// An image with the width or height its attributes give: in pixels (or
+  /// other units) or as a share of the width.
+  Widget _sizedImage(md.Element e) {
+    final uri = Uri.tryParse(e.attributes['src'] ?? '');
+    final builder = widget.imageBuilder;
+    if (uri == null || builder == null) return const SizedBox.shrink();
+    Widget child = builder(uri, e.attributes['title'], e.attributes['alt']);
+    final width = _length(e.attributes['width']), height = _length(e.attributes['height']);
+    if (width case (final w, true)) {
+      child = FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: (w / 100).clamp(0.01, 1),
+        child: child,
+      );
+    } else if (width case (final w, false)) {
+      child = Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(width: w, child: child),
+      );
+    }
+    if (height case (final h, false)) {
+      child = ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: h),
+        child: child,
+      );
+    }
+    if (e.attributes['x-href'] case final href?) {
+      child = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: () => _tap(href), child: child),
+      );
+    }
+    return child;
+  }
+
+  /// A CSS length as logical pixels, or as a percentage when it ends in %.
+  static (double, bool)? _length(String? value) {
+    final m = RegExp(r'^\s*(\d+(?:\.\d+)?)\s*(px|%|in|cm|mm|em|pt)?\s*$').firstMatch(value ?? '');
+    if (m == null) return null;
+    final n = double.parse(m[1]!);
+    return switch (m[2]) {
+      '%' => (n, true),
+      'in' => (n * 96, false),
+      'cm' => (n * 96 / 2.54, false),
+      'mm' => (n * 96 / 25.4, false),
+      'em' => (n * 16, false),
+      'pt' => (n * 4 / 3, false),
+      _ => (n, false),
+    };
   }
 
   Widget _checkboxWidget(bool value) {
@@ -380,6 +619,7 @@ MarkdownStyleSheet noteStyleSheet(ThemeData theme) {
   );
   sheet.styles['u'] = const TextStyle(decoration: TextDecoration.underline);
   sheet.styles['small'] = TextStyle(fontSize: body.fontSize! * 0.85);
+  sheet.styles['x-cite'] = TextStyle(color: colors.secondary);
   return sheet;
 }
 
@@ -422,6 +662,20 @@ Widget _inlineMath(String tex, TextStyle? style) => Text.rich(
     ),
   ),
 );
+
+/// Small capitals: the lower case letters as smaller capitals.
+Widget _smallCaps(String text, TextStyle? style) {
+  final small = (style ?? const TextStyle()).copyWith(fontSize: (style?.fontSize ?? 14) * 0.8);
+  return Text.rich(
+    TextSpan(
+      style: style,
+      children: [
+        for (final m in RegExp(r'\p{Ll}+|\P{Ll}+', unicode: true).allMatches(text))
+          m[0]!.toUpperCase() != m[0] ? TextSpan(text: m[0]!.toUpperCase(), style: small) : TextSpan(text: m[0]),
+      ],
+    ),
+  );
+}
 
 Widget _key(String text, TextStyle? style, ThemeData theme) => Text.rich(
   WidgetSpan(

@@ -135,6 +135,137 @@ void main() {
     });
   });
 
+  group('pandoc', () {
+    /// The HTML without the line breaks between tags and the anchors.
+    String flat(String text) =>
+        html(text).replaceAll(RegExp(r'<hr x-kind="anchor"[^>]*/>'), '').replaceAll(RegExp(r'>\n+<'), '><').trim();
+
+    test('definition lists', () {
+      expect(
+        flat('Term\n:   Definition\n\nOther *term*\n~ One\n~ Two'),
+        '<dl><dt>Term</dt><dd>Definition</dd><dt>Other <em>term</em></dt><dd>One</dd><dd>Two</dd></dl>',
+      );
+      expect(
+        flat('Term\n\n:   First paragraph\n    goes on.\n\n    Second one.\n\nAfter'),
+        '<dl><dt>Term</dt><dd><p>First paragraph\ngoes on.</p><p>Second one.</p></dd></dl><p>After</p>',
+      );
+      expect(flat('A\n: one\nB\n: two'), '<dl><dt>A</dt><dd>one</dd><dt>B</dt><dd>two</dd></dl>');
+      // A term is one line; after a paragraph's it goes on.
+      expect(flat('one\ntwo\n: not a definition'), '<p>one\ntwo\n: not a definition</p>');
+      expect(flat('# Heading\n: no term'), '<h1 id="heading">Heading</h1><p>: no term</p>');
+    });
+
+    test('fenced divs', () {
+      expect(flat('::: warning\nCareful *now*.\n:::'), '<div class="warning"><p>Careful <em>now</em>.</p></div>');
+      expect(
+        flat('::: {#x .a .b title="T"}\n::: inner\nhi\n:::\n:::'),
+        '<div id="x" class="a b" title="T"><div class="inner"><p>hi</p></div></div>',
+      );
+      expect(flat('::: note\n```\n:::\n```\n:::'), '<div class="note"><pre><code>:::\n</code></pre></div>');
+      expect(flat('::: note\nnever closed'), '<p>::: note\nnever closed</p>');
+    });
+
+    test('line blocks', () {
+      expect(
+        flat('| The limerick\n|    indented\n| goes on\n  and on'),
+        '<p class="line-block">The limerick<br /><span>\u00a0\u00a0\u00a0</span>indented<br />\ngoes on and on</p>',
+      );
+    });
+
+    test('simple tables', () {
+      final t = flat(
+        '  Right     Left     Center     Default\n-------     ------ ----------   -------\n     12     12        12            12\n    123     123       123          123\n\nTable: Numbers.',
+      );
+      expect(
+        t,
+        startsWith(
+          '<table><caption>Numbers.</caption><thead><tr><th align="right">Right</th><th align="left">Left</th><th align="center">Center</th><th>Default</th></tr></thead>',
+        ),
+      );
+      expect(
+        t,
+        contains('<tr><td align="right">123</td><td align="left">123</td><td align="center">123</td><td>123</td></tr>'),
+      );
+      // One column under a heading is a heading.
+      expect(flat('Title\n-----\ntext'), '<h2 id="title">Title</h2><p>text</p>');
+    });
+
+    test('multiline tables', () {
+      final t = flat('''
+----------------------------------------------
+ Centered             Right Left
+  Header            Aligned Aligned
+----------- --------------- ------------------
+   First               12.0 Example of a
+                            row on lines.
+
+  Second                5.0 Another.
+----------------------------------------------
+''');
+      expect(
+        t,
+        contains(
+          '<th align="center">Centered\nHeader</th><th align="right">Right\nAligned</th><th align="left">Left\nAligned</th>',
+        ),
+      );
+      expect(t, contains('<td align="left">Example of a\nrow on lines.</td>'));
+      expect(t, contains('<td align="center">Second</td>'));
+    });
+
+    test('grid tables', () {
+      final t = flat('''
++---------+--------+-------------------+
+| Fruit   | Price  | Advantages        |
++=========+=======:+===================+
+| Bananas | 1.34   | - wrapped         |
+|         |        | - bright          |
++---------+--------+-------------------+
+| Oranges | 2.10   | sweet             |
++---------+--------+-------------------+
+''');
+      expect(t, contains('<thead><tr><th>Fruit</th><th align="right">Price</th><th>Advantages</th></tr></thead>'));
+      expect(t, contains('<td>- wrapped<br />\n- bright</td>'));
+      expect(t, contains('<td>Oranges</td>'));
+    });
+
+    test('attributes', () {
+      final note = parseMarkdown('# Intro {#start .big}\n\n[Go](#start)');
+      expect(note.headings.single.id, 'start');
+      expect(note.headings.single.text, 'Intro');
+      expect(flat('## Plain {-}'), '<h2 class="unnumbered" id="plain">Plain</h2>');
+      expect(flat('```{.python .numberLines}\nx\n```'), contains('<code class="language-python">'));
+      expect(
+        flat('`x = 1`{.python} and ![a](i.png){width=50%}'),
+        '<p><code class="python">x = 1</code> and <img src="i.png" alt="a" width="50%" style="width: 50%" /></p>',
+      );
+      expect(flat('[small]{.smallcaps} [plain]{}'), '<p><span class="smallcaps">small</span> <span>plain</span></p>');
+      expect(flat('A set {a, b}'), '<p>A set {a, b}</p>');
+    });
+
+    test('citations', () {
+      expect(
+        flat('As [see @doe99, p. 33; @smith04] shows.'),
+        '<p>As <span class="citation" data-cites="doe99 smith04">[see @doe99, p. 33; @smith04]</span> shows.</p>',
+      );
+      expect(flat('[mail me@example.com]'), isNot(contains('citation')));
+      expect(flat('[@doe](https://x.org)'), '<p><a href="https://x.org">@doe</a></p>');
+    });
+
+    test('inline footnotes', () {
+      final out = flat('Text.^[A note with *emphasis*\nover lines.] More^[Two].\n\n`^[code]`');
+      expect(out, contains('<a href="#fn-inline-note-1" id="fnref-inline-note-1">1</a>'));
+      expect(out, contains('A note with <em>emphasis</em> over lines.'));
+      expect(out, contains('<code>^[code]</code>'));
+      expect(out, contains('id="fn-inline-note-2"'));
+    });
+
+    test('example lists', () {
+      final out = flat('(@) First.\n(@good) Second.\n\nText\n\n(@) Third, after (@good).');
+      expect(out, '<ol><li>First.</li><li>Second.</li></ol><p>Text</p><ol start="3"><li>Third, after (2).</li></ol>');
+      expect(taskItems('(@) [ ] task\n: - [x] defined'), [5, 18]);
+    });
+  });
+
   group('tables', () {
     const table = '| a | b |\n|---|:-:|\n| 1 | 2 |';
 

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../markdown/pandoc.dart' show headingAttributes;
 import '../markdown/syntax.dart' show slugify, taskItems;
 import '../markdown/table_editing.dart';
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
@@ -894,8 +895,9 @@ class MarkdownController extends TextEditingController {
       } else if (fence == null) {
         final h = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$').firstMatch(line);
         if (h != null) {
-          final title = h.group(2)!.replaceAll(RegExp(r'[*_`~=]|\[\[|\]\]'), '').trim();
-          var id = slugify(title);
+          final (heading, ownId) = headingAttributes(h.group(2)!);
+          final title = heading.replaceAll(RegExp(r'[*_`~=]|\[\[|\]\]'), '').trim();
+          var id = ownId ?? slugify(title);
           final n = used[id];
           used[id] = (n ?? 0) + 1;
           if (n != null) id = '$id-$n';
