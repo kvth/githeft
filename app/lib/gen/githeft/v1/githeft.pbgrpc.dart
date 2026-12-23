@@ -288,7 +288,8 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$updateNoteMeta, request, options: options);
   }
 
-  /// Compares a note with another one, its conflict copy, line by line.
+  /// Compares a note with its conflict copy line by line, and with the
+  /// version both were edited from when that can be found.
   $grpc.ResponseFuture<$0.CompareNotesResponse> compareNotes(
     $0.CompareNotesRequest request, {
     $grpc.CallOptions? options,

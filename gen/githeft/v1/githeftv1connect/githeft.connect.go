@@ -234,7 +234,8 @@ type GitheftClient interface {
 	// the front matter (pinned: true, archived: true, color: red, type:
 	// Checklist), the pin and the type the way GitJournal writes them.
 	UpdateNoteMeta(context.Context, *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error)
-	// Compares a note with another one, its conflict copy, line by line.
+	// Compares a note with its conflict copy line by line, and with the
+	// version both were edited from when that can be found.
 	CompareNotes(context.Context, *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error)
 	// Saves the merged version of a note and deletes its conflict copy, in
 	// one commit.
@@ -1182,7 +1183,8 @@ type GitheftHandler interface {
 	// the front matter (pinned: true, archived: true, color: red, type:
 	// Checklist), the pin and the type the way GitJournal writes them.
 	UpdateNoteMeta(context.Context, *connect.Request[v1.UpdateNoteMetaRequest]) (*connect.Response[v1.Note], error)
-	// Compares a note with another one, its conflict copy, line by line.
+	// Compares a note with its conflict copy line by line, and with the
+	// version both were edited from when that can be found.
 	CompareNotes(context.Context, *connect.Request[v1.CompareNotesRequest]) (*connect.Response[v1.CompareNotesResponse], error)
 	// Saves the merged version of a note and deletes its conflict copy, in
 	// one commit.

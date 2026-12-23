@@ -263,17 +263,13 @@ func TestResolveConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kinds []string
-	for _, l := range cmp.Msg.Lines {
-		kinds = append(kinds, strings.TrimPrefix(l.Kind.String(), "DIFF_LINE_KIND_")+":"+l.Text)
+	// The copy was not made by the app, so there is no base: every
+	// difference is a conflict.
+	if kinds := chunkKinds(cmp.Msg); cmp.Msg.HasBase || !slices.Equal(kinds, []string{"SAME", "CONFLICT:mine|theirs", "SAME"}) {
+		t.Fatalf("chunks %v base=%v", kinds, cmp.Msg.HasBase)
 	}
-	for _, k := range kinds[:len(kinds)-5] {
-		if !strings.HasPrefix(k, "SAME:") {
-			t.Fatalf("front matter differs: %v", kinds)
-		}
-	}
-	if want := []string{"SAME:# A", "SAME:", "REMOVED:mine", "ADDED:theirs", "SAME:same"}; !slices.Equal(kinds[len(kinds)-5:], want) {
-		t.Fatalf("diff %v", kinds)
+	if same := cmp.Msg.Chunks[0].Ours; same[len(same)-2] != "# A" {
+		t.Fatalf("front matter differs: %v", same)
 	}
 	if _, err := c.ResolveConflict(ctx, connect.NewRequest(&v1.ResolveConflictRequest{NotebookId: nb.Id, Path: a, CopyPath: "other.md", Content: "x"})); err == nil {
 		t.Fatal("deleted a file that is no conflict copy")
@@ -287,6 +283,64 @@ func TestResolveConflict(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(nb.Path, cp)); !os.IsNotExist(err) {
 		t.Fatal("copy still there")
+	}
+}
+
+// chunkKinds describes the chunks of a comparison, the lines of those that
+// differ as ours|theirs.
+func chunkKinds(res *v1.CompareNotesResponse) []string {
+	var kinds []string
+	for _, c := range res.Chunks {
+		k := strings.TrimPrefix(c.Kind.String(), "CONFLICT_CHUNK_KIND_")
+		if c.Kind != v1.ConflictChunkKind_CONFLICT_CHUNK_KIND_SAME {
+			k += ":" + strings.Join(c.Ours, "/") + "|" + strings.Join(c.Theirs, "/")
+		}
+		kinds = append(kinds, k)
+	}
+	return kinds
+}
+
+// A note saved over a newer version gets a conflict copy whose commit names
+// the version the editor had, so the comparison tells which side changed
+// what.
+func TestCompareWithBase(t *testing.T) {
+	ctx := context.Background()
+	c, nb := localNotebook(t)
+	a := save(t, c, nb.Id, "", "# A\n\none\ntwo\nthree\nfour\nfive\n")
+	open, err := c.GetNote(ctx, connect.NewRequest(&v1.GetNoteRequest{NotebookId: nb.Id, Path: a}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another device changed the file meanwhile, and its tags.
+	full := filepath.Join(nb.Path, a)
+	theirs := strings.Replace(strings.Replace(open.Msg.Raw, "two\n", "two (theirs)\n", 1), "four\n", "4 theirs\n", 1)
+	theirs = strings.Replace(theirs, "---\n", "---\ntags: [x]\n", 1)
+	if err := os.WriteFile(full, []byte(theirs), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{
+		NotebookId: nb.Id, Path: a, Raw: true,
+		Content:      strings.Replace(strings.Replace(open.Msg.Raw, "four\n", "4 mine\n", 1), "five\n", "five (mine)\n", 1),
+		BaseRevision: open.Msg.Revision, BaseContent: open.Msg.Raw,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := saved.Msg.ConflictCopy
+	if cp == "" {
+		t.Fatal("no conflict copy")
+	}
+	cmp, err := c.CompareNotes(ctx, connect.NewRequest(&v1.CompareNotesRequest{NotebookId: nb.Id, Path: a, OtherPath: cp}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"SAME", "THEIRS:two|two (theirs)", "SAME", "CONFLICT:4 mine/five (mine)|4 theirs/five"}
+	if kinds := chunkKinds(cmp.Msg); !cmp.Msg.HasBase || !slices.Equal(kinds, want) {
+		t.Fatalf("chunks %v base=%v", kinds, cmp.Msg.HasBase)
+	}
+	// Theirs' tag is in both already.
+	if !slices.Contains(cmp.Msg.Chunks[0].Ours, "tags: [x]") {
+		t.Fatalf("tags not merged: %v", cmp.Msg.Chunks[0].Ours)
 	}
 }
 

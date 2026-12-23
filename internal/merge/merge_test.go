@@ -1,6 +1,10 @@
 package merge
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 func TestLines(t *testing.T) {
 	for _, c := range []struct {
@@ -24,5 +28,40 @@ func TestLines(t *testing.T) {
 		if ok != c.ok || (ok && got != c.want) {
 			t.Errorf("%s: got %q ok=%v, want %q ok=%v", c.name, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestChunks(t *testing.T) {
+	base := "a\nb\nc\nd\ne\n"
+	ours := "a\nB\nc\nd\nE1\n"
+	theirs := "a\nb\nc\nD\nE2\n"
+	var got []string
+	for _, c := range Chunks(base, ours, theirs) {
+		got = append(got, fmt.Sprintf("%d:%q|%q", c.Kind, strings.Join(c.Ours, ""), strings.Join(c.Theirs, "")))
+	}
+	want := []string{
+		fmt.Sprintf("%d:%q|%q", Same, "a\n", "a\n"),
+		fmt.Sprintf("%d:%q|%q", Ours, "B\n", "b\n"),
+		fmt.Sprintf("%d:%q|%q", Same, "c\n", "c\n"),
+		fmt.Sprintf("%d:%q|%q", Conflict, "d\nE1\n", "D\nE2\n"),
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestCompare(t *testing.T) {
+	var got []string
+	for _, c := range Compare("a\nb\nc\nd\n", "a\nB\nc\nd\ne\n") {
+		got = append(got, fmt.Sprintf("%d:%q|%q", c.Kind, strings.Join(c.Ours, ""), strings.Join(c.Theirs, "")))
+	}
+	want := []string{
+		fmt.Sprintf("%d:%q|%q", Same, "a\n", "a\n"),
+		fmt.Sprintf("%d:%q|%q", Conflict, "b\n", "B\n"),
+		fmt.Sprintf("%d:%q|%q", Same, "c\nd\n", "c\nd\n"),
+		fmt.Sprintf("%d:%q|%q", Conflict, "", "e\n"),
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

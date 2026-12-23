@@ -135,13 +135,66 @@ func TestMergeNote(t *testing.T) {
 	base := "---\nmodified: 2026-01-01T10:00:00\n---\n\nline 1\nline 2\nline 3\n"
 	ours := "---\nmodified: 2026-01-02T10:00:00\n---\n\nline 1 ours\nline 2\nline 3\n"
 	theirs := "---\nmodified: 2026-01-03T10:00:00\n---\n\nline 1\nline 2\nline 3 theirs\n"
-	got, ok := Merge(base, ours, theirs)
+	got, ok := Merge(base, ours, theirs, Options{})
 	want := "---\nmodified: 2026-01-03T10:00:00\n---\n\nline 1 ours\nline 2\nline 3 theirs\n"
 	if !ok || got != want {
 		t.Errorf("merge ok=%v\n%s", ok, got)
 	}
-	if _, ok := Merge(base, strings.Replace(base, "line 2", "A", 1), strings.Replace(base, "line 2", "B", 1)); ok {
+	if _, ok := Merge(base, strings.Replace(base, "line 2", "A", 1), strings.Replace(base, "line 2", "B", 1), Options{}); ok {
 		t.Error("conflicting edits merged")
+	}
+}
+
+func TestMergeFrontMatter(t *testing.T) {
+	base := "---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-01T10:00:00\ntags: [a, b]\n# about\ntitle: Old\n---\n\nbody\n"
+	for _, c := range []struct {
+		name, ours, theirs, want string
+		ok                       bool
+	}{
+		{
+			"tags both sides",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-02T10:00:00\ntags: [a, b, c]\n# about\ntitle: Old\n---\n\nbody\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-03T10:00:00\ntags:\n  - b\n  - d\n# about\ntitle: Old\n---\n\nbody\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-03T10:00:00\ntags: [b, c, d]\n# about\ntitle: Old\n---\n\nbody\n",
+			true,
+		},
+		{
+			"different keys, neighbouring lines",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-02T10:00:00\ntags: [a, b]\npinned: true\n# about\ntitle: Old\n---\n\nbody\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-03T10:00:00\ntags: [a, b]\n# about\ntitle: New\ncolor: red\n---\n\nbody\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-03T10:00:00\ntags: [a, b]\npinned: true\n# about\ntitle: New\ncolor: red\n---\n\nbody\n",
+			true,
+		},
+		{
+			"removed and unchanged",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-01T10:00:00\n# about\ntitle: Old\n---\n\nbody\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-01T10:00:00\ntags: [a, b]\n# about\ntitle: Old\n---\n\nbody 2\n",
+			"---\ncreated: 2026-01-01T10:00:00\nmodified: 2026-01-01T10:00:00\n# about\ntitle: Old\n---\n\nbody 2\n",
+			true,
+		},
+		{
+			"same key, different values",
+			strings.Replace(base, "title: Old", "title: Mine", 1),
+			strings.Replace(base, "title: Old", "title: Yours", 1),
+			"",
+			false,
+		},
+	} {
+		got, ok := Merge(base, c.ours, c.theirs, Options{})
+		if ok != c.ok || (ok && got != c.want) {
+			t.Errorf("%s: ok=%v\n%s\nwant\n%s", c.name, ok, got, c.want)
+		}
+	}
+	// A conflicting key leaves the others merged, so a comparison only
+	// shows that key.
+	o, th := Align(base,
+		strings.Replace(strings.Replace(base, "title: Old", "title: Mine", 1), "tags: [a, b]", "tags: [a, b, x]", 1),
+		strings.Replace(base, "title: Old", "title: Yours", 1), Options{})
+	if want := strings.Replace(base, "title: Old", "title: Yours", 1); th != strings.Replace(want, "tags: [a, b]", "tags: [a, b, x]", 1) {
+		t.Errorf("align: theirs\n%s", th)
+	}
+	if !strings.Contains(o, "title: Mine") {
+		t.Errorf("align: ours\n%s", o)
 	}
 }
 

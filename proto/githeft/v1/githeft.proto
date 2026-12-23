@@ -71,7 +71,8 @@ service Githeft {
   // the front matter (pinned: true, archived: true, color: red, type:
   // Checklist), the pin and the type the way GitJournal writes them.
   rpc UpdateNoteMeta(UpdateNoteMetaRequest) returns (Note);
-  // Compares a note with another one, its conflict copy, line by line.
+  // Compares a note with its conflict copy line by line, and with the
+  // version both were edited from when that can be found.
   rpc CompareNotes(CompareNotesRequest) returns (CompareNotesResponse);
   // Saves the merged version of a note and deletes its conflict copy, in
   // one commit.
@@ -1039,10 +1040,35 @@ message CompareNotesRequest {
 }
 
 message CompareNotesResponse {
-  // Every line: SAME in both, REMOVED only in path, ADDED only in
-  // other_path. Line numbers count in path (old_line) and other_path
-  // (new_line).
-  repeated DiffLine lines = 1;
+  reserved 1;
+  // Both files in order, cut into the lines they share and the places they
+  // differ. Front matter keys only one side changed, tags each side added
+  // or removed and the later modified date are already in both.
+  repeated ConflictChunk chunks = 2;
+  // The version both were edited from was found, so the chunks tell which
+  // side changed what. Without it every difference is a conflict.
+  bool has_base = 3;
+}
+
+enum ConflictChunkKind {
+  CONFLICT_CHUNK_KIND_UNSPECIFIED = 0;
+  // Lines both have.
+  CONFLICT_CHUNK_KIND_SAME = 1;
+  // Only the note (path) changed these lines.
+  CONFLICT_CHUNK_KIND_OURS = 2;
+  // Only the other version (other_path) changed them.
+  CONFLICT_CHUNK_KIND_THEIRS = 3;
+  // Both changed them differently, or no base is known.
+  CONFLICT_CHUNK_KIND_CONFLICT = 4;
+}
+
+message ConflictChunk {
+  ConflictChunkKind kind = 1;
+  // Lines without their line breaks: the base's (with has_base), the
+  // note's and the other version's. SAME chunks have them in ours.
+  repeated string base = 2;
+  repeated string ours = 3;
+  repeated string theirs = 4;
 }
 
 message ResolveConflictRequest {

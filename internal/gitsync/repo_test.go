@@ -113,6 +113,15 @@ func TestSyncConflictKeepsBothVersions(t *testing.T) {
 	if got := a.read(res.Conflicts[0]); got != "line 2 from a\n" {
 		t.Errorf("conflict copy not synced: %q", got)
 	}
+	// Both devices find what the two versions started from.
+	for _, d := range []*device{a, b} {
+		if base, ok := d.repo.ConflictBase(res.Conflicts[0], "note.md"); !ok || !strings.Contains(string(base), "line 4") {
+			t.Errorf("%s: base %q %v", d.repo.Path, base, ok)
+		}
+	}
+	if _, ok := a.repo.ConflictBase("other.md", "note.md"); ok {
+		t.Error("base of a file that was there from the start")
+	}
 }
 
 func TestSyncDeleteAgainstEditKeepsEdit(t *testing.T) {

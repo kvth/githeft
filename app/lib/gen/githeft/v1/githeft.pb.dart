@@ -8346,10 +8346,12 @@ class CompareNotesRequest extends $pb.GeneratedMessage {
 
 class CompareNotesResponse extends $pb.GeneratedMessage {
   factory CompareNotesResponse({
-    $core.Iterable<DiffLine>? lines,
+    $core.Iterable<ConflictChunk>? chunks,
+    $core.bool? hasBase,
   }) {
     final result = CompareNotesResponse._();
-    if (lines != null) result.lines.addAll(lines);
+    if (chunks != null) result.chunks.addAll(chunks);
+    if (hasBase != null) result.hasBase = hasBase;
     return result;
   }
 
@@ -8366,8 +8368,9 @@ class CompareNotesResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'CompareNotesResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
       createEmptyInstance: CompareNotesResponse.$_createMessage)
-    ..pPM<DiffLine>(1, _omitFieldNames ? '' : 'lines',
-        subBuilder: DiffLine.$_createMessage)
+    ..pPM<ConflictChunk>(2, _omitFieldNames ? '' : 'chunks',
+        subBuilder: ConflictChunk.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'hasBase')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8393,11 +8396,100 @@ class CompareNotesResponse extends $pb.GeneratedMessage {
           CompareNotesResponse.$_createMessage);
   static CompareNotesResponse? _defaultInstance;
 
-  /// Every line: SAME in both, REMOVED only in path, ADDED only in
-  /// other_path. Line numbers count in path (old_line) and other_path
-  /// (new_line).
+  /// Both files in order, cut into the lines they share and the places they
+  /// differ. Front matter keys only one side changed, tags each side added
+  /// or removed and the later modified date are already in both.
+  @$pb.TagNumber(2)
+  $pb.PbList<ConflictChunk> get chunks => $_getList(0);
+
+  /// The version both were edited from was found, so the chunks tell which
+  /// side changed what. Without it every difference is a conflict.
+  @$pb.TagNumber(3)
+  $core.bool get hasBase => $_getBF(1);
+  @$pb.TagNumber(3)
+  set hasBase($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHasBase() => $_has(1);
+  @$pb.TagNumber(3)
+  void clearHasBase() => $_clearField(3);
+}
+
+class ConflictChunk extends $pb.GeneratedMessage {
+  factory ConflictChunk({
+    ConflictChunkKind? kind,
+    $core.Iterable<$core.String>? base,
+    $core.Iterable<$core.String>? ours,
+    $core.Iterable<$core.String>? theirs,
+  }) {
+    final result = ConflictChunk._();
+    if (kind != null) result.kind = kind;
+    if (base != null) result.base.addAll(base);
+    if (ours != null) result.ours.addAll(ours);
+    if (theirs != null) result.theirs.addAll(theirs);
+    return result;
+  }
+
+  ConflictChunk._();
+
+  factory ConflictChunk.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConflictChunk()..mergeFromBuffer(data, registry);
+  factory ConflictChunk.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConflictChunk()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConflictChunk',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ConflictChunk.$_createMessage)
+    ..aE<ConflictChunkKind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: ConflictChunkKind.values)
+    ..pPS(2, _omitFieldNames ? '' : 'base')
+    ..pPS(3, _omitFieldNames ? '' : 'ours')
+    ..pPS(4, _omitFieldNames ? '' : 'theirs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConflictChunk clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConflictChunk copyWith(void Function(ConflictChunk) updates) =>
+      super.copyWith((message) => updates(message as ConflictChunk))
+          as ConflictChunk;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ConflictChunk() / ConflictChunk.new instead')
+  static ConflictChunk create() => ConflictChunk._();
+  static $pb.GeneratedMessage $_createMessage() => ConflictChunk._();
+  @$core.override
+  ConflictChunk createEmptyInstance() => ConflictChunk._();
+  @$core.pragma('dart2js:noInline')
+  static ConflictChunk getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ConflictChunk>(
+          ConflictChunk.$_createMessage);
+  static ConflictChunk? _defaultInstance;
+
   @$pb.TagNumber(1)
-  $pb.PbList<DiffLine> get lines => $_getList(0);
+  ConflictChunkKind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(ConflictChunkKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// Lines without their line breaks: the base's (with has_base), the
+  /// note's and the other version's. SAME chunks have them in ours.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get base => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get ours => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get theirs => $_getList(3);
 }
 
 class ResolveConflictRequest extends $pb.GeneratedMessage {

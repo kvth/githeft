@@ -25,13 +25,17 @@ editable with any other tool.
   (the same line-by-line merge as syncing) and delete them here or on the
   remote. Switching commits the changes to the branch they were made on.
 - **No lost edits** — when two devices changed the same note, the edits are
-  merged line by line. If they touch the same lines, your version stays and
-  the other becomes a conflict copy (`note.conflict-<time>.md`) next to it. A
-  note deleted on one device and edited on the other is kept. The same
-  happens when a sync changes a note that is open in the editor. Conflict
-  copies, and notes with git conflict markers, open side by side with the
-  note: tick the lines to keep from each version, or keep one of them, and
-  the copy is deleted.
+  merged: the front matter key by key (tags each side added or removed, the
+  later modified date), the rest line by line. If they touch the same lines,
+  your version stays and the other becomes a conflict copy
+  (`note.conflict-<time>.md`) next to it. A note deleted on one device and
+  edited on the other is kept. The same happens when a sync changes a note
+  that is open in the editor. Conflict copies, and notes with git conflict
+  markers, open side by side with the note, the changed words marked. The
+  version both were edited from is looked up in the history, so what only
+  one side changed is picked already and only real conflicts are left: tick
+  the lines to keep from each version, or keep one of them, and the copy is
+  deleted.
 - **Editor** with Markdown highlighting, toolbar, list continuation, preview
   (beside the text on wide screens), tags (in the front matter only; a
   `#word` in the text is no tag) and editing of the whole file including front

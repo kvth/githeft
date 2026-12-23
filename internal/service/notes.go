@@ -498,7 +498,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 		if m.Raw {
 			theirs = current.Raw
 		}
-		if merged, okMerge := notes.Merge(m.BaseContent, content, theirs); okMerge {
+		if merged, okMerge := notes.Merge(m.BaseContent, content, theirs, settings.options(rel)); okMerge {
 			content = merged
 		} else {
 			ext := path.Ext(rel)
@@ -506,7 +506,7 @@ func (s *Service) SaveNote(ctx context.Context, req *connect.Request[v1.SaveNote
 			if err := writeFile(nb.Path, copyRel, data); err != nil {
 				return nil, err
 			}
-			if err := b.repo.Commit("Added conflict copy "+copyRel, author, copyRel); err != nil {
+			if err := b.repo.Commit(conflictCommit(b, copyRel, rel, m.BaseRevision), author, copyRel); err != nil {
 				return nil, err
 			}
 			res.ConflictCopy = copyRel

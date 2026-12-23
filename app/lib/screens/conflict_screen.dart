@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -7,24 +10,39 @@ import '../widgets/note_actions.dart';
 import 'editor_screen.dart';
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 
+/// Who changed a place where the versions differ: nobody (the lines are
+/// the same), only the note, only the other version, or both.
+enum _Kind { same, mine, theirs, conflict }
+
 /// Lines both versions have, or a place where they differ.
 class _Segment {
-  _Segment.same(this.mine) : theirs = const [], conflict = false;
-  _Segment.conflict(this.mine, this.theirs) : conflict = true {
-    useMine = List.filled(mine.length, true);
-    useTheirs = List.filled(theirs.length, false);
+  _Segment.same(this.mine) : theirs = const [], kind = _Kind.same;
+  _Segment(this.kind, this.mine, this.theirs) {
+    // What only one side changed is that side's; conflicts start with mine.
+    useMine = List.filled(mine.length, kind != _Kind.theirs);
+    useTheirs = List.filled(theirs.length, kind == _Kind.theirs);
+    final parts = _changedParts(mine, theirs);
+    mineChanges = parts.$1;
+    theirsChanges = parts.$2;
   }
 
+  final _Kind kind;
   final List<String> mine, theirs;
-  final bool conflict;
+
+  bool get conflict => kind == _Kind.conflict;
+  bool get differs => kind != _Kind.same;
 
   /// Which lines of each side go into the result.
   List<bool> useMine = const [], useTheirs = const [];
 
+  /// The parts of each line the other side does not have, as [start, end)
+  /// offsets; empty when the sides have too little in common to tell.
+  List<List<(int, int)>> mineChanges = const [], theirsChanges = const [];
+
   /// Unchanged lines are folded away when there are many.
   bool unfolded = false;
 
-  List<String> get result => conflict
+  List<String> get result => differs
       ? [
           for (var i = 0; i < mine.length; i++)
             if (useMine[i]) mine[i],
@@ -37,6 +55,69 @@ class _Segment {
     useMine = List.filled(this.mine.length, mine);
     useTheirs = List.filled(this.theirs.length, theirs);
   }
+}
+
+final _token = RegExp(r'\w+|\s+|.', unicode: true);
+
+/// Compares two runs of lines word by word and returns, for each line, the
+/// parts the other run does not have. Nothing is marked when one run is
+/// empty, they share no word, or they are too long to compare.
+(List<List<(int, int)>>, List<List<(int, int)>>) _changedParts(List<String> a, List<String> b) {
+  List<List<(int, int)>> none(List<String> lines) => [for (final _ in lines) const []];
+  // Tokens with their line and offset; a line break is a token too.
+  List<(int, int, String)> tokens(List<String> lines) => [
+    for (var i = 0; i < lines.length; i++) ...[
+      if (i > 0) (i, -1, '\n'),
+      for (final m in _token.allMatches(lines[i])) (i, m.start, m[0]!),
+    ],
+  ];
+  final ta = tokens(a), tb = tokens(b);
+  final n = ta.length, m = tb.length;
+  if (n == 0 || m == 0 || n * m > 250000) return (none(a), none(b));
+
+  // Longest common subsequence of the tokens.
+  final w = m + 1;
+  final lcs = Uint32List((n + 1) * w);
+  for (var i = n - 1; i >= 0; i--) {
+    for (var j = m - 1; j >= 0; j--) {
+      lcs[i * w + j] = ta[i].$3 == tb[j].$3
+          ? lcs[(i + 1) * w + j + 1] + 1
+          : max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+    }
+  }
+  final keptA = List.filled(n, false), keptB = List.filled(m, false);
+  var shared = false;
+  for (var i = 0, j = 0; i < n && j < m;) {
+    if (ta[i].$3 == tb[j].$3) {
+      keptA[i] = keptB[j] = true;
+      shared |= ta[i].$3.trim().isNotEmpty;
+      i++;
+      j++;
+    } else if (lcs[(i + 1) * w + j] >= lcs[i * w + j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  if (!shared) return (none(a), none(b));
+
+  List<List<(int, int)>> ranges(List<String> lines, List<(int, int, String)> t, List<bool> kept) {
+    final out = [for (final _ in lines) <(int, int)>[]];
+    for (var k = 0; k < t.length; k++) {
+      final (line, start, text) = t[k];
+      if (kept[k] || start < 0 || text.trim().isEmpty) continue;
+      final r = out[line];
+      // Changes only a space apart are one; spaces alone are not marked.
+      if (r.isNotEmpty && lines[line].substring(r.last.$2, start).trim().isEmpty) {
+        r.last = (r.last.$1, start + text.length);
+      } else {
+        r.add((start, start + text.length));
+      }
+    }
+    return out;
+  }
+
+  return (ranges(a, ta, keptA), ranges(b, tb, keptB));
 }
 
 /// Splits a file with git conflict markers into what both sides have and
@@ -63,7 +144,7 @@ List<_Segment> _parseMarkers(List<String> lines) {
     // diff3 style: the base version between ||||||| and =======.
     final base = ours.indexWhere((l) => l.startsWith('|||||||'));
     if (base >= 0) ours = ours.sublist(0, base);
-    out.add(_Segment.conflict(ours, lines.sublist(mid + 1, end)));
+    out.add(_Segment(_Kind.conflict, ours, lines.sublist(mid + 1, end)));
     i = end + 1;
   }
   if (same.isNotEmpty) out.add(_Segment.same(same));
@@ -89,6 +170,10 @@ class _ConflictScreenState extends State<ConflictScreen> {
   String _note = '', _copy = '';
   List<_Segment> _segments = [];
   bool _trailingNewline = true;
+
+  /// Whether the version both were edited from is known, so that what only
+  /// one of them changed is told apart from conflicts.
+  bool _hasBase = false;
   bool _loading = true, _saving = false;
   String? _error;
 
@@ -122,9 +207,10 @@ class _ConflictScreenState extends State<ConflictScreen> {
             : await state.api.getNote(GetNoteRequest(notebookId: id, path: _note));
         _trailingNewline = note.raw.endsWith('\n');
         final res = await state.api.compareNotes(CompareNotesRequest(notebookId: id, path: _note, otherPath: _copy));
-        _segments = _group(res.lines);
+        _segments = [for (final c in res.chunks) _segmentOf(c)];
+        _hasBase = res.hasBase;
       }
-      if (!_segments.any((s) => s.conflict)) {
+      if (!_segments.any((s) => s.differs)) {
         _error = _copy.isEmpty
             ? 'This note has no conflict markers (<<<<<<< … >>>>>>>) left.'
             : 'The note and its conflict copy are the same. Delete the copy to finish.';
@@ -135,33 +221,12 @@ class _ConflictScreenState extends State<ConflictScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  List<_Segment> _group(List<DiffLine> lines) {
-    final out = <_Segment>[];
-    var same = <String>[], mine = <String>[], theirs = <String>[];
-    void flush() {
-      if (same.isNotEmpty) out.add(_Segment.same(same));
-      if (mine.isNotEmpty || theirs.isNotEmpty) out.add(_Segment.conflict(mine, theirs));
-      same = [];
-      mine = [];
-      theirs = [];
-    }
-
-    for (final l in lines) {
-      switch (l.kind) {
-        case DiffLineKind.DIFF_LINE_KIND_REMOVED:
-          if (same.isNotEmpty) flush();
-          mine.add(l.text);
-        case DiffLineKind.DIFF_LINE_KIND_ADDED:
-          if (same.isNotEmpty) flush();
-          theirs.add(l.text);
-        default:
-          if (mine.isNotEmpty || theirs.isNotEmpty) flush();
-          same.add(l.text);
-      }
-    }
-    flush();
-    return out;
-  }
+  static _Segment _segmentOf(ConflictChunk c) => switch (c.kind) {
+    ConflictChunkKind.CONFLICT_CHUNK_KIND_SAME => _Segment.same(c.ours),
+    ConflictChunkKind.CONFLICT_CHUNK_KIND_OURS => _Segment(_Kind.mine, c.ours, c.theirs),
+    ConflictChunkKind.CONFLICT_CHUNK_KIND_THEIRS => _Segment(_Kind.theirs, c.ours, c.theirs),
+    _ => _Segment(_Kind.conflict, c.ours, c.theirs),
+  };
 
   String get _result {
     final text = [for (final s in _segments) ...s.result].join('\n');
@@ -193,9 +258,11 @@ class _ConflictScreenState extends State<ConflictScreen> {
     }
   }
 
-  void _useAll({required bool mine, required bool theirs}) {
+  /// Picks the same side in every conflict, or with [onlyConflicts] false
+  /// everywhere the versions differ.
+  void _useAll({required bool mine, required bool theirs, bool onlyConflicts = true}) {
     setState(() {
-      for (final s in _segments.where((s) => s.conflict)) {
+      for (final s in _segments.where((s) => onlyConflicts ? s.conflict : s.differs)) {
         s.use(mine: mine, theirs: theirs);
       }
     });
@@ -265,12 +332,15 @@ class _ConflictScreenState extends State<ConflictScreen> {
               },
               itemBuilder: (_) => [
                 if (_error == null) ...[
-                  const PopupMenuItem(value: 'mine', child: Text('Pick the note everywhere')),
-                  if (_copy.isNotEmpty) const PopupMenuItem(value: 'theirs', child: Text('Pick the copy everywhere')),
-                  if (_copy.isEmpty)
-                    const PopupMenuItem(value: 'theirs', child: Text('Pick the other side everywhere')),
-                  const PopupMenuItem(value: 'both', child: Text('Pick both everywhere')),
-                  const PopupMenuDivider(),
+                  if (conflicts > 0) ...[
+                    const PopupMenuItem(value: 'mine', child: Text('Pick the note in every conflict')),
+                    if (_copy.isNotEmpty)
+                      const PopupMenuItem(value: 'theirs', child: Text('Pick the copy in every conflict')),
+                    if (_copy.isEmpty)
+                      const PopupMenuItem(value: 'theirs', child: Text('Pick the other side in every conflict')),
+                    const PopupMenuItem(value: 'both', child: Text('Pick both in every conflict')),
+                    const PopupMenuDivider(),
+                  ],
                 ],
                 const PopupMenuItem(value: 'note', child: Text('Edit the note')),
                 if (_copy.isNotEmpty) const PopupMenuItem(value: 'copy', child: Text('Edit the conflict copy')),
@@ -308,17 +378,9 @@ class _ConflictScreenState extends State<ConflictScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                    child: Text(
-                      _copy.isEmpty
-                          ? '$conflicts ${conflicts == 1 ? 'place' : 'places'} where the merged versions differ. '
-                                'Tick the lines to keep; saving removes the conflict markers.'
-                          : '$conflicts ${conflicts == 1 ? 'place' : 'places'} where the note and its conflict copy '
-                                '(${p.posix.basename(_copy)}) differ. Tick the lines to keep; saving puts them into '
-                                'the note and deletes the copy.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    child: Text(_intro(conflicts), style: theme.textTheme.bodyMedium),
                   ),
-                  for (final s in _segments) s.conflict ? _hunk(s, wide: box.maxWidth >= 760) : _same(s),
+                  for (final s in _segments) s.differs ? _hunk(s, wide: box.maxWidth >= 760) : _same(s),
                 ],
               ),
             ),
@@ -336,7 +398,7 @@ class _ConflictScreenState extends State<ConflictScreen> {
                       onPressed: _saving
                           ? null
                           : () {
-                              _useAll(mine: true, theirs: false);
+                              _useAll(mine: true, theirs: false, onlyConflicts: false);
                               _save(_result, _copy.isEmpty ? 'Kept your side' : 'Kept the note, deleted the copy');
                             },
                       child: Text(_copy.isEmpty ? 'Keep my side' : 'Keep the note'),
@@ -346,7 +408,7 @@ class _ConflictScreenState extends State<ConflictScreen> {
                         onPressed: _saving
                             ? null
                             : () {
-                                _useAll(mine: false, theirs: true);
+                                _useAll(mine: false, theirs: true, onlyConflicts: false);
                                 _save(_result, 'Took the conflict copy into the note');
                               },
                         child: const Text('Keep the copy'),
@@ -360,6 +422,28 @@ class _ConflictScreenState extends State<ConflictScreen> {
               ),
             ),
     );
+  }
+
+  /// What the screen shows and what saving does.
+  String _intro(int conflicts) {
+    final merged = _segments.where((s) => s.differs && !s.conflict).length;
+    String places(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+    final parts = <String>[
+      if (_copy.isEmpty)
+        '${places(conflicts, 'place', 'places')} where the merged versions differ.'
+      else if (conflicts > 0)
+        '${places(conflicts, 'conflict', 'conflicts')} between the note and its conflict copy (${p.posix.basename(_copy)}).'
+      else
+        'No conflicts between the note and its conflict copy (${p.posix.basename(_copy)}).',
+      if (merged > 0)
+        '${places(merged, 'change', 'changes')} only one of them made ${merged == 1 ? 'is' : 'are'} picked already.'
+      else if (_copy.isNotEmpty && !_hasBase)
+        'The version both were edited from is unknown, so every difference shows as a conflict.',
+      _copy.isEmpty
+          ? 'Tick the lines to keep; saving removes the conflict markers.'
+          : 'Tick the lines to keep; saving puts them into the note and deletes the copy.',
+    ];
+    return parts.join(' ');
   }
 
   static const _mono = TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 13, height: 1.35);
@@ -401,13 +485,21 @@ class _ConflictScreenState extends State<ConflictScreen> {
   Widget _hunk(_Segment s, {required bool wide}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    Widget side({required String title, required List<String> lines, required List<bool> use, required Color tint}) {
+    Widget side({
+      required String title,
+      required List<String> lines,
+      required List<bool> use,
+      required List<List<(int, int)>> changes,
+      required Color tint,
+      bool unchanged = false,
+    }) {
       final all = use.isNotEmpty && use.every((u) => u);
+      // The side that kept the old lines steps back.
       return Container(
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.18),
+          color: tint.withValues(alpha: unchanged ? 0.06 : 0.18),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: tint.withValues(alpha: 0.5)),
+          border: Border.all(color: tint.withValues(alpha: unchanged ? 0.25 : 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -416,7 +508,21 @@ class _ConflictScreenState extends State<ConflictScreen> {
               padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
               child: Row(
                 children: [
-                  Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: title,
+                        children: [
+                          if (unchanged)
+                            TextSpan(
+                              text: ' · unchanged',
+                              style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.normal),
+                            ),
+                        ],
+                      ),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
                   if (lines.isNotEmpty)
                     TextButton(
                       onPressed: () => setState(() => use.fillRange(0, use.length, !all)),
@@ -444,12 +550,12 @@ class _ConflictScreenState extends State<ConflictScreen> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 10, right: 12, bottom: 6),
-                        child: Text(
-                          lines[i].isEmpty ? '(empty line)' : lines[i],
-                          style: lines[i].isEmpty
-                              ? _mono.copyWith(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic)
-                              : _mono,
-                        ),
+                        child: lines[i].isEmpty
+                            ? Text(
+                                '(empty line)',
+                                style: _mono.copyWith(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic),
+                              )
+                            : Text.rich(_marked(lines[i], changes[i], tint), style: _mono),
                       ),
                     ),
                   ],
@@ -460,27 +566,78 @@ class _ConflictScreenState extends State<ConflictScreen> {
       );
     }
 
-    final mine = side(title: _copy.isEmpty ? 'My side' : 'Note', lines: s.mine, use: s.useMine, tint: colors.primary);
+    final mine = side(
+      title: _copy.isEmpty ? 'My side' : 'Note',
+      lines: s.mine,
+      use: s.useMine,
+      changes: s.mineChanges,
+      tint: colors.primary,
+      unchanged: s.kind == _Kind.theirs,
+    );
     final theirs = side(
       title: _copy.isEmpty ? 'Other side' : _copyLabel,
       lines: s.theirs,
       use: s.useTheirs,
+      changes: s.theirsChanges,
       tint: colors.tertiary,
+      unchanged: s.kind == _Kind.mine,
     );
+    final sides = wide
+        ? IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: mine),
+                const SizedBox(width: 8),
+                Expanded(child: theirs),
+              ],
+            ),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [mine, const SizedBox(height: 6), theirs]);
+    if (s.conflict) return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: sides);
+    // What only one side changed comes with a note that it is picked.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: wide
-          ? IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: mine),
-                  const SizedBox(width: 8),
-                  Expanded(child: theirs),
-                ],
-              ),
-            )
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [mine, const SizedBox(height: 6), theirs]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+            child: Row(
+              children: [
+                Icon(Icons.call_merge, size: 16, color: colors.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    s.kind == _Kind.mine
+                        ? 'Only the note changed this'
+                        : _copy.isEmpty
+                        ? 'Only the other side changed this'
+                        : 'Only the copy changed this',
+                    style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          sides,
+        ],
+      ),
     );
+  }
+
+  /// A line with the parts the other side does not have marked.
+  static TextSpan _marked(String line, List<(int, int)> changes, Color tint) {
+    if (changes.isEmpty) return TextSpan(text: line);
+    final mark = TextStyle(backgroundColor: tint.withValues(alpha: 0.4));
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final (start, end) in changes) {
+      if (start > at) spans.add(TextSpan(text: line.substring(at, start)));
+      spans.add(TextSpan(text: line.substring(start, end), style: mark));
+      at = end;
+    }
+    if (at < line.length) spans.add(TextSpan(text: line.substring(at)));
+    return TextSpan(children: spans);
   }
 }

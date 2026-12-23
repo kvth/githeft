@@ -17,19 +17,69 @@ func Lines(base, ours, theirs string) (merged string, ok bool) {
 	if ours == base {
 		return theirs, true
 	}
+	var out strings.Builder
+	for _, c := range Chunks(base, ours, theirs) {
+		switch c.Kind {
+		case Conflict:
+			return "", false
+		case Theirs:
+			write(&out, c.Theirs)
+		default:
+			write(&out, c.Ours)
+		}
+	}
+	return out.String(), true
+}
+
+// Kind tells which side changed a chunk.
+type Kind int
+
+const (
+	// Same: ours and theirs have the same lines, changed or not.
+	Same Kind = iota
+	// Ours: only ours changed the lines.
+	Ours
+	// Theirs: only theirs changed the lines.
+	Theirs
+	// Conflict: both changed them, differently.
+	Conflict
+)
+
+// Chunk is a run of lines of the three versions, each line keeping its
+// "\n". Same chunks have the lines in Ours (and Theirs).
+type Chunk struct {
+	Kind               Kind
+	Base, Ours, Theirs []string
+}
+
+// Chunks splits ours and theirs, both edited from base, into the lines they
+// share and the places one or both of them changed, in order.
+func Chunks(base, ours, theirs string) []Chunk {
 	b, o, t := split(base), split(ours), split(theirs)
 	mo, mt := match(b, o), match(b, t)
 
-	var out strings.Builder
+	var out []Chunk
+	add := func(c Chunk) {
+		if n := len(out); n > 0 && c.Kind == Same && out[n-1].Kind == Same {
+			out[n-1].Base = append(out[n-1].Base, c.Base...)
+			out[n-1].Ours = append(out[n-1].Ours, c.Ours...)
+			out[n-1].Theirs = append(out[n-1].Theirs, c.Theirs...)
+			return
+		}
+		out = append(out, c)
+	}
 	i, j, k := 0, 0, 0
 	for {
 		// Lines all three agree on.
+		i0, j0, k0 := i, j, k
 		for i < len(b) && mo[i] == j && mt[i] == k {
-			out.WriteString(b[i])
 			i, j, k = i+1, j+1, k+1
 		}
+		if i > i0 {
+			add(Chunk{Kind: Same, Base: b[i0:i], Ours: o[j0:j], Theirs: t[k0:k]})
+		}
 		if i == len(b) && j == len(o) && k == len(t) {
-			return out.String(), true
+			return out
 		}
 		// The next base line both sides kept ends the changed chunk.
 		i2 := i
@@ -40,17 +90,51 @@ func Lines(base, ours, theirs string) (merged string, ok bool) {
 		if i2 < len(b) {
 			j2, k2 = mo[i2], mt[i2]
 		}
-		bc, oc, tc := b[i:i2], o[j:j2], t[k:k2]
+		c := Chunk{Base: b[i:i2], Ours: o[j:j2], Theirs: t[k:k2]}
 		switch {
-		case equal(oc, bc):
-			write(&out, tc)
-		case equal(tc, bc), equal(oc, tc):
-			write(&out, oc)
+		case equal(c.Ours, c.Theirs):
+			c.Kind = Same
+		case equal(c.Ours, c.Base):
+			c.Kind = Theirs
+		case equal(c.Theirs, c.Base):
+			c.Kind = Ours
 		default:
-			return "", false
+			c.Kind = Conflict
 		}
+		add(c)
 		i, j, k = i2, j2, k2
 	}
+}
+
+// Compare splits two versions without a known base into the lines they
+// share and the places they differ, which are all Conflict chunks.
+func Compare(ours, theirs string) []Chunk {
+	o, t := split(ours), split(theirs)
+	m := match(o, t)
+	var out []Chunk
+	j := 0
+	for i := 0; i < len(o) || j < len(t); {
+		i0, j0 := i, j
+		for i < len(o) && m[i] == j {
+			i, j = i+1, j+1
+		}
+		if i > i0 {
+			out = append(out, Chunk{Kind: Same, Ours: o[i0:i], Theirs: t[j0:j]})
+		}
+		i0, j0 = i, j
+		for i < len(o) && m[i] < 0 {
+			i++
+		}
+		if i < len(o) {
+			j = m[i]
+		} else {
+			j = len(t)
+		}
+		if i > i0 || j > j0 {
+			out = append(out, Chunk{Kind: Conflict, Ours: o[i0:i], Theirs: t[j0:j]})
+		}
+	}
+	return out
 }
 
 // split cuts s into lines that keep their "\n".

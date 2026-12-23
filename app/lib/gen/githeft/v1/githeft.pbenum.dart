@@ -271,6 +271,45 @@ class HostKind extends $pb.ProtobufEnum {
   const HostKind._(super.value, super.name);
 }
 
+class ConflictChunkKind extends $pb.ProtobufEnum {
+  static const ConflictChunkKind CONFLICT_CHUNK_KIND_UNSPECIFIED =
+      ConflictChunkKind._(
+          0, _omitEnumNames ? '' : 'CONFLICT_CHUNK_KIND_UNSPECIFIED');
+
+  /// Lines both have.
+  static const ConflictChunkKind CONFLICT_CHUNK_KIND_SAME =
+      ConflictChunkKind._(1, _omitEnumNames ? '' : 'CONFLICT_CHUNK_KIND_SAME');
+
+  /// Only the note (path) changed these lines.
+  static const ConflictChunkKind CONFLICT_CHUNK_KIND_OURS =
+      ConflictChunkKind._(2, _omitEnumNames ? '' : 'CONFLICT_CHUNK_KIND_OURS');
+
+  /// Only the other version (other_path) changed them.
+  static const ConflictChunkKind CONFLICT_CHUNK_KIND_THEIRS =
+      ConflictChunkKind._(
+          3, _omitEnumNames ? '' : 'CONFLICT_CHUNK_KIND_THEIRS');
+
+  /// Both changed them differently, or no base is known.
+  static const ConflictChunkKind CONFLICT_CHUNK_KIND_CONFLICT =
+      ConflictChunkKind._(
+          4, _omitEnumNames ? '' : 'CONFLICT_CHUNK_KIND_CONFLICT');
+
+  static const $core.List<ConflictChunkKind> values = <ConflictChunkKind>[
+    CONFLICT_CHUNK_KIND_UNSPECIFIED,
+    CONFLICT_CHUNK_KIND_SAME,
+    CONFLICT_CHUNK_KIND_OURS,
+    CONFLICT_CHUNK_KIND_THEIRS,
+    CONFLICT_CHUNK_KIND_CONFLICT,
+  ];
+
+  static final $core.List<ConflictChunkKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static ConflictChunkKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ConflictChunkKind._(super.value, super.name);
+}
+
 class SyncState extends $pb.ProtobufEnum {
   static const SyncState SYNC_STATE_UNSPECIFIED =
       SyncState._(0, _omitEnumNames ? '' : 'SYNC_STATE_UNSPECIFIED');

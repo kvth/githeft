@@ -701,7 +701,7 @@ func (r *Repo) mergeFile(p string, bh, oh, th plumbing.Hash, stamp string, res *
 		}
 	}
 	if isText(baseData) && isText(oursData) && isText(theirsData) {
-		if merged, ok := notes.Merge(string(baseData), string(oursData), string(theirsData)); ok {
+		if merged, ok := notes.Merge(string(baseData), string(oursData), string(theirsData), notes.Options{}); ok {
 			res.Changed = append(res.Changed, p)
 			return r.write(p, []byte(merged))
 		}

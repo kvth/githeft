@@ -164,6 +164,25 @@ final $typed_data.Uint8List hostKindDescriptor = $convert.base64Decode(
     'CghIb3N0S2luZBIZChVIT1NUX0tJTkRfVU5TUEVDSUZJRUQQABIUChBIT1NUX0tJTkRfR0lUSF'
     'VCEAESFAoQSE9TVF9LSU5EX0dJVExBQhACEhMKD0hPU1RfS0lORF9HSVRFQRAD');
 
+@$core.Deprecated('Use conflictChunkKindDescriptor instead')
+const ConflictChunkKind$json = {
+  '1': 'ConflictChunkKind',
+  '2': [
+    {'1': 'CONFLICT_CHUNK_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'CONFLICT_CHUNK_KIND_SAME', '2': 1},
+    {'1': 'CONFLICT_CHUNK_KIND_OURS', '2': 2},
+    {'1': 'CONFLICT_CHUNK_KIND_THEIRS', '2': 3},
+    {'1': 'CONFLICT_CHUNK_KIND_CONFLICT', '2': 4},
+  ],
+};
+
+/// Descriptor for `ConflictChunkKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List conflictChunkKindDescriptor = $convert.base64Decode(
+    'ChFDb25mbGljdENodW5rS2luZBIjCh9DT05GTElDVF9DSFVOS19LSU5EX1VOU1BFQ0lGSUVEEA'
+    'ASHAoYQ09ORkxJQ1RfQ0hVTktfS0lORF9TQU1FEAESHAoYQ09ORkxJQ1RfQ0hVTktfS0lORF9P'
+    'VVJTEAISHgoaQ09ORkxJQ1RfQ0hVTktfS0lORF9USEVJUlMQAxIgChxDT05GTElDVF9DSFVOS1'
+    '9LSU5EX0NPTkZMSUNUEAQ=');
+
 @$core.Deprecated('Use syncStateDescriptor instead')
 const SyncState$json = {
   '1': 'SyncState',
@@ -2358,20 +2377,48 @@ const CompareNotesResponse$json = {
   '1': 'CompareNotesResponse',
   '2': [
     {
-      '1': 'lines',
-      '3': 1,
+      '1': 'chunks',
+      '3': 2,
       '4': 3,
       '5': 11,
-      '6': '.githeft.v1.DiffLine',
-      '10': 'lines'
+      '6': '.githeft.v1.ConflictChunk',
+      '10': 'chunks'
     },
+    {'1': 'has_base', '3': 3, '4': 1, '5': 8, '10': 'hasBase'},
+  ],
+  '9': [
+    {'1': 1, '2': 2},
   ],
 };
 
 /// Descriptor for `CompareNotesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List compareNotesResponseDescriptor = $convert.base64Decode(
-    'ChRDb21wYXJlTm90ZXNSZXNwb25zZRIqCgVsaW5lcxgBIAMoCzIULmdpdGhlZnQudjEuRGlmZk'
-    'xpbmVSBWxpbmVz');
+    'ChRDb21wYXJlTm90ZXNSZXNwb25zZRIxCgZjaHVua3MYAiADKAsyGS5naXRoZWZ0LnYxLkNvbm'
+    'ZsaWN0Q2h1bmtSBmNodW5rcxIZCghoYXNfYmFzZRgDIAEoCFIHaGFzQmFzZUoECAEQAg==');
+
+@$core.Deprecated('Use conflictChunkDescriptor instead')
+const ConflictChunk$json = {
+  '1': 'ConflictChunk',
+  '2': [
+    {
+      '1': 'kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.ConflictChunkKind',
+      '10': 'kind'
+    },
+    {'1': 'base', '3': 2, '4': 3, '5': 9, '10': 'base'},
+    {'1': 'ours', '3': 3, '4': 3, '5': 9, '10': 'ours'},
+    {'1': 'theirs', '3': 4, '4': 3, '5': 9, '10': 'theirs'},
+  ],
+};
+
+/// Descriptor for `ConflictChunk`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List conflictChunkDescriptor = $convert.base64Decode(
+    'Cg1Db25mbGljdENodW5rEjEKBGtpbmQYASABKA4yHS5naXRoZWZ0LnYxLkNvbmZsaWN0Q2h1bm'
+    'tLaW5kUgRraW5kEhIKBGJhc2UYAiADKAlSBGJhc2USEgoEb3VycxgDIAMoCVIEb3VycxIWCgZ0'
+    'aGVpcnMYBCADKAlSBnRoZWlycw==');
 
 @$core.Deprecated('Use resolveConflictRequestDescriptor instead')
 const ResolveConflictRequest$json = {
