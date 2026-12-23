@@ -248,7 +248,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
               expanded: expanded,
               onTap: () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
             );
-            if (!expanded) return tile;
+            void unfold() => setState(() => _expanded.add(c.hash));
+            if (!expanded) {
+              if (c.files == 0) return tile;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  tile,
+                  if (isSmall(c, oneFile: path != null))
+                    ChangesPreview(
+                      changes: _changes[c.hash] ??= loadChanges(context, c, path),
+                      oneFile: path != null,
+                      onTap: unfold,
+                    )
+                  else
+                    ShowMore(onPressed: unfold),
+                ],
+              );
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -504,6 +521,127 @@ class InlineChanges extends StatelessWidget {
   }
 }
 
+/// How small a commit is to show its changed lines in the history before
+/// it is unfolded.
+const _previewLines = 8, _previewFiles = 3;
+
+/// Whether a commit shows its changed lines in the history before it is
+/// unfolded; in the history of one file, only when lines of it changed.
+bool isSmall(Commit c, {bool oneFile = false}) {
+  final lines = c.additions + c.deletions;
+  return lines <= _previewLines && c.files <= _previewFiles && (lines > 0 || !oneFile);
+}
+
+/// The added and removed lines of a diff, with null where unchanged lines
+/// between them are left out.
+List<DiffLine?> changedLines(List<DiffLine> lines) {
+  final out = <DiffLine?>[];
+  var gap = false;
+  for (final l in lines) {
+    if (l.kind != DiffLineKind.DIFF_LINE_KIND_ADDED && l.kind != DiffLineKind.DIFF_LINE_KIND_REMOVED) {
+      gap = true;
+      continue;
+    }
+    if (gap && out.isNotEmpty) out.add(null);
+    out.add(l);
+    gap = false;
+  }
+  return out;
+}
+
+/// The changed lines of a small commit under it in the history, without
+/// the unchanged lines around them; tapping them unfolds the commit.
+class ChangesPreview extends StatelessWidget {
+  const ChangesPreview({super.key, required this.changes, required this.onTap, this.oneFile = false});
+
+  final Future<List<FileDiff>> changes;
+  final VoidCallback onTap;
+
+  /// In the history of one file: shows its lines without its name.
+  final bool oneFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = DiffStyle(theme);
+    return FutureBuilder<List<FileDiff>>(
+      future: changes,
+      builder: (context, snap) {
+        if (snap.hasError) return ShowMore(onPressed: onTap);
+        final files = snap.data;
+        if (files == null) return const SizedBox(height: 8);
+        return InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(56, 0, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final f in files) ...[
+                  if (!oneFile) _name(theme, f.change),
+                  for (final l in changedLines(f.lines ?? const []))
+                    l == null ? Text('⋯', style: style.dim) : style.line(l, numbers: false, maxLines: 3),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _name(ThemeData theme, FileChange f) {
+    final (icon, color, _) = changeLook(theme, f);
+    final dim = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color ?? dim),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              [
+                f.path,
+                if (f.type == ChangeType.CHANGE_TYPE_RENAMED) 'moved from ${f.oldPath}',
+                if (f.binary) 'binary',
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: dim),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Unfolds a commit in the history that is too big to show its lines
+/// right away.
+class ShowMore extends StatelessWidget {
+  const ShowMore({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // The icon lines up with the commit's message.
+      padding: const EdgeInsetsDirectional.fromSTEB(44, 0, 16, 4),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.expand_more, size: 18),
+          label: const Text('Show more'),
+        ),
+      ),
+    );
+  }
+}
+
 /// One commit: its message and the files it changed, with ways to look at
 /// or bring back the notebook as it was then.
 class CommitScreen extends StatefulWidget {
@@ -682,6 +820,14 @@ Color _removed(ThemeData theme) =>
 Color _addedText(ThemeData theme) =>
     theme.brightness == Brightness.dark ? Colors.green.shade300 : Colors.green.shade800;
 
+/// The icon, its color and the words for what a commit did to a file.
+(IconData, Color?, String) changeLook(ThemeData theme, FileChange f) => switch (f.type) {
+  ChangeType.CHANGE_TYPE_ADDED => (Icons.add_circle_outline, _addedText(theme), 'Added'),
+  ChangeType.CHANGE_TYPE_DELETED => (Icons.remove_circle_outline, theme.colorScheme.error, 'Deleted'),
+  ChangeType.CHANGE_TYPE_RENAMED => (Icons.drive_file_rename_outline, null, 'Moved from ${f.oldPath}'),
+  _ => (Icons.edit_outlined, null, 'Changed'),
+};
+
 /// A file a commit changed, with how many lines it added and removed.
 class FileChangeTile extends StatelessWidget {
   const FileChangeTile({super.key, required this.change, required this.onTap, this.dense = false});
@@ -696,12 +842,7 @@ class FileChangeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final f = change;
-    final (icon, color, what) = switch (f.type) {
-      ChangeType.CHANGE_TYPE_ADDED => (Icons.add_circle_outline, _addedText(theme), 'Added'),
-      ChangeType.CHANGE_TYPE_DELETED => (Icons.remove_circle_outline, theme.colorScheme.error, 'Deleted'),
-      ChangeType.CHANGE_TYPE_RENAMED => (Icons.drive_file_rename_outline, null, 'Moved from ${f.oldPath}'),
-      _ => (Icons.edit_outlined, null, 'Changed'),
-    };
+    final (icon, color, what) = changeLook(theme, f);
     return ListTile(
       dense: dense,
       visualDensity: dense ? VisualDensity.compact : null,
@@ -962,8 +1103,9 @@ class DiffStyle {
   );
 
   /// [l] in a row; unchanged lines left out show how many, and [onExpand]
-  /// on tapping them.
-  Widget line(DiffLine l, {VoidCallback? onExpand}) {
+  /// on tapping them. Without [numbers], no line numbers; with [maxLines],
+  /// long lines are cut short.
+  Widget line(DiffLine l, {VoidCallback? onExpand, bool numbers = true, int? maxLines}) {
     if (l.kind == DiffLineKind.DIFF_LINE_KIND_SKIPPED) {
       return InkWell(
         onTap: onExpand,
@@ -988,13 +1130,19 @@ class DiffStyle {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _number(l.oldLine),
-          _number(l.newLine),
+          if (numbers) ...[_number(l.oldLine), _number(l.newLine)],
           SizedBox(
             width: 20,
             child: Text(sign, style: mono, textAlign: TextAlign.center),
           ),
-          Expanded(child: Text(l.text, style: mono)),
+          Expanded(
+            child: Text(
+              l.text,
+              style: mono,
+              maxLines: maxLines,
+              overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
