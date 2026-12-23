@@ -417,6 +417,31 @@ message NoteSummary {
   // The note's colour (front matter "color"), one of the names of
   // NOTE_COLORS in the app; empty for none.
   string color = 11;
+  // When the note reminds (front matter "remind"); unset for none or a
+  // date that cannot be read.
+  Reminder reminder = 12;
+}
+
+// A note's reminder, front matter "remind: 2026-12-24 09:00 every week":
+// a date (09:00 when it has no time), on the device's clock unless it
+// names a zone, and how often it repeats.
+message Reminder {
+  // The value as written.
+  string text = 1;
+  int32 year = 2;
+  int32 month = 3;
+  int32 day = 4;
+  int32 hour = 5;
+  int32 minute = 6;
+  // The date names its zone: utc_offset is its offset in seconds.
+  bool has_zone = 7;
+  int32 utc_offset = 8;
+  // Repeats every `every` units (minute, hour, day, week, month, year);
+  // 0 for once.
+  int32 every = 9;
+  string unit = 10;
+  // Every weekday: daily, Monday to Friday.
+  bool weekdays = 11;
 }
 
 // Which editor a note opens in; front matter "type: Checklist" or
@@ -665,6 +690,9 @@ message UpdateNoteMetaRequest {
   optional bool archived = 5;
   // Empty removes the colour.
   optional string color = 6;
+  // The front matter "remind" value, as Reminder.text has it; empty
+  // removes the reminder.
+  optional string remind = 7;
 }
 
 message AddAttachmentRequest {

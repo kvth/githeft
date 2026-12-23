@@ -33,12 +33,52 @@ class Device {
 
   /// Shares that arrive while the app runs.
   static void onShared(void Function(SharedContent) handler) {
+    _onShared = handler;
+    _listen();
+  }
+
+  static void Function(SharedContent)? _onShared;
+  static void Function(String notebook, String path)? _onOpenNote;
+
+  static void _listen() {
     if (!isAndroid) return;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'shared') {
-        handler(SharedContent.fromMap(call.arguments as Map<Object?, Object?>, readFile));
+      final args = call.arguments as Map<Object?, Object?>;
+      switch (call.method) {
+        case 'shared':
+          _onShared?.call(SharedContent.fromMap(args, readFile));
+        case 'openNote':
+          _onOpenNote?.call(args['notebook'] as String, args['path'] as String);
       }
     });
+  }
+
+  /// Whether notes' reminders ring here: Android's alarms.
+  static bool get remindersSupported => isAndroid;
+
+  /// Reads the reminders of all notes and sets their alarms. Asks for the
+  /// permission to show notifications when there are any.
+  static Future<void> refreshReminders() async {
+    if (isAndroid) await _channel.invokeMethod('refreshReminders');
+  }
+
+  /// Asks for the permission to show notifications, which reminders need.
+  static Future<void> askForNotifications() async {
+    if (isAndroid) await _channel.invokeMethod('askForNotifications');
+  }
+
+  /// The note of a reminder whose notification started the app, once.
+  static Future<(String, String)?> takeOpenNote() async {
+    if (!isAndroid) return null;
+    final m = await _channel.invokeMapMethod<String, String>('takeOpenNote');
+    if (m == null) return null;
+    return (m['notebook']!, m['path']!);
+  }
+
+  /// Reminders' notifications tapped while the app runs.
+  static void onOpenNote(void Function(String notebook, String path) handler) {
+    _onOpenNote = handler;
+    _listen();
   }
 
   static bool get backgroundSyncSupported => isAndroid || isLinux;

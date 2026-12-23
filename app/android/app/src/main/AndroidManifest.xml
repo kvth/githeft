@@ -9,6 +9,13 @@
         android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"/>
+    <!-- Reminders: notifications at the time a note's front matter says,
+         also after a restart. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <application
         android:label="Githeft"
         android:requestLegacyExternalStorage="true"
@@ -48,6 +55,21 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <!-- Reminders: the alarms, and setting them again when they are lost. -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name=".RescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <!-- Files of the notebook opened in or shared with other apps. -->
         <provider
             android:name=".FilesProvider"

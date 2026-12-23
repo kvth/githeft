@@ -146,6 +146,26 @@ func summary(rel string, info notes.Info) *v1.NoteSummary {
 		Type:     typeToProto(info.Type),
 		Archived: info.Archived,
 		Color:    info.Color,
+		Reminder: reminderToProto(info.Reminder),
+	}
+}
+
+func reminderToProto(r *notes.Reminder) *v1.Reminder {
+	if r == nil {
+		return nil
+	}
+	return &v1.Reminder{
+		Text:      r.Text,
+		Year:      int32(r.Year),
+		Month:     int32(r.Month),
+		Day:       int32(r.Day),
+		Hour:      int32(r.Hour),
+		Minute:    int32(r.Minute),
+		HasZone:   r.HasZone,
+		UtcOffset: int32(r.Zone),
+		Every:     int32(r.Every),
+		Unit:      r.Unit,
+		Weekdays:  r.Weekdays,
 	}
 }
 
@@ -748,6 +768,18 @@ func (s *Service) UpdateNoteMeta(ctx context.Context, req *connect.Request[v1.Up
 		} else {
 			doc.Delete("pinned")
 			what = append(what, "Unpinned")
+		}
+	}
+	if m.Remind != nil {
+		remind := strings.TrimSpace(*m.Remind)
+		if remind == "" {
+			doc.Delete(notes.RemindKey)
+			what = append(what, "Removed reminder of")
+		} else if _, ok := notes.ParseReminder(remind); !ok {
+			return nil, invalid("%q is no date to remind on", remind)
+		} else {
+			doc.Set(notes.RemindKey, remind)
+			what = append(what, "Set reminder of")
 		}
 	}
 	if m.Type != nil {

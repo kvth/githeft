@@ -93,6 +93,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Timer? _syncSoon;
   Timer? _periodic;
+  Timer? _remindersSoon;
 
   static const _longCall = Duration(minutes: 10);
   CallOptions get long => CallOptions(timeout: _longCall);
@@ -107,6 +108,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _afterSwitch();
     }
     _periodic = Timer.periodic(const Duration(minutes: 10), (_) => _autoSync());
+    remindersMayHaveChanged();
+  }
+
+  /// Notes may have got, changed or lost reminders: the alarms are set
+  /// again a moment later, so several changes in a row are read once.
+  void remindersMayHaveChanged() {
+    if (!Device.remindersSupported) return;
+    _remindersSoon?.cancel();
+    _remindersSoon = Timer(const Duration(seconds: 2), () => unawaited(Device.refreshReminders()));
   }
 
   Future<void> reloadNotebooks() async {
@@ -147,6 +157,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> removed() async {
     await reloadNotebooks();
+    remindersMayHaveChanged();
     if (current != null) {
       await select(current!);
     } else {
@@ -186,6 +197,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notesVersion++;
     notifyListeners();
     _settingsMayHaveChanged();
+    remindersMayHaveChanged();
     if (hash == null) _autoSync();
   }
 
@@ -222,6 +234,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notesVersion++;
     notifyListeners();
     _settingsMayHaveChanged();
+    remindersMayHaveChanged();
     _autoSync();
     return res.paths;
   }
@@ -243,6 +256,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void changed() {
     notesVersion++;
     notifyListeners();
+    remindersMayHaveChanged();
     if (current?.autoSync != true || !current!.hasRemote()) {
       unawaited(refreshStatus());
       return;
@@ -258,6 +272,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       changed();
     } else {
       _settingsMayHaveChanged();
+      remindersMayHaveChanged();
     }
   }
 
@@ -277,7 +292,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final st = await api.sync(SyncRequest(notebookId: nb.id), options: long);
       if (current?.id == nb.id) {
         status = st;
-        if (st.changedPaths.isNotEmpty) notesVersion++;
+        if (st.changedPaths.isNotEmpty) {
+          notesVersion++;
+          remindersMayHaveChanged();
+        }
         if (st.changedPaths.any(isSettingsFile)) _settingsMayHaveChanged();
         if (st.conflicts.isNotEmpty) {
           notice =

@@ -21,6 +21,13 @@ class Device {
   static Future<SharedContent?> takeShare() async => null;
   static void onShared(void Function(SharedContent) handler) {}
 
+  /// Reminders ring on Android only.
+  static bool get remindersSupported => false;
+  static Future<void> refreshReminders() async {}
+  static Future<void> askForNotifications() async {}
+  static Future<(String, String)?> takeOpenNote() async => null;
+  static void onOpenNote(void Function(String notebook, String path) handler) {}
+
   /// What another app shared with the installed web app: the server keeps
   /// it and opens the app with ?share=<id>, which is taken off the address
   /// so a reload does not ask again.

@@ -14,6 +14,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Log
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,27 +27,55 @@ import java.io.File
 /**
  * The Flutter activity plus what Flutter has no API for: text and images
  * shared from and to other apps, files opened in other apps, the
- * background sync job and access to shared storage, files on the clipboard
- * and printing. Dart reaches it
+ * background sync job and access to shared storage, files on the clipboard,
+ * printing and the reminders' alarms and notifications. Dart reaches it
  * over the "githeft/platform" channel.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingShare: Map<String, Any?>? = null
 
+    /** The note of a reminder tapped before Dart was listening. */
+    private var pendingOpen: Map<String, String>? = null
+
+    /**
+     * Dart takes shares and notes now. Before, the channel may exist while
+     * Dart does not run yet, as when Android brings the activity back after
+     * the app was killed and hands it the intent right away.
+     */
+    private var dartListens = false
+
+    /** Asked for notifications in this run already. */
+    private var askedNotifications = false
+
     /** The page being printed; printing fails when it is collected early. */
     private var printView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) pendingShare = readShare(intent)
+        if (savedInstanceState == null) {
+            pendingShare = readShare(intent)
+            pendingOpen = readOpen(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val ch = channel?.takeIf { dartListens }
+        readOpen(intent)?.let { open ->
+            if (ch != null) ch.invokeMethod("openNote", open) else pendingOpen = open
+            return
+        }
         val share = readShare(intent) ?: return
-        val ch = channel
         if (ch != null) ch.invokeMethod("shared", share) else pendingShare = share
+    }
+
+    /** The note a reminder's notification opens. */
+    private fun readOpen(intent: Intent?): Map<String, String>? {
+        if (intent?.action != Reminders.ACTION_OPEN) return null
+        val notebook = intent.getStringExtra("notebook") ?: return null
+        val path = intent.getStringExtra("path") ?: return null
+        return mapOf("notebook" to notebook, "path" to path)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -56,8 +85,34 @@ class MainActivity : FlutterActivity() {
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "takeShare" -> {
+                    dartListens = true
                     result.success(pendingShare)
                     pendingShare = null
+                }
+                "takeOpenNote" -> {
+                    dartListens = true
+                    result.success(pendingOpen)
+                    pendingOpen = null
+                }
+                "refreshReminders" -> {
+                    // Reading every note takes a moment.
+                    Thread {
+                        val count = try {
+                            Reminders.refresh(applicationContext)
+                        } catch (e: Exception) {
+                            Log.w("Githeft", "reminders: $e")
+                            -1
+                        }
+                        runOnUiThread {
+                            if (count > 0) askForNotifications()
+                            result.success(count)
+                        }
+                    }.start()
+                }
+                "askForNotifications" -> {
+                    askedNotifications = false
+                    askForNotifications()
+                    result.success(null)
                 }
                 "scheduleSync" -> {
                     SyncWorker.schedule(applicationContext, call.argument<Int>("minutes") ?: 0)
@@ -151,6 +206,17 @@ class MainActivity : FlutterActivity() {
         }
         view.loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
         printView = view
+    }
+
+    /**
+     * Asks once a run for the permission to show notifications, which
+     * Android 13 wants before reminders can ring.
+     */
+    private fun askForNotifications() {
+        if (askedNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        askedNotifications = true
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
     }
 
     private fun hasAllFilesAccess(): Boolean =

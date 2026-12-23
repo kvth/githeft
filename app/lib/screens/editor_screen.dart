@@ -28,6 +28,7 @@ import '../widgets/note_colors.dart';
 import '../widgets/note_export.dart';
 import '../widgets/note_picker.dart';
 import '../widgets/note_preview.dart';
+import '../widgets/reminder_dialog.dart';
 import '../widgets/note_views.dart' show formatDateTime;
 import '../widgets/notebook_files.dart' show showNotebookFile;
 import '../widgets/pointer_popup.dart';
@@ -149,24 +150,28 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   /// Opens a note beside [from]: in place of the other one if two are
-  /// open. A note open already is shown.
+  /// open. A note open already is shown. On a phone the note opened is the
+  /// one to edit, and [from] the reference below it.
   Future<void> _openBeside(_Pane from, {String? path, String? newTitle}) async {
     final other = _panes.where((p) => p != from).firstOrNull;
     if (other == null) {
-      if (_shown(path)) return;
+      if (_shown(path, edit: true)) return;
+      final next = _newPane(from, path: path, newTitle: newTitle);
       setState(() {
-        _panes.add(_newPane(from, path: path, newTitle: newTitle));
+        _panes.add(next);
+        if (!_room) _active = next;
         _referenceOpen = true;
       });
       return;
     }
-    await _openInstead(other, path: path, newTitle: newTitle, folder: from.editor?.folder);
+    await _openInstead(other, path: path, newTitle: newTitle, folder: from.editor?.folder, edit: true);
   }
 
   /// Opens a note in place of [pane], which is saved first. A note open
-  /// already is shown.
-  Future<void> _openInstead(_Pane pane, {String? path, String? newTitle, String? folder}) async {
-    if (_shown(path)) return;
+  /// already is shown. With [edit] it is the one to edit on a phone too,
+  /// not the reference.
+  Future<void> _openInstead(_Pane pane, {String? path, String? newTitle, String? folder, bool edit = false}) async {
+    if (_shown(path, edit: edit)) return;
     if (pane.editor case final editor?) {
       if (!await editor.save() || !mounted) return;
       _changed |= editor.savedSomething;
@@ -176,7 +181,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final next = _newPane(pane, path: path, newTitle: newTitle, folder: folder);
     setState(() {
       _panes[at] = next;
-      if (_active == pane) _active = next;
+      if (_active == pane || (edit && !_room)) _active = next;
       _referenceOpen = true;
     });
   }
@@ -187,12 +192,12 @@ class _EditorScreenState extends State<EditorScreen> {
     initialText: newTitle == null ? '' : '# $newTitle\n\n',
   );
 
-  /// Shows the note at [path] if it is open: side by side it gets the
-  /// focus, as the reference it opens.
-  bool _shown(String? path) {
+  /// Shows the note at [path] if it is open: side by side, or to [edit] it,
+  /// it gets the focus, as the reference it opens.
+  bool _shown(String? path, {bool edit = false}) {
     final open = _panes.where((p) => path != null && p.editor?.path == path).firstOrNull;
     if (open == null) return false;
-    if (_room || open == _active) {
+    if (_room || edit || open == _active) {
       _activate(open);
     } else {
       setState(() => _referenceOpen = true);
@@ -659,6 +664,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void _markSaved() {
     _savedSomething = true;
     widget.onSaved?.call();
+    AppScope.read(context).remindersMayHaveChanged();
   }
 
   @override
@@ -1236,17 +1242,24 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   /// Saves first, so the note exists, then changes its front matter.
-  Future<void> _updateMeta({bool? pinned, NoteType? type, String? color}) async {
+  Future<void> _updateMeta({bool? pinned, NoteType? type, String? color, String? remind}) async {
     if (_path == null && _text.text.trim().isEmpty) {
       if (type != null) setState(() => _type = type);
-      if (pinned != null || color != null) showError(context, 'Write something first');
+      if (pinned != null || color != null || remind != null) showError(context, 'Write something first');
       return;
     }
     if (!await _save() || !mounted) return;
     final state = AppScope.read(context);
     try {
       final note = await state.api.updateNoteMeta(
-        UpdateNoteMetaRequest(notebookId: widget.notebook.id, path: _path, pinned: pinned, type: type, color: color),
+        UpdateNoteMetaRequest(
+          notebookId: widget.notebook.id,
+          path: _path,
+          pinned: pinned,
+          type: type,
+          color: color,
+          remind: remind,
+        ),
       );
       _markSaved();
       setState(() => _setNote(note));
@@ -1266,6 +1279,12 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       case 'color':
         final color = await pickColor(context, current: _note?.summary.color ?? '');
         if (color != null && mounted) await _updateMeta(color: color);
+      case 'remind':
+        final summary = _note?.summary;
+        final remind = await pickReminder(context, summary?.hasReminder() == true ? summary!.reminder : null);
+        if (remind == null || !mounted) return;
+        await _updateMeta(remind: remind);
+        if (remind.isNotEmpty) unawaited(Device.askForNotifications());
       case 'archive':
         if (_text.text.trim().isEmpty && _path == null) return;
         if (!await _save() || !mounted || _note == null) return;
@@ -1809,6 +1828,17 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                               PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
                               if (!_raw) const PopupMenuItem(value: 'tag', child: Text('Add tag')),
                               PopupMenuItem(
+                                value: 'remind',
+                                child: _note?.summary.hasReminder() == true
+                                    ? Row(
+                                        children: [
+                                          const Expanded(child: Text('Reminder')),
+                                          Icon(Icons.alarm, size: 18, color: theme.colorScheme.primary),
+                                        ],
+                                      )
+                                    : const Text('Remind me'),
+                              ),
+                              PopupMenuItem(
                                 value: 'archive',
                                 child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
                               ),
@@ -2097,6 +2127,27 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             ),
           ),
         );
+      case 'remind' when summary.hasReminder() && summary.reminder.text == _unquoted(e.value):
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Tooltip(
+            message: 'Change the reminder',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => _menu('remind'),
+              child: dropDown(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.alarm, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(reminderLabel(summary.reminder), style: style)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
       case 'type' || 'editorType':
         return Align(
           alignment: AlignmentDirectional.centerStart,
@@ -2122,6 +2173,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       ],
     );
   }
+
+  /// A front matter value without its quotes.
+  static String _unquoted(String v) => v.trim().replaceAll(RegExp(r"""^["']|["']$"""), '').trim();
 
   static const _types = [
     (NoteType.NOTE_TYPE_MARKDOWN, 'Note'),

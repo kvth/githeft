@@ -2065,6 +2065,7 @@ class NoteSummary extends $pb.GeneratedMessage {
     NoteType? type,
     $core.bool? archived,
     $core.String? color,
+    Reminder? reminder,
   }) {
     final result = NoteSummary._();
     if (path != null) result.path = path;
@@ -2078,6 +2079,7 @@ class NoteSummary extends $pb.GeneratedMessage {
     if (type != null) result.type = type;
     if (archived != null) result.archived = archived;
     if (color != null) result.color = color;
+    if (reminder != null) result.reminder = reminder;
     return result;
   }
 
@@ -2106,6 +2108,8 @@ class NoteSummary extends $pb.GeneratedMessage {
         enumValues: NoteType.values)
     ..aOB(10, _omitFieldNames ? '' : 'archived')
     ..aOS(11, _omitFieldNames ? '' : 'color')
+    ..aOM<Reminder>(12, _omitFieldNames ? '' : 'reminder',
+        subBuilder: Reminder.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2229,6 +2233,202 @@ class NoteSummary extends $pb.GeneratedMessage {
   $core.bool hasColor() => $_has(10);
   @$pb.TagNumber(11)
   void clearColor() => $_clearField(11);
+
+  /// When the note reminds (front matter "remind"); unset for none or a
+  /// date that cannot be read.
+  @$pb.TagNumber(12)
+  Reminder get reminder => $_getN(11);
+  @$pb.TagNumber(12)
+  set reminder(Reminder value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasReminder() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearReminder() => $_clearField(12);
+  @$pb.TagNumber(12)
+  Reminder ensureReminder() => $_ensure(11);
+}
+
+/// A note's reminder, front matter "remind: 2026-12-24 09:00 every week":
+/// a date (09:00 when it has no time), on the device's clock unless it
+/// names a zone, and how often it repeats.
+class Reminder extends $pb.GeneratedMessage {
+  factory Reminder({
+    $core.String? text,
+    $core.int? year,
+    $core.int? month,
+    $core.int? day,
+    $core.int? hour,
+    $core.int? minute,
+    $core.bool? hasZone,
+    $core.int? utcOffset,
+    $core.int? every,
+    $core.String? unit,
+    $core.bool? weekdays,
+  }) {
+    final result = Reminder._();
+    if (text != null) result.text = text;
+    if (year != null) result.year = year;
+    if (month != null) result.month = month;
+    if (day != null) result.day = day;
+    if (hour != null) result.hour = hour;
+    if (minute != null) result.minute = minute;
+    if (hasZone != null) result.hasZone = hasZone;
+    if (utcOffset != null) result.utcOffset = utcOffset;
+    if (every != null) result.every = every;
+    if (unit != null) result.unit = unit;
+    if (weekdays != null) result.weekdays = weekdays;
+    return result;
+  }
+
+  Reminder._();
+
+  factory Reminder.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Reminder()..mergeFromBuffer(data, registry);
+  factory Reminder.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Reminder()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Reminder',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: Reminder.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..aI(2, _omitFieldNames ? '' : 'year')
+    ..aI(3, _omitFieldNames ? '' : 'month')
+    ..aI(4, _omitFieldNames ? '' : 'day')
+    ..aI(5, _omitFieldNames ? '' : 'hour')
+    ..aI(6, _omitFieldNames ? '' : 'minute')
+    ..aOB(7, _omitFieldNames ? '' : 'hasZone')
+    ..aI(8, _omitFieldNames ? '' : 'utcOffset')
+    ..aI(9, _omitFieldNames ? '' : 'every')
+    ..aOS(10, _omitFieldNames ? '' : 'unit')
+    ..aOB(11, _omitFieldNames ? '' : 'weekdays')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Reminder clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Reminder copyWith(void Function(Reminder) updates) =>
+      super.copyWith((message) => updates(message as Reminder)) as Reminder;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Reminder() / Reminder.new instead')
+  static Reminder create() => Reminder._();
+  static $pb.GeneratedMessage $_createMessage() => Reminder._();
+  @$core.override
+  Reminder createEmptyInstance() => Reminder._();
+  @$core.pragma('dart2js:noInline')
+  static Reminder getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Reminder>(Reminder.$_createMessage);
+  static Reminder? _defaultInstance;
+
+  /// The value as written.
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get year => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set year($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasYear() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearYear() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get month => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set month($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMonth() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMonth() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get day => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set day($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDay() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDay() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get hour => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set hour($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasHour() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearHour() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get minute => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set minute($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMinute() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMinute() => $_clearField(6);
+
+  /// The date names its zone: utc_offset is its offset in seconds.
+  @$pb.TagNumber(7)
+  $core.bool get hasZone => $_getBF(6);
+  @$pb.TagNumber(7)
+  set hasZone($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasHasZone() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearHasZone() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get utcOffset => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set utcOffset($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasUtcOffset() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearUtcOffset() => $_clearField(8);
+
+  /// Repeats every `every` units (minute, hour, day, week, month, year);
+  /// 0 for once.
+  @$pb.TagNumber(9)
+  $core.int get every => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set every($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEvery() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEvery() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get unit => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set unit($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasUnit() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearUnit() => $_clearField(10);
+
+  /// Every weekday: daily, Monday to Friday.
+  @$pb.TagNumber(11)
+  $core.bool get weekdays => $_getBF(10);
+  @$pb.TagNumber(11)
+  set weekdays($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasWeekdays() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearWeekdays() => $_clearField(11);
 }
 
 class Folder extends $pb.GeneratedMessage {
@@ -4147,6 +4347,7 @@ class UpdateNoteMetaRequest extends $pb.GeneratedMessage {
     NoteType? type,
     $core.bool? archived,
     $core.String? color,
+    $core.String? remind,
   }) {
     final result = UpdateNoteMetaRequest._();
     if (notebookId != null) result.notebookId = notebookId;
@@ -4155,6 +4356,7 @@ class UpdateNoteMetaRequest extends $pb.GeneratedMessage {
     if (type != null) result.type = type;
     if (archived != null) result.archived = archived;
     if (color != null) result.color = color;
+    if (remind != null) result.remind = remind;
     return result;
   }
 
@@ -4178,6 +4380,7 @@ class UpdateNoteMetaRequest extends $pb.GeneratedMessage {
         enumValues: NoteType.values)
     ..aOB(5, _omitFieldNames ? '' : 'archived')
     ..aOS(6, _omitFieldNames ? '' : 'color')
+    ..aOS(7, _omitFieldNames ? '' : 'remind')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4258,6 +4461,17 @@ class UpdateNoteMetaRequest extends $pb.GeneratedMessage {
   $core.bool hasColor() => $_has(5);
   @$pb.TagNumber(6)
   void clearColor() => $_clearField(6);
+
+  /// The front matter "remind" value, as Reminder.text has it; empty
+  /// removes the reminder.
+  @$pb.TagNumber(7)
+  $core.String get remind => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set remind($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRemind() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRemind() => $_clearField(7);
 }
 
 class AddAttachmentRequest extends $pb.GeneratedMessage {

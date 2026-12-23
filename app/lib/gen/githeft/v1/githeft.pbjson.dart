@@ -803,6 +803,14 @@ const NoteSummary$json = {
     },
     {'1': 'archived', '3': 10, '4': 1, '5': 8, '10': 'archived'},
     {'1': 'color', '3': 11, '4': 1, '5': 9, '10': 'color'},
+    {
+      '1': 'reminder',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Reminder',
+      '10': 'reminder'
+    },
   ],
 };
 
@@ -813,7 +821,34 @@ final $typed_data.Uint8List noteSummaryDescriptor = $convert.base64Decode(
     'ZBgFIAEoA1IHY3JlYXRlZBIaCghtb2RpZmllZBgGIAEoA1IIbW9kaWZpZWQSGgoIY29uZmxpY3'
     'QYByABKAhSCGNvbmZsaWN0EhYKBnBpbm5lZBgIIAEoCFIGcGlubmVkEigKBHR5cGUYCSABKA4y'
     'FC5naXRoZWZ0LnYxLk5vdGVUeXBlUgR0eXBlEhoKCGFyY2hpdmVkGAogASgIUghhcmNoaXZlZB'
-    'IUCgVjb2xvchgLIAEoCVIFY29sb3I=');
+    'IUCgVjb2xvchgLIAEoCVIFY29sb3ISMAoIcmVtaW5kZXIYDCABKAsyFC5naXRoZWZ0LnYxLlJl'
+    'bWluZGVyUghyZW1pbmRlcg==');
+
+@$core.Deprecated('Use reminderDescriptor instead')
+const Reminder$json = {
+  '1': 'Reminder',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'year', '3': 2, '4': 1, '5': 5, '10': 'year'},
+    {'1': 'month', '3': 3, '4': 1, '5': 5, '10': 'month'},
+    {'1': 'day', '3': 4, '4': 1, '5': 5, '10': 'day'},
+    {'1': 'hour', '3': 5, '4': 1, '5': 5, '10': 'hour'},
+    {'1': 'minute', '3': 6, '4': 1, '5': 5, '10': 'minute'},
+    {'1': 'has_zone', '3': 7, '4': 1, '5': 8, '10': 'hasZone'},
+    {'1': 'utc_offset', '3': 8, '4': 1, '5': 5, '10': 'utcOffset'},
+    {'1': 'every', '3': 9, '4': 1, '5': 5, '10': 'every'},
+    {'1': 'unit', '3': 10, '4': 1, '5': 9, '10': 'unit'},
+    {'1': 'weekdays', '3': 11, '4': 1, '5': 8, '10': 'weekdays'},
+  ],
+};
+
+/// Descriptor for `Reminder`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reminderDescriptor = $convert.base64Decode(
+    'CghSZW1pbmRlchISCgR0ZXh0GAEgASgJUgR0ZXh0EhIKBHllYXIYAiABKAVSBHllYXISFAoFbW'
+    '9udGgYAyABKAVSBW1vbnRoEhAKA2RheRgEIAEoBVIDZGF5EhIKBGhvdXIYBSABKAVSBGhvdXIS'
+    'FgoGbWludXRlGAYgASgFUgZtaW51dGUSGQoIaGFzX3pvbmUYByABKAhSB2hhc1pvbmUSHQoKdX'
+    'RjX29mZnNldBgIIAEoBVIJdXRjT2Zmc2V0EhQKBWV2ZXJ5GAkgASgFUgVldmVyeRISCgR1bml0'
+    'GAogASgJUgR1bml0EhoKCHdlZWtkYXlzGAsgASgIUgh3ZWVrZGF5cw==');
 
 @$core.Deprecated('Use folderDescriptor instead')
 const Folder$json = {
@@ -1452,12 +1487,14 @@ const UpdateNoteMetaRequest$json = {
       '17': true
     },
     {'1': 'color', '3': 6, '4': 1, '5': 9, '9': 3, '10': 'color', '17': true},
+    {'1': 'remind', '3': 7, '4': 1, '5': 9, '9': 4, '10': 'remind', '17': true},
   ],
   '8': [
     {'1': '_pinned'},
     {'1': '_type'},
     {'1': '_archived'},
     {'1': '_color'},
+    {'1': '_remind'},
   ],
 };
 
@@ -1466,8 +1503,9 @@ final $typed_data.Uint8List updateNoteMetaRequestDescriptor = $convert.base64Dec
     'ChVVcGRhdGVOb3RlTWV0YVJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSW'
     'QSEgoEcGF0aBgCIAEoCVIEcGF0aBIbCgZwaW5uZWQYAyABKAhIAFIGcGlubmVkiAEBEi0KBHR5'
     'cGUYBCABKA4yFC5naXRoZWZ0LnYxLk5vdGVUeXBlSAFSBHR5cGWIAQESHwoIYXJjaGl2ZWQYBS'
-    'ABKAhIAlIIYXJjaGl2ZWSIAQESGQoFY29sb3IYBiABKAlIA1IFY29sb3KIAQFCCQoHX3Bpbm5l'
-    'ZEIHCgVfdHlwZUILCglfYXJjaGl2ZWRCCAoGX2NvbG9y');
+    'ABKAhIAlIIYXJjaGl2ZWSIAQESGQoFY29sb3IYBiABKAlIA1IFY29sb3KIAQESGwoGcmVtaW5k'
+    'GAcgASgJSARSBnJlbWluZIgBAUIJCgdfcGlubmVkQgcKBV90eXBlQgsKCV9hcmNoaXZlZEIICg'
+    'ZfY29sb3JCCQoHX3JlbWluZA==');
 
 @$core.Deprecated('Use addAttachmentRequestDescriptor instead')
 const AddAttachmentRequest$json = {

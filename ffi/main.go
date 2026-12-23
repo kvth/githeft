@@ -12,6 +12,7 @@ import "C"
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -133,6 +134,33 @@ func syncAll(dir string) string {
 	msg := fmt.Sprintf("background sync: %d synced, %d failed", synced, failed)
 	log.Print(msg)
 	return msg
+}
+
+// reminders lists the reminders of all notebooks as JSON
+// (service.NoteReminder), for the device's alarms. Like syncAll it uses
+// the app's service when the app runs in this process.
+func reminders(dir string) string {
+	mu.Lock()
+	svc := current
+	if currentDir != dir {
+		svc = nil
+	}
+	mu.Unlock()
+	if svc == nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "error: " + err.Error()
+		}
+		prepare(dir)
+		var err error
+		if svc, err = service.New(dir); err != nil {
+			return "error: " + err.Error()
+		}
+	}
+	data, err := json.Marshal(svc.Reminders())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return string(data)
 }
 
 // GitheftSyncAll runs syncAll; the caller frees the result with

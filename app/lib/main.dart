@@ -43,6 +43,7 @@ class _GitheftAppState extends State<GitheftApp> {
       await state.load();
       setState(() => _state = state);
       Device.onShared(_openShare);
+      Device.onOpenNote(_openNote);
       var share = await Device.takeShare();
       if (Device.takeShareId() case final id?) {
         try {
@@ -57,6 +58,9 @@ class _GitheftAppState extends State<GitheftApp> {
         }
       }
       if (share != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openShare(share!));
+      if (await Device.takeOpenNote() case (final notebook, final path)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openNote(notebook, path));
+      }
     } catch (e) {
       setState(() => _error = e);
     }
@@ -120,6 +124,26 @@ class _GitheftAppState extends State<GitheftApp> {
         .then((changed) {
           if (changed == true) state.changed();
         });
+  }
+
+  /// Opens the note of a reminder's notification, in its notebook.
+  Future<void> _openNote(String notebook, String path) async {
+    final state = _state;
+    final nav = _navigator.currentState;
+    if (state == null || nav == null) return;
+    final nb = state.notebooks.where((n) => n.id == notebook).firstOrNull;
+    if (nb == null) return;
+    if (state.current?.id != nb.id) {
+      // The notes of the other notebook, and the note on top of them.
+      nav.popUntil((route) => route.isFirst);
+      await state.select(nb);
+    }
+    final changed = await nav.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EditorScreen(notebook: nb, path: path),
+      ),
+    );
+    if (changed == true) state.changed();
   }
 
   @override

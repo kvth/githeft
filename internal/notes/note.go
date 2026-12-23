@@ -92,6 +92,9 @@ type Info struct {
 	// Type is the editor the note opens in: TypeChecklist, TypeJournal or
 	// "" for Markdown (front matter "type").
 	Type string
+	// Reminder is when the note reminds (front matter "remind"), nil for
+	// never.
+	Reminder *Reminder
 	// Links are the targets of [[wiki links]] and of relative Markdown links
 	// (as written, not resolved).
 	Links []string
@@ -167,6 +170,9 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	}
 	if v, ok := doc.Get("color"); ok {
 		info.Color = strings.ToLower(strings.TrimSpace(v))
+	}
+	if r, ok := doc.Reminder(); ok {
+		info.Reminder = &r
 	}
 	for _, key := range []string{"type", "editorType"} {
 		if v, ok := doc.Get(key); ok {

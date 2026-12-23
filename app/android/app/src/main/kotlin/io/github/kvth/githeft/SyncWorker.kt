@@ -20,6 +20,10 @@ object GitheftNative {
     /** Syncs the notebooks with automatic sync; returns a line for the log. */
     @JvmStatic
     external fun syncAll(dataDir: String): String
+
+    /** The reminders of all notes as JSON, or "error: …". */
+    @JvmStatic
+    external fun reminders(dataDir: String): String
 }
 
 /**
@@ -31,6 +35,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, p
     override fun doWork(): Result {
         val msg = GitheftNative.syncAll(applicationContext.filesDir.path)
         Log.i("Githeft", msg)
+        // The sync may have brought reminders, or changed them.
+        try {
+            Reminders.refresh(applicationContext)
+        } catch (e: Exception) {
+            Log.w("Githeft", "reminders: $e")
+        }
         return Result.success()
     }
 

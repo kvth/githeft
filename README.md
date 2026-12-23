@@ -48,8 +48,8 @@ editable with any other tool.
   takes the other's place. Drag the line between them (double click shares
   the width evenly), Ctrl+Tab goes to the other, ✕ closes one. Saving one
   updates the other's backlinks. On a phone (or a window too narrow for
-  both) the other note is a reference below the one being written: its
-  preview under a header, which shrinks to just the header while the
+  both) the note opened beside is the one to write in, and the note it was
+  opened from a reference below it: its preview under a header, which shrinks to just the header while the
   keyboard is up. Tap the header to open or close it, drag it to make it
   taller; its links open in its place, ⇅ edits it instead, ✕ closes it,
   and Back closes it before the note.
@@ -142,6 +142,20 @@ editable with any other tool.
   notebook (as in Obsidian), keeping their paths, and sync like the rest.
   Look at them there, restore them, or delete them for good one by one or
   all at once; then only the git history has them.
+- **Reminders** — `remind: 2026-12-24 18:00` in the front matter rings a
+  notification at that time on Android, also while the app is closed and
+  after a restart; tapping it opens the note. A date without a time
+  reminds at 09:00. Reminders repeat with `every day`, `every weekday`,
+  `every week`, `every 2 weeks`, `every month`, `every year` (or `daily`,
+  `weekly`, `monthly`, `yearly`, `hourly`, `every 30 minutes`) after the
+  date: `remind: 2026-12-24 08:00 every week`. Times are on the phone's
+  clock unless the date names its zone (`2026-12-24T18:00+01:00`); monthly
+  reminders from the 31st ring on the last day of shorter months. Set one
+  with Remind me in the editor's menu (also on Linux and the web, for the
+  phones that sync the notebook) or by tapping it in the front matter;
+  notes with a reminder show an alarm clock in the list. Reminders that
+  arrive with a background sync are set as well, and one missed while the
+  phone was off rings when it is back on.
 - **Archive and colours** — archived notes (`archived: true` in the front
   matter) leave the lists but stay in search and folders; notes can have one
   of eleven colours (`color: teal`).

@@ -27,3 +27,17 @@ func Java_io_github_kvth_githeft_GitheftNative_syncAll(env *C.JNIEnv, _ C.jclass
 	defer C.free(unsafe.Pointer(msg))
 	return C.githeft_new(env, msg)
 }
+
+// Java_io_github_kvth_githeft_GitheftNative_reminders is
+// GitheftNative.reminders(dataDir) in Kotlin: the reminders of all notes
+// as JSON, or "error: …".
+//
+//export Java_io_github_kvth_githeft_GitheftNative_reminders
+func Java_io_github_kvth_githeft_GitheftNative_reminders(env *C.JNIEnv, _ C.jclass, dataDir C.jstring) C.jstring {
+	cdir := C.githeft_utf(env, dataDir)
+	dir := C.GoString(cdir)
+	C.githeft_release(env, dataDir, cdir)
+	msg := C.CString(reminders(dir))
+	defer C.free(unsafe.Pointer(msg))
+	return C.githeft_new(env, msg)
+}

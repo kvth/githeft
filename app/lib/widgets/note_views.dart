@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import 'note_colors.dart';
+import 'reminder_dialog.dart' show reminderLabel;
 
 /// How the notes list looks.
 enum NotesView {
@@ -70,10 +71,18 @@ class NoteActions {
   String tagColor(String tag) => tagColors[tag.toLowerCase()] ?? '';
 }
 
-/// Pin and archive marks after a note's title.
+/// Reminder, pin and archive marks after a note's title.
 List<Widget> _marks(BuildContext context, NoteSummary n, {double size = 14}) {
   final color = Theme.of(context).colorScheme.onSurfaceVariant;
   return [
+    if (n.hasReminder())
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Tooltip(
+          message: reminderLabel(n.reminder),
+          child: Icon(Icons.alarm, size: size, color: color),
+        ),
+      ),
     if (n.archived)
       Padding(
         padding: const EdgeInsets.only(left: 4),
