@@ -162,13 +162,7 @@ class _NotePreviewState extends State<NotePreview> {
 /// lists as chips. It folds into one line; at first it is folded when it
 /// has nothing but the dates the app writes.
 class FrontMatterTable extends StatefulWidget {
-  const FrontMatterTable({
-    super.key,
-    required this.yaml,
-    this.onEdit,
-    this.valueBuilder,
-    this.maxHeight = double.infinity,
-  });
+  const FrontMatterTable({super.key, required this.yaml, this.onEdit, this.valueBuilder});
 
   final String yaml;
 
@@ -178,9 +172,6 @@ class FrontMatterTable extends StatefulWidget {
   /// Shows an entry's value instead of the table, e.g. as a switch to
   /// change it; null for the plain value.
   final Widget? Function(FrontMatterEntry entry)? valueBuilder;
-
-  /// Unfolded, the table scrolls beyond this height.
-  final double maxHeight;
 
   /// Dates the way the app shows them; other values as they are.
   static String _value(String v) {
@@ -246,7 +237,7 @@ class _FrontMatterTableState extends State<FrontMatterTable> {
         ),
       ),
     );
-    Widget table = Padding(
+    final table = Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Table(
         columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
@@ -276,12 +267,6 @@ class _FrontMatterTableState extends State<FrontMatterTable> {
         ],
       ),
     );
-    if (widget.maxHeight.isFinite) {
-      table = ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: widget.maxHeight),
-        child: SingleChildScrollView(child: table),
-      );
-    }
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(

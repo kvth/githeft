@@ -17,12 +17,16 @@ class ChecklistEditor extends StatefulWidget {
     required this.controller,
     this.listMarker = '-',
     this.scrollController,
+    this.header,
     this.floating,
   });
 
   final TextEditingController controller;
 
   final ScrollController? scrollController;
+
+  /// Above the items, scrolling with them.
+  final Widget? header;
 
   /// Shown over the list, like a button in a corner: a Positioned.
   final Widget? floating;
@@ -380,6 +384,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                     scrollController: widget.scrollController,
                     buildDefaultDragHandles: false,
                     padding: const EdgeInsets.only(bottom: 88),
+                    header: widget.header,
                     itemCount: rows.length,
                     onReorder: (from, to) => _reorder(rows, from, to, doneSet),
                     itemBuilder: (context, i) => rows[i] == null

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:grpc/grpc_or_grpcweb.dart' show GrpcError, StatusCode;
 import 'package:image_picker/image_picker.dart';
@@ -864,8 +865,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Stops taking pasted files (the web).
   void Function()? _stopPaste;
 
-  /// The scrolling of the text, which tables too wide for it follow.
-  final _textScroll = ScrollController();
+  /// The scrolling of the text, which tables too wide for it follow; with
+  /// room above the text for the front matter, which scrolls with it.
+  final _textScroll = _InsetScrollController();
 
   /// The scrolling of the preview instead of the text, and of the
   /// checklist.
@@ -887,10 +889,6 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// scrolling: the button would be in the way of typing.
   bool _scrolledDown = false;
   bool _typing = false;
-
-  /// Set while the text is scrolled down on a phone, where the front
-  /// matter above it would take too much of the screen.
-  bool _frontMatterAway = false;
 
   /// Set while the text is adjusted after typing, which changes it again.
   bool _adjusting = false;
@@ -1077,12 +1075,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final same = saved.view == view && (saved.width - _viewWidth(position)).abs() < 1;
       // A checklist's rows are laid out lazily, so its end is a guess.
       final to = same ? (view == 'list' ? saved.pixels : min(saved.pixels, max)) : saved.fraction * max;
-      scroll.jumpTo(to);
+      // At the top, the text shows its front matter.
+      scroll.jumpTo(to <= 0 ? position.minScrollExtent : to);
       _typing = false;
     });
   }
 
-  /// The text's [ScrollMarks], while it shows.
+  /// The text's [ScrollMarks], while it shows; from the top of the front
+  /// matter above it, like [_textPixels].
   ScrollMarks? _textMarks() {
     final editable = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
     if (editable == null || !editable.attached || !editable.hasSize || !_textScroll.hasClients) return null;
@@ -1100,8 +1100,15 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         },
       );
     }
-    return (headings: headings.$3, end: position.maxScrollExtent);
+    final inset = _textScroll.inset;
+    return (
+      headings: {for (final h in headings.$3.entries) h.key: h.value + inset},
+      end: position.maxScrollExtent + inset,
+    );
   }
+
+  /// How far the text is scrolled from the top of the front matter.
+  double get _textPixels => _textScroll.offset + _textScroll.inset;
 
   /// Scrolls the preview beside the text to show what the text shows, or
   /// the text to the preview while the user scrolls that.
@@ -1112,9 +1119,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!to.position.hasContentDimensions) return;
     final text = _textMarks(), preview = _markdownKey.currentState?.scrollMarks();
     if (text == null || preview == null) return;
+    final inset = _textScroll.inset;
     final pixels = _besideLeads
-        ? scrollAlong(preview, text, from.offset, to.position.maxScrollExtent)
-        : scrollAlong(text, preview, from.offset, to.position.maxScrollExtent);
+        ? scrollAlong(preview, text, from.offset, to.position.maxScrollExtent + inset) - inset
+        : scrollAlong(text, preview, _textPixels, to.position.maxScrollExtent);
     if ((pixels - to.offset).abs() < 0.5) return;
     _scrollingAlong = true;
     try {
@@ -1141,7 +1149,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         : _preview
         ? _markdownKey.currentState?.scrollMarks()
         : _textMarks();
-    final pixels = from.hasClients ? from.offset : 0.0;
+    final pixels = !from.hasClients
+        ? 0.0
+        : _preview
+        ? from.offset
+        : _textPixels;
     setState(() => _preview = on);
     if (marks == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1149,12 +1161,20 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final scroll = on ? _previewScroll : _textScroll;
       final to = on ? _markdownKey.currentState?.scrollMarks() : _textMarks();
       if (to == null || !scroll.hasClients) return;
-      scroll.jumpTo(scrollAlong(marks, to, pixels, scroll.position.maxScrollExtent));
+      final inset = on ? 0.0 : _textScroll.inset;
+      scroll.jumpTo(scrollAlong(marks, to, pixels, scroll.position.maxScrollExtent + inset) - inset);
     });
   }
 
   /// Back to the top of what shows.
-  void _toTop() => _view.$2.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  void _toTop() {
+    final scroll = _view.$2;
+    scroll.animateTo(
+      scroll.position.minScrollExtent,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
 
   /// Offers [_toTop] once scrolled down by more than a screen.
   bool _onViewScroll(Notification n) {
@@ -2537,47 +2557,72 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     onToggleCheckbox: (i) => setState(() => _text.toggleCheckbox(i)),
   );
 
-  /// The front matter above the text, which leaves it out. On a phone it
-  /// goes away while the text is scrolled down, and comes back near the
-  /// top; kept offstage, so it stays folded or unfolded.
+  /// The front matter above the text, which leaves it out; it scrolls
+  /// away with the text.
   Widget? _frontMatterPanel() {
     final front = _raw || _zen ? null : _frontMatter;
     if (front == null) return null;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 150),
-      alignment: Alignment.topCenter,
-      child: Offstage(
-        offstage: _frontMatterAway && _phone,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: FrontMatterTable(
-            yaml: front,
-            onEdit: _toggleRaw,
-            valueBuilder: _frontMatterValue,
-            maxHeight: MediaQuery.sizeOf(context).height / 4,
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FrontMatterTable(yaml: front, onEdit: _toggleRaw, valueBuilder: _frontMatterValue),
     );
   }
 
-  bool get _phone => MediaQuery.sizeOf(context).shortestSide < 600;
+  /// Makes [height] of room above the text. The text lays out again: it
+  /// shows where it was before that, even if its scrolling changed.
+  void _setTextInset(double height) {
+    if (height == _textScroll.inset) return;
+    _textScroll.inset = height;
+    _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable.markNeedsLayout();
+  }
 
-  /// Puts the front matter away when the text or checklist below it is
-  /// scrolled down, if that is long enough to stay so without it.
-  bool _onContentScroll(Notification n) {
-    final (depth, metrics) = switch (n) {
-      ScrollNotification() => (n.depth, n.metrics),
-      ScrollMetricsNotification() => (n.depth, n.metrics),
-      _ => (-1, null),
-    };
-    if (depth != 0 || metrics == null || metrics.axis != Axis.vertical) return false;
-    const top = 24.0;
-    final away = _frontMatterAway
-        ? metrics.pixels > top
-        : metrics.pixels > top && metrics.maxScrollExtent > metrics.viewportDimension / 2;
-    if (away != _frontMatterAway) setState(() => _frontMatterAway = away);
-    return false;
+  /// [panel] in the room [_textScroll] keeps above the text, scrolled
+  /// with it; drags and the wheel over it scroll the text.
+  Widget _overText(Widget? panel, {required double top}) {
+    if (panel == null) {
+      if (_textScroll.inset != 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _setTextInset(0);
+        });
+      }
+      return const SizedBox.shrink();
+    }
+    Drag? drag;
+    final measured = _Measured(
+      onHeight: (h) {
+        if (mounted) _setTextInset(h);
+      },
+      child: Listener(
+        onPointerSignal: (e) {
+          if (e is! PointerScrollEvent || e.scrollDelta.dy == 0 || !_textScroll.hasClients) return;
+          GestureBinding.instance.pointerSignalResolver.register(e, (e) {
+            _textScroll.position.pointerScroll((e as PointerScrollEvent).scrollDelta.dy);
+          });
+        },
+        child: GestureDetector(
+          onVerticalDragStart: (d) {
+            if (_textScroll.hasClients) drag = _textScroll.position.drag(d, () => drag = null);
+          },
+          onVerticalDragUpdate: (d) => drag?.update(d),
+          onVerticalDragEnd: (d) => drag?.end(d),
+          onVerticalDragCancel: () => drag?.cancel(),
+          child: panel,
+        ),
+      ),
+    );
+    return Positioned.fill(
+      top: top,
+      child: ClipRect(
+        child: ListenableBuilder(
+          listenable: _textScroll,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, _textScroll.hasClients ? -_textScroll.offset - _textScroll.inset : 0),
+            child: child,
+          ),
+          child: OverflowBox(alignment: Alignment.topCenter, minHeight: 0, maxHeight: double.infinity, child: measured),
+        ),
+      ),
+    );
   }
 
   /// The front matter entries the editor can change in place: pinned and
@@ -2708,26 +2753,19 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   Widget _content(bool checklist) {
     if (checklist) {
-      final panel = _frontMatterPanel();
-      final list = NotificationListener(
+      return NotificationListener(
         onNotification: _onViewScroll,
         child: ChecklistEditor(
           controller: _text,
           listMarker: _listMarker,
           scrollController: _listScroll,
+          header: switch (_frontMatterPanel()) {
+            final panel? => Padding(padding: const EdgeInsets.only(top: 8), child: panel),
+            null => null,
+          },
           floating: _toTopButton(middle: true),
         ),
       );
-      return panel == null
-          ? list
-          : Column(
-              children: [
-                panel,
-                Expanded(
-                  child: NotificationListener(onNotification: _onContentScroll, child: list),
-                ),
-              ],
-            );
     }
     if (_preview) {
       return GestureDetector(
@@ -2808,6 +2846,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
               ),
             ),
+            // Where the text starts, below the field's padding.
+            _overText(_frontMatterPanel(), top: 12),
           ],
         );
       },
@@ -2823,20 +2863,16 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final editor = Column(
       children: [
         if (_finding && !_zen) _findBar(theme),
-        ?_frontMatterPanel(),
         // Keyed, to keep its place while the bars around it come and go.
         Expanded(
           key: const ValueKey('text'),
           child: NotificationListener(
-            onNotification: _onContentScroll,
-            child: NotificationListener(
-              onNotification: _onViewScroll,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: field),
-                  _toTopButton(),
-                ],
-              ),
+            onNotification: _onViewScroll,
+            child: Stack(
+              children: [
+                Positioned.fill(child: field),
+                _toTopButton(),
+              ],
             ),
           ),
         ),
@@ -2972,6 +3008,96 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+}
+
+/// The text's scrolling, with [inset] of room above the text for what
+/// scrolls with it, like the front matter: it starts at minus [inset].
+class _InsetScrollController extends ScrollController {
+  double _inset = 0;
+  double get inset => _inset;
+
+  /// Stays at the top when it was there, else where it is.
+  set inset(double value) {
+    if (value == _inset) return;
+    final old = _inset;
+    _inset = value;
+    for (final p in positions) {
+      (p as _InsetScrollPosition)._inset(old);
+    }
+    notifyListeners();
+  }
+
+  @override
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _InsetScrollPosition(
+        controller: this,
+        physics: physics,
+        context: context,
+        initialPixels: initialScrollOffset,
+        keepScrollOffset: keepScrollOffset,
+        oldPosition: oldPosition,
+        debugLabel: debugLabel,
+      );
+}
+
+class _InsetScrollPosition extends ScrollPositionWithSingleContext {
+  _InsetScrollPosition({
+    required this.controller,
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+  });
+
+  final _InsetScrollController controller;
+
+  /// What the text has to scroll, without the inset.
+  (double, double)? _content;
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    _content = (minScrollExtent, maxScrollExtent);
+    return super.applyContentDimensions(minScrollExtent - controller.inset, maxScrollExtent);
+  }
+
+  void _inset(double old) {
+    final content = _content;
+    if (content == null || !hasPixels) return;
+    final top = pixels <= content.$1 - old + 0.5;
+    super.applyContentDimensions(content.$1 - controller.inset, content.$2);
+    if (top) jumpTo(minScrollExtent);
+  }
+}
+
+/// Tells [onHeight] its child's height, after the frames that change it.
+class _Measured extends SingleChildRenderObjectWidget {
+  const _Measured({required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasured(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasured renderObject) => renderObject.onHeight = onHeight;
+}
+
+class _RenderMeasured extends RenderProxyBox {
+  _RenderMeasured(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _height;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height == _height) return;
+    _height = height;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
   }
 }
 
