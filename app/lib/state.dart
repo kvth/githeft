@@ -53,6 +53,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
     splitView = _prefs.getBool('splitView') ?? true;
+    scrollTogether = _prefs.getBool('scrollTogether') ?? true;
     notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
   }
@@ -83,6 +84,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wide screens show the editor and the preview side by side.
   late bool splitView;
+
+  /// The text and its preview scroll together: the preview beside the
+  /// text follows it, and the other way round, and switching between them
+  /// keeps the place.
+  late bool scrollTogether;
 
   /// The share of the width the first of two notes side by side takes.
   late double notesSplit;
@@ -370,6 +376,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setScrollTogether(bool v) async {
+    scrollTogether = v;
+    await _prefs.setBool('scrollTogether', v);
+    notifyListeners();
+  }
+
   Future<void> setNotesSplit(double v) async {
     notesSplit = v;
     await _prefs.setDouble('notesSplit', v);
@@ -497,6 +509,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'checkedToBottom': '$checkedToBottom',
     'autoPair': '$autoPair',
     'splitView': '$splitView',
+    'scrollTogether': '$scrollTogether',
     'showHidden': '$showHidden',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
@@ -512,6 +525,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);
     if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
+    if (bool.tryParse(app['scrollTogether'] ?? '') case final v?) await setScrollTogether(v);
     if (bool.tryParse(app['showHidden'] ?? '') case final v?) await setShowHidden(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);

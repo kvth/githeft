@@ -584,6 +584,16 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   final _previewScroll = ScrollController();
   final _listScroll = ScrollController();
 
+  /// The scrolling of the preview beside the text, which follows the
+  /// text's, or leads it while the user scrolls it.
+  final _besideScroll = ScrollController();
+  bool _besideLeads = false;
+  bool _scrollingAlong = false;
+
+  /// Where the headings are in the text, unscrolled, for the text and the
+  /// width it was laid out for.
+  (String, double, Map<String, double>)? _textHeadings;
+
   /// Set while what shows is scrolled down by more than a screen, which
   /// offers to go back to the top, unless the text changed since the last
   /// scrolling: the button would be in the way of typing.
@@ -687,6 +697,12 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _raw = widget.raw;
     if (widget.tags.isNotEmpty) _tags = List.of(widget.tags);
     _text.addListener(_onText);
+    _textScroll.addListener(() {
+      if (!_besideLeads) _scrollAlong();
+    });
+    _besideScroll.addListener(() {
+      if (_besideLeads) _scrollAlong();
+    });
     _text.onImageEnter = _showImagePreview;
     _text.onImageExit = _hidePopup;
     _text.onLinkEnter = (url, at) => _showLinkPreview(url, at, hover: true);
@@ -707,6 +723,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _textScroll.dispose();
     _previewScroll.dispose();
     _listScroll.dispose();
+    _besideScroll.dispose();
     _focus.dispose();
     _paneFocus.dispose();
     _undo.dispose();
@@ -774,6 +791,77 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final to = same ? (view == 'list' ? saved.pixels : min(saved.pixels, max)) : saved.fraction * max;
       scroll.jumpTo(to);
       _typing = false;
+    });
+  }
+
+  /// The text's [ScrollMarks], while it shows.
+  ScrollMarks? _textMarks() {
+    final editable = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    if (editable == null || !editable.attached || !editable.hasSize || !_textScroll.hasClients) return null;
+    final position = _textScroll.position;
+    if (!position.hasContentDimensions) return null;
+    final text = _text.text, width = editable.size.width;
+    var headings = _textHeadings;
+    if (headings == null || headings.$1 != text || headings.$2 != width) {
+      headings = _textHeadings = (
+        text,
+        width,
+        {
+          for (final h in _text.outline())
+            h.id: editable.getLocalRectForCaret(TextPosition(offset: h.offset)).top + position.pixels,
+        },
+      );
+    }
+    return (headings: headings.$3, end: position.maxScrollExtent);
+  }
+
+  /// Scrolls the preview beside the text to show what the text shows, or
+  /// the text to the preview while the user scrolls that.
+  void _scrollAlong() {
+    if (_scrollingAlong || !_besideScroll.hasClients || !_textScroll.hasClients) return;
+    if (!AppScope.read(context).scrollTogether) return;
+    final (from, to) = _besideLeads ? (_besideScroll, _textScroll) : (_textScroll, _besideScroll);
+    if (!to.position.hasContentDimensions) return;
+    final text = _textMarks(), preview = _markdownKey.currentState?.scrollMarks();
+    if (text == null || preview == null) return;
+    final pixels = _besideLeads
+        ? scrollAlong(preview, text, from.offset, to.position.maxScrollExtent)
+        : scrollAlong(text, preview, from.offset, to.position.maxScrollExtent);
+    if ((pixels - to.offset).abs() < 0.5) return;
+    _scrollingAlong = true;
+    try {
+      to.jumpTo(pixels);
+    } finally {
+      _scrollingAlong = false;
+    }
+  }
+
+  /// Follows the text or the preview beside it when either changes its
+  /// size, or what it shows.
+  bool _onScrollMetrics(ScrollMetricsNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrollAlong();
+    return false;
+  }
+
+  /// Switches between the text and its preview; at the same place if they
+  /// scroll together.
+  void _setPreview(bool on) {
+    if (on == _preview) return;
+    final from = _preview ? _previewScroll : _textScroll;
+    final marks = !AppScope.read(context).scrollTogether || !from.hasClients
+        ? null
+        : _preview
+        ? _markdownKey.currentState?.scrollMarks()
+        : _textMarks();
+    final pixels = from.hasClients ? from.offset : 0.0;
+    setState(() => _preview = on);
+    if (marks == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _preview != on) return;
+      final scroll = on ? _previewScroll : _textScroll;
+      final to = on ? _markdownKey.currentState?.scrollMarks() : _textMarks();
+      if (to == null || !scroll.hasClients) return;
+      scroll.jumpTo(scrollAlong(marks, to, pixels, scroll.position.maxScrollExtent));
     });
   }
 
@@ -845,6 +933,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       return;
     }
     if (changed) {
+      _besideLeads = false;
       if (_scrolledDown && !_typing) {
         setState(() => _typing = true);
       } else {
@@ -916,6 +1005,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Alt+Shift and up or down copies lines; Ctrl+V pastes images on Linux.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    _besideLeads = false;
     final keys = HardwareKeyboard.instance;
     if (e.logicalKey == LogicalKeyboardKey.tab && !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
       final back = keys.isShiftPressed;
@@ -1824,7 +1914,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _save(),
             const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => _text.wrap('**'),
             const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
-            const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => setState(() => _preview = !_preview),
+            const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => _setPreview(!_preview),
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
               if (!checklist && !_loading && _error == null) _openFind();
@@ -1926,7 +2016,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                             IconButton(
                               tooltip: _preview ? 'Edit' : 'Preview',
                               icon: Icon(_preview ? Icons.edit_outlined : Icons.visibility_outlined),
-                              onPressed: _loading || _error != null ? null : () => setState(() => _preview = !_preview),
+                              onPressed: _loading || _error != null ? null : () => _setPreview(!_preview),
                             ),
                           if (!_raw)
                             IconButton(
@@ -2342,7 +2432,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
     if (_preview) {
       return GestureDetector(
-        onDoubleTap: () => setState(() => _preview = false),
+        onDoubleTap: () => _setPreview(false),
         child: NotificationListener(
           onNotification: _onViewScroll,
           child: Stack(
@@ -2505,20 +2595,33 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     // The preview beside comes and goes after the text, which stays
     // scrolled where it was.
     final beside = !_zen && _wide && AppScope.of(context).splitView;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: editor),
-        if (beside) ...[
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: ValueListenableBuilder<String>(
-              valueListenable: _previewText,
-              builder: (context, text, _) => _previewOf(text, beside: true),
+    // Whichever the user scrolls or types in leads the other.
+    Widget leading(bool leads, Widget child) => Listener(
+      onPointerDown: (_) => _besideLeads = leads,
+      onPointerSignal: (_) => _besideLeads = leads,
+      onPointerPanZoomStart: (_) => _besideLeads = leads,
+      child: child,
+    );
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onScrollMetrics,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: leading(false, editor)),
+          if (beside) ...[
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: leading(
+                true,
+                ValueListenableBuilder<String>(
+                  valueListenable: _previewText,
+                  builder: (context, text, _) => _previewOf(text, beside: true, scroll: _besideScroll),
+                ),
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

@@ -841,4 +841,23 @@ void main() {
     expect(tester.getTopLeft(heading).dy, lessThan(600));
     expect(tapped, isEmpty);
   });
+
+  test('the preview scrolls along with the text between their headings', () {
+    const text = (headings: {'a': 100.0, 'b': 300.0, 'gone': 350.0}, end: 1000.0);
+    const preview = (headings: {'a': 400.0, 'b': 500.0, 'late': 600.0}, end: 2000.0);
+    expect(scrollAlong(text, preview, 0, 2100), 0);
+    expect(scrollAlong(text, preview, 50, 2100), 200);
+    expect(scrollAlong(text, preview, 100, 2100), 400);
+    expect(scrollAlong(text, preview, 200, 2100), 450);
+    expect(scrollAlong(text, preview, 650, 2100), 1250);
+    expect(scrollAlong(text, preview, 1000, 2100), 2000);
+    // And back; past the note's end, as far as the text goes.
+    expect(scrollAlong(preview, text, 450, 1000), 200);
+    expect(scrollAlong(preview, text, 2050, 1000), 1000);
+    // Headings in another order in the other are left out.
+    const swapped = (headings: {'a': 500.0, 'b': 400.0}, end: 2000.0);
+    expect(scrollAlong(text, swapped, 300, 2100), closeTo(500 + 1500 * 200 / 900, 1e-9));
+    // Short enough not to scroll.
+    expect(scrollAlong((headings: const <String, double>{}, end: 0.0), preview, 0, 2100), 0);
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -8,6 +9,33 @@ import 'package:markdown/markdown.dart' as md;
 import 'code_highlight.dart';
 import 'syntax.dart';
 import 'table_editing.dart' show sortByCell;
+
+/// Places in a note's text or its preview, for scrolling the one with the
+/// other: how far down each heading shows at the top, by their ids, and the
+/// note's end at the bottom.
+typedef ScrollMarks = ({Map<String, double> headings, double end});
+
+/// Where to scroll [to] to show what shows when [from] is scrolled to
+/// [pixels]: as far between the headings around there, or the top and the
+/// end, in both. [limit] is how far [to] scrolls.
+double scrollAlong(ScrollMarks from, ScrollMarks to, double pixels, double limit) {
+  final toEnd = to.end.clamp(0.0, limit);
+  if (from.end <= 0) return 0;
+  final pairs = [(0.0, 0.0)];
+  final ordered = from.headings.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+  for (final MapEntry(key: id, value: x) in ordered) {
+    final y = to.headings[id];
+    // Headings out of order in the other, or past the end, are no help.
+    if (y != null && x > pairs.last.$1 && y > pairs.last.$2 && x < from.end && y < toEnd) pairs.add((x, y));
+  }
+  pairs.add((from.end, toEnd));
+  for (var i = 1; i < pairs.length; i++) {
+    final (x0, y0) = pairs[i - 1];
+    final (x1, y1) = pairs[i];
+    if (pixels <= x1) return (y0 + (y1 - y0) * ((pixels - x0) / (x1 - x0)).clamp(0.0, 1.0)).clamp(0.0, limit);
+  }
+  return toEnd;
+}
 
 /// A note rendered: what flutter_markdown_plus shows, plus code blocks with
 /// highlighting and a copy button, math, a table of contents, folded
@@ -80,6 +108,23 @@ class NoteMarkdownState extends State<NoteMarkdown> implements MarkdownBuilderDe
     if (target == null) return false;
     Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     return true;
+  }
+
+  /// How far the scrolling around the note goes to show each heading shown
+  /// at the top, by their ids, and to show the end of the note at the
+  /// bottom; null before it is laid out.
+  ScrollMarks? scrollMarks() {
+    final box = context.findRenderObject();
+    final viewport = box == null || !box.attached ? null : RenderAbstractViewport.maybeOf(box);
+    if (box == null || viewport == null) return null;
+    double at(RenderObject o, double alignment) => viewport.getOffsetToReveal(o, alignment).offset;
+    return (
+      headings: {
+        for (final h in headings)
+          if (_anchors[h.id]?.currentContext?.findRenderObject() case final o? when o.attached) h.id: at(o, 0),
+      },
+      end: at(box, 1),
+    );
   }
 
   @override

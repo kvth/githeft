@@ -229,6 +229,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             state.setSplitView,
           ),
           toggle(
+            'Scroll the preview with the text',
+            'The preview beside the editor follows the text, and the text the preview; '
+                'switching between the text and the preview keeps the place',
+            state.scrollTogether,
+            state.setScrollTogether,
+          ),
+          toggle(
             'Checked items to the bottom',
             'Checklists list checked items below the others',
             state.checkedToBottom,
