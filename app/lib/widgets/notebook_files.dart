@@ -10,6 +10,7 @@ import '../screens/text_file_screen.dart';
 import '../state.dart';
 import 'bytes_image.dart';
 import 'file_view.dart';
+import 'menu_entry.dart';
 import 'note_actions.dart';
 import 'note_preview.dart' show NoteImage;
 
@@ -599,11 +600,12 @@ class FileMenuButton extends StatelessWidget {
       itemBuilder: (context) => [
         ...items,
         if (items.isNotEmpty) const PopupMenuDivider(),
-        PopupMenuItem(value: 'open', child: Text(Device.openFileLabel(mimeType))),
-        if (Device.canShareFiles) const PopupMenuItem(value: 'share', child: Text('Share')),
-        if (!Device.openFileDownloads(mimeType)) const PopupMenuItem(value: 'copy', child: Text('Save a copy')),
+        PopupMenuItem(value: 'open', child: MenuEntry(Icons.open_in_new, Device.openFileLabel(mimeType))),
+        if (Device.canShareFiles) const PopupMenuItem(value: 'share', child: MenuEntry(Icons.share_outlined, 'Share')),
+        if (!Device.openFileDownloads(mimeType))
+          const PopupMenuItem(value: 'copy', child: MenuEntry(Icons.download_outlined, 'Save a copy')),
         if (onDeleted != null && AppScope.read(context).checkedOut == null)
-          const PopupMenuItem(value: 'delete', child: Text('Delete')),
+          const PopupMenuItem(value: 'delete', child: MenuEntry(Icons.delete_outline, 'Delete', destructive: true)),
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_colors.dart';
 
@@ -154,9 +155,15 @@ class _TagsScreenState extends State<TagsScreen> {
                               _ => _delete(t),
                             },
                             itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'rename', child: Text('Rename or merge')),
-                              PopupMenuItem(value: 'color', child: Text('Colour')),
-                              PopupMenuItem(value: 'delete', child: Text('Remove from all notes')),
+                              PopupMenuItem(
+                                value: 'rename',
+                                child: MenuEntry(Icons.drive_file_rename_outline, 'Rename or merge'),
+                              ),
+                              PopupMenuItem(value: 'color', child: MenuEntry(Icons.palette_outlined, 'Colour')),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: MenuEntry(Icons.delete_outline, 'Remove from all notes', destructive: true),
+                              ),
                             ],
                           ),
                   ),

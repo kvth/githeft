@@ -9,6 +9,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/file_drop.dart' show isImageName;
 import '../widgets/file_view.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
@@ -968,14 +969,21 @@ class _FileChangeScreenState extends State<FileChangeScreen> {
             },
             itemBuilder: (context) => [
               if (change != null && !change.binary)
-                CheckedPopupMenuItem(value: 'whole', checked: _whole, child: const Text('Show the whole file')),
-              if (!_deleted) const PopupMenuItem(value: 'restore', child: Text('Restore this version')),
+                PopupMenuItem(
+                  value: 'whole',
+                  child: MenuEntry(Icons.unfold_more, 'Show the whole file', checked: _whole),
+                ),
+              if (!_deleted)
+                const PopupMenuItem(value: 'restore', child: MenuEntry(Icons.restore, 'Restore this version')),
               if (!_added && _parent.isNotEmpty)
-                const PopupMenuItem(value: 'restore-before', child: Text('Restore the version before')),
-              const PopupMenuItem(value: 'history', child: Text('History of this file')),
-              const PopupMenuItem(value: 'commit', child: Text('Whole commit')),
+                const PopupMenuItem(
+                  value: 'restore-before',
+                  child: MenuEntry(Icons.settings_backup_restore_outlined, 'Restore the version before'),
+                ),
+              const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History of this file')),
+              const PopupMenuItem(value: 'commit', child: MenuEntry(Icons.commit, 'Whole commit')),
               if (change != null && change.webUrl.isNotEmpty)
-                PopupMenuItem(value: 'web', child: Text(openOnLabel(context))),
+                PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context))),
             ],
           ),
         ],
@@ -1301,9 +1309,10 @@ class _FileVersionScreenState extends State<FileVersionScreen> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'history', child: Text('History of this file')),
-              const PopupMenuItem(value: 'restore', child: Text('Restore this version')),
-              if (c.webUrl.isNotEmpty) PopupMenuItem(value: 'web', child: Text(openOnLabel(context, 'the commit'))),
+              const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History of this file')),
+              const PopupMenuItem(value: 'restore', child: MenuEntry(Icons.restore, 'Restore this version')),
+              if (c.webUrl.isNotEmpty)
+                PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context, 'the commit'))),
             ],
           ),
         ],

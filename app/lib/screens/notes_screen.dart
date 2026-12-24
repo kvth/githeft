@@ -5,6 +5,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/folder_note.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart';
 import '../widgets/note_preview.dart' show NoteImage;
@@ -561,29 +562,33 @@ class _NotesScreenState extends State<NotesScreen> {
                     },
                     itemBuilder: (_) => [
                       for (final v in NotesView.values)
-                        CheckedPopupMenuItem(value: v, checked: v == _view, child: Text(v.label)),
+                        PopupMenuItem(
+                          value: v,
+                          child: MenuEntry(v.icon, v.label, checked: v == _view),
+                        ),
                       const PopupMenuDivider(),
-                      for (final (order, label) in const [
-                        (SortOrder.SORT_ORDER_MODIFIED_DESC, 'Last modified'),
-                        (SortOrder.SORT_ORDER_CREATED_DESC, 'Created'),
-                        (SortOrder.SORT_ORDER_TITLE_ASC, 'Title'),
-                        (SortOrder.SORT_ORDER_PATH_ASC, 'File name'),
+                      for (final (order, icon, label) in const [
+                        (SortOrder.SORT_ORDER_MODIFIED_DESC, Icons.update, 'Last modified'),
+                        (SortOrder.SORT_ORDER_CREATED_DESC, Icons.event_outlined, 'Created'),
+                        (SortOrder.SORT_ORDER_TITLE_ASC, Icons.title, 'Title'),
+                        (SortOrder.SORT_ORDER_PATH_ASC, Icons.insert_drive_file_outlined, 'File name'),
                       ])
-                        CheckedPopupMenuItem(value: order, checked: order == _sort, child: Text('Sort: $label')),
-                      CheckedPopupMenuItem(
+                        PopupMenuItem(
+                          value: order,
+                          child: MenuEntry(icon, 'Sort: $label', checked: order == _sort),
+                        ),
+                      PopupMenuItem(
                         value: 'reverse',
-                        checked: _reverse,
-                        child: Text(switch (_sort) {
+                        child: MenuEntry(Icons.swap_vert, switch (_sort) {
                           SortOrder.SORT_ORDER_TITLE_ASC || SortOrder.SORT_ORDER_PATH_ASC => 'Reverse: Z to A',
                           _ => 'Reverse: oldest first',
-                        }),
+                        }, checked: _reverse),
                       ),
                       if (_mode == _Mode.folder) ...[
                         const PopupMenuDivider(),
-                        CheckedPopupMenuItem(
+                        PopupMenuItem(
                           value: 'hidden',
-                          checked: state.showHidden,
-                          child: const Text('Show hidden files'),
+                          child: MenuEntry(Icons.visibility_outlined, 'Show hidden files', checked: state.showHidden),
                         ),
                       ],
                     ],
@@ -695,9 +700,9 @@ class _NotesScreenState extends State<NotesScreen> {
           PopupMenuButton<String>(
             onSelected: _selectionAction,
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('Rename file')),
-              PopupMenuItem(value: 'share', child: Text('Share')),
-              PopupMenuItem(value: 'history', child: Text('History')),
+              PopupMenuItem(value: 'rename', child: MenuEntry(Icons.drive_file_rename_outline, 'Rename file')),
+              PopupMenuItem(value: 'share', child: MenuEntry(Icons.share_outlined, 'Share')),
+              PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History')),
             ],
           ),
       ],
@@ -773,10 +778,13 @@ class _NotesScreenState extends State<NotesScreen> {
                     tooltip: 'Folder actions',
                     onSelected: (a) => _folderAction(f, a),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'rename', child: Text('Rename')),
-                      PopupMenuItem(value: 'move', child: Text('Move')),
-                      PopupMenuItem(value: 'settings', child: Text('Settings')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      PopupMenuItem(value: 'rename', child: MenuEntry(Icons.drive_file_rename_outline, 'Rename')),
+                      PopupMenuItem(value: 'move', child: MenuEntry(Icons.drive_file_move_outline, 'Move')),
+                      PopupMenuItem(value: 'settings', child: MenuEntry(Icons.settings_outlined, 'Settings')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: MenuEntry(Icons.delete_outline, 'Delete', destructive: true),
+                      ),
                     ],
                   ),
               ],

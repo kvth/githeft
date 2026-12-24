@@ -7,6 +7,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/file_drop.dart' show isImageName;
 import '../widgets/file_view.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDate;
@@ -252,8 +253,11 @@ class _TrashScreenState extends State<TrashScreen> {
                 : PopupMenuButton<String>(
                     onSelected: (a) => a == 'restore' ? _restore([item]) : _delete([item]),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'restore', child: Text('Restore')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete for good')),
+                      PopupMenuItem(value: 'restore', child: MenuEntry(Icons.restore_from_trash_outlined, 'Restore')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: MenuEntry(Icons.delete_forever_outlined, 'Delete for good', destructive: true),
+                      ),
                     ],
                   ),
             onTap: _selected.isEmpty ? () => _open(item) : () => _toggle(item),

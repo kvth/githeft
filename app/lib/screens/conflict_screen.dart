@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import 'editor_screen.dart';
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
@@ -333,17 +334,27 @@ class _ConflictScreenState extends State<ConflictScreen> {
               itemBuilder: (_) => [
                 if (_error == null) ...[
                   if (conflicts > 0) ...[
-                    const PopupMenuItem(value: 'mine', child: Text('Pick the note in every conflict')),
+                    const PopupMenuItem(
+                      value: 'mine',
+                      child: MenuEntry(Icons.align_horizontal_left, 'Pick the note in every conflict'),
+                    ),
                     if (_copy.isNotEmpty)
-                      const PopupMenuItem(value: 'theirs', child: Text('Pick the copy in every conflict')),
+                      const PopupMenuItem(
+                        value: 'theirs',
+                        child: MenuEntry(Icons.align_horizontal_right, 'Pick the copy in every conflict'),
+                      ),
                     if (_copy.isEmpty)
-                      const PopupMenuItem(value: 'theirs', child: Text('Pick the other side in every conflict')),
-                    const PopupMenuItem(value: 'both', child: Text('Pick both in every conflict')),
+                      const PopupMenuItem(
+                        value: 'theirs',
+                        child: MenuEntry(Icons.align_horizontal_right, 'Pick the other side in every conflict'),
+                      ),
+                    const PopupMenuItem(value: 'both', child: MenuEntry(Icons.merge, 'Pick both in every conflict')),
                     const PopupMenuDivider(),
                   ],
                 ],
-                const PopupMenuItem(value: 'note', child: Text('Edit the note')),
-                if (_copy.isNotEmpty) const PopupMenuItem(value: 'copy', child: Text('Edit the conflict copy')),
+                const PopupMenuItem(value: 'note', child: MenuEntry(Icons.edit_outlined, 'Edit the note')),
+                if (_copy.isNotEmpty)
+                  const PopupMenuItem(value: 'copy', child: MenuEntry(Icons.edit_note, 'Edit the conflict copy')),
               ],
             ),
         ],

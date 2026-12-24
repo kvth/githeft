@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
 
@@ -291,8 +292,12 @@ class _BranchTile extends StatelessWidget {
               tooltip: 'More',
               onSelected: (v) => v == 'merge' ? onMerge() : onDelete(),
               itemBuilder: (_) => [
-                if (canMerge) const PopupMenuItem(value: 'merge', child: Text('Merge into current')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                if (canMerge)
+                  const PopupMenuItem(value: 'merge', child: MenuEntry(Icons.call_merge, 'Merge into current')),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: MenuEntry(Icons.delete_outline, 'Delete', destructive: true),
+                ),
               ],
             ),
     );

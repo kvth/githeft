@@ -11,6 +11,7 @@ import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 import '../state.dart';
 import '../widgets/code_editing.dart';
 import '../widgets/file_view.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart' show FileMenuButton;
 import '../widgets/paragraph_clicks.dart';
@@ -315,8 +316,12 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
                   mimeType: widget.file.mimeType.isEmpty ? 'text/plain' : widget.file.mimeType,
                   data: _data,
                   items: [
-                    PopupMenuItem(value: 'save', enabled: _dirty, child: const Text('Save now')),
-                    PopupMenuItem(value: 'discard', enabled: _dirty, child: const Text('Discard changes')),
+                    PopupMenuItem(value: 'save', enabled: _dirty, child: const MenuEntry(Icons.save_alt, 'Save now')),
+                    PopupMenuItem(
+                      value: 'discard',
+                      enabled: _dirty,
+                      child: const MenuEntry(Icons.undo, 'Discard changes'),
+                    ),
                   ],
                   onSelected: (v) {
                     if (v == 'save') _save();

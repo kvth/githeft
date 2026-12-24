@@ -22,6 +22,7 @@ import '../state.dart';
 import '../widgets/checklist_editor.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/link_preview.dart';
+import '../widgets/menu_entry.dart';
 import '../widgets/wide_tables.dart';
 import '../widgets/markdown_controller.dart';
 import '../widgets/note_actions.dart';
@@ -2350,62 +2351,102 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                           PopupMenuButton<String>(
                             onSelected: _menu,
                             itemBuilder: (_) => [
-                              if (!checklist) const PopupMenuItem(value: 'find', child: Text('Find in note')),
-                              if (!checklist) const PopupMenuItem(value: 'outline', child: Text('Outline')),
-                              if (!checklist) const PopupMenuItem(value: 'zen', child: Text('Zen mode')),
+                              if (!checklist)
+                                const PopupMenuItem(value: 'find', child: MenuEntry(Icons.search, 'Find in note')),
+                              if (!checklist)
+                                const PopupMenuItem(value: 'outline', child: MenuEntry(Icons.toc, 'Outline')),
+                              if (!checklist)
+                                const PopupMenuItem(value: 'zen', child: MenuEntry(Icons.open_in_full, 'Zen mode')),
                               if (widget.onOpenBeside != null)
-                                const PopupMenuItem(value: 'beside', child: Text('Open note beside')),
-                              const PopupMenuItem(value: 'share', child: Text('Share')),
-                              const PopupMenuItem(value: 'export', child: Text('Export or print')),
-                              PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin to top')),
-                              if (!_raw) const PopupMenuItem(value: 'tag', child: Text('Add tag')),
+                                const PopupMenuItem(
+                                  value: 'beside',
+                                  child: MenuEntry(Icons.vertical_split_outlined, 'Open note beside'),
+                                ),
+                              const PopupMenuItem(value: 'share', child: MenuEntry(Icons.share_outlined, 'Share')),
+                              const PopupMenuItem(
+                                value: 'export',
+                                child: MenuEntry(Icons.print_outlined, 'Export or print'),
+                              ),
+                              PopupMenuItem(
+                                value: 'pin',
+                                child: MenuEntry(
+                                  pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                                  pinned ? 'Unpin' : 'Pin to top',
+                                ),
+                              ),
+                              if (!_raw)
+                                const PopupMenuItem(value: 'tag', child: MenuEntry(Icons.label_outline, 'Add tag')),
                               PopupMenuItem(
                                 value: 'remind',
                                 child: _note?.summary.hasReminder() == true
-                                    ? Row(
-                                        children: [
-                                          const Expanded(child: Text('Reminder')),
-                                          Icon(Icons.alarm, size: 18, color: theme.colorScheme.primary),
-                                        ],
+                                    ? MenuEntry(
+                                        Icons.alarm,
+                                        'Reminder',
+                                        trailing: Icon(Icons.alarm, size: 18, color: theme.colorScheme.primary),
                                       )
-                                    : const Text('Remind me'),
+                                    : const MenuEntry(Icons.alarm, 'Remind me'),
                               ),
                               PopupMenuItem(
                                 value: 'archive',
-                                child: Text(_note?.summary.archived == true ? 'Unarchive' : 'Archive'),
+                                child: _note?.summary.archived == true
+                                    ? const MenuEntry(Icons.unarchive_outlined, 'Unarchive')
+                                    : const MenuEntry(Icons.archive_outlined, 'Archive'),
                               ),
                               PopupMenuItem(
                                 value: 'color',
-                                child: Row(
-                                  children: [
-                                    const Expanded(child: Text('Colour')),
-                                    if (noteColor(context, _note?.summary.color ?? '') case final c?)
-                                      Container(
-                                        width: 16,
-                                        height: 16,
-                                        decoration: BoxDecoration(
-                                          color: c,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: theme.colorScheme.outline),
-                                        ),
+                                child: MenuEntry(
+                                  Icons.palette_outlined,
+                                  'Colour',
+                                  trailing: switch (noteColor(context, _note?.summary.color ?? '')) {
+                                    final c? => Container(
+                                      width: 16,
+                                      height: 16,
+                                      decoration: BoxDecoration(
+                                        color: c,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: theme.colorScheme.outline),
                                       ),
-                                  ],
+                                    ),
+                                    null => null,
+                                  },
                                 ),
                               ),
-                              CheckedPopupMenuItem(
+                              PopupMenuItem(
                                 value: 'checklist',
-                                checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
-                                child: const Text('Checklist'),
+                                child: MenuEntry(
+                                  Icons.checklist,
+                                  'Checklist',
+                                  checked: _type == NoteType.NOTE_TYPE_CHECKLIST,
+                                ),
                               ),
-                              CheckedPopupMenuItem(value: 'raw', checked: _raw, child: const Text('Edit whole file')),
-                              if (_path != null) const PopupMenuItem(value: 'rename', child: Text('Rename file')),
-                              if (_path != null) const PopupMenuItem(value: 'move', child: Text('Move to folder')),
-                              if (_path != null) const PopupMenuItem(value: 'history', child: Text('History')),
+                              PopupMenuItem(
+                                value: 'raw',
+                                child: MenuEntry(Icons.data_object, 'Edit whole file', checked: _raw),
+                              ),
+                              if (_path != null)
+                                const PopupMenuItem(
+                                  value: 'rename',
+                                  child: MenuEntry(Icons.drive_file_rename_outline, 'Rename file'),
+                                ),
+                              if (_path != null)
+                                const PopupMenuItem(
+                                  value: 'move',
+                                  child: MenuEntry(Icons.drive_file_move_outline, 'Move to folder'),
+                                ),
+                              if (_path != null)
+                                const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History')),
                               if (_note?.webUrl.isNotEmpty == true)
-                                PopupMenuItem(value: 'web', child: Text(openOnLabel(context))),
+                                PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context))),
                               if (_path != null && _dirty)
-                                const PopupMenuItem(value: 'discard', child: Text('Discard changes')),
-                              PopupMenuItem(value: 'delete', child: Text(_path == null ? 'Discard' : 'Delete')),
+                                const PopupMenuItem(value: 'discard', child: MenuEntry(Icons.undo, 'Discard changes')),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: MenuEntry(
+                                  Icons.delete_outline,
+                                  _path == null ? 'Discard' : 'Delete',
+                                  destructive: true,
+                                ),
+                              ),
                             ],
                           ),
                         ],
