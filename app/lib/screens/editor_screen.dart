@@ -37,8 +37,9 @@ import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
 import 'history_screen.dart';
 
-/// Edits notes: the one it opens with, and where there is room another one
-/// beside it. Returns whether it saved anything.
+/// Edits notes: the ones it opens with and the ones opened from them, each
+/// in a tab, and where there is room two side by side. Returns whether it
+/// saved anything.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
@@ -50,6 +51,7 @@ class EditorScreen extends StatefulWidget {
     this.initialText = '',
     this.initialFiles = const [],
     this.raw = false,
+    this.others = const [],
   });
 
   /// The note it opens with, as for [NoteEditor].
@@ -61,6 +63,9 @@ class EditorScreen extends StatefulWidget {
   final String initialText;
   final List<NewFile> initialFiles;
   final bool raw;
+
+  /// More notes to open, in tabs after the first.
+  final List<String> others;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -88,6 +93,21 @@ class _Pane {
 
   final key = GlobalKey<NoteEditorState>();
   NoteEditorState? get editor => key.currentState;
+
+  /// The note's title as its editor shows it, for its tab.
+  String title = '';
+
+  /// Its tab, to scroll to.
+  final tabKey = GlobalKey();
+
+  /// The note it edits now, which may be saved meanwhile.
+  String? get openPath => editor?.path ?? path;
+
+  String get tabTitle => title.isNotEmpty
+      ? title
+      : path == null
+      ? 'New note'
+      : p.posix.basename(path!);
 }
 
 class _EditorScreenState extends State<EditorScreen> {
@@ -101,11 +121,22 @@ class _EditorScreenState extends State<EditorScreen> {
       initialFiles: widget.initialFiles,
       raw: widget.raw,
     ),
+    for (final path in widget.others)
+      if (path != widget.path) _Pane(path: path),
   ];
 
-  /// The pane the back button and the shortcuts go to; on a narrow screen
-  /// the one shown, the other one being the reference below it.
+  /// The tab the back button and the shortcuts go to; with two notes on a
+  /// narrow screen the one shown, the other one being the reference below
+  /// it.
   late _Pane _active = _panes.first;
+
+  /// The two notes side by side, or the note and its reference on a
+  /// phone, one of them the active one; null while only that one shows.
+  (_Pane, _Pane)? _pair;
+
+  /// The tabs in the order they were last active, the active one last: a
+  /// tab closed goes back to the one before.
+  late final _history = [_active];
 
   /// Whether a pane closed meanwhile saved anything.
   bool _changed = false;
@@ -128,15 +159,71 @@ class _EditorScreenState extends State<EditorScreen> {
   /// The narrowest a note gets beside another.
   static const _minPane = 360.0;
 
-  /// Makes [pane] the active one; side by side its text gets the focus,
-  /// on a phone that would bring up the keyboard.
-  void _activate(_Pane pane) {
-    setState(() => _active = pane);
+  /// The notes on screen: the two, or only the active one.
+  List<_Pane> get _visible => switch (_pair) {
+    (final a, final b) when !_zen => [a, b],
+    _ => [_active],
+  };
+
+  /// The note beside or below the active one.
+  _Pane? get _partner => switch (_pair) {
+    (final a, final b) => a == _active ? b : a,
+    null => null,
+  };
+
+  /// The two with [other] in place of the one beside [from], which is on
+  /// screen.
+  (_Pane, _Pane) _besideOf(_Pane from, _Pane other) => switch (_pair) {
+    (_, final b) when b == from => (other, from),
+    _ => (from, other),
+  };
+
+  /// The tab with the note at [path].
+  _Pane? _find(String? path) => path == null ? null : _panes.where((p) => p.openPath == path).firstOrNull;
+
+  /// Changes what shows; notes no longer on screen are saved, as when
+  /// leaving them.
+  void _show(VoidCallback change) {
+    final before = _visible;
+    setState(() {
+      change();
+      _history
+        ..remove(_active)
+        ..add(_active);
+    });
+    for (final pane in before) {
+      if (_panes.contains(pane) && !_visible.contains(pane)) unawaited(pane.editor?.save());
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_active.tabKey.currentContext case final tab?) {
+        Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+      }
+    });
+  }
+
+  /// Makes [pane] the active one, shown in place of [at] (the active one)
+  /// if it is not on screen; side by side its text gets the focus, on a
+  /// phone that would bring up the keyboard.
+  void _activate(_Pane pane, {_Pane? at}) {
+    _show(() {
+      if (_pair case (final a, final b) when pane != a && pane != b) {
+        final slot = at ?? _active;
+        _pair = slot == a ? (pane, b) : (a, pane);
+      }
+      _active = pane;
+    });
     if (_room) WidgetsBinding.instance.addPostFrameCallback((_) => pane.editor?.focus());
   }
 
-  void _switch() {
-    if (_panes.length > 1) _activate(_panes.firstWhere((p) => p != _active));
+  /// The other one of the two on screen.
+  void _swap() {
+    if (_partner case final other?) _activate(other);
+  }
+
+  /// The next tab, or with [step] -1 the one before.
+  void _cycle(int step) {
+    if (_panes.length > 1) _activate(_panes[(_panes.indexOf(_active) + step) % _panes.length]);
   }
 
   void _close(_Pane pane, bool changed) {
@@ -145,33 +232,80 @@ class _EditorScreenState extends State<EditorScreen> {
       Navigator.pop(context, _changed);
       return;
     }
-    setState(() => _panes.remove(pane));
-    _activate(_panes.first);
+    final at = _panes.indexOf(pane);
+    final partner = _partner;
+    setState(() {
+      _panes.remove(pane);
+      _history.remove(pane);
+      if (_pair case (final a, final b) when pane == a || pane == b) {
+        // The other one stays, alone.
+        _pair = null;
+        _active = pane == _active ? partner! : _active;
+      } else if (pane == _active) {
+        _active = _history.lastOrNull ?? _panes[min(at, _panes.length - 1)];
+      }
+    });
+    _activate(_active);
   }
 
-  /// Opens a note beside [from]: in place of the other one if two are
-  /// open. A note open already is shown. On a phone the note opened is the
+  /// Opens a note beside [from], the other one on screen going back to its
+  /// tab. A note open already is shown. On a phone the note opened is the
   /// one to edit, and [from] the reference below it.
   Future<void> _openBeside(_Pane from, {String? path, String? newTitle}) async {
-    final other = _panes.where((p) => p != from).firstOrNull;
-    if (other == null) {
-      if (_shown(path, edit: true)) return;
-      final next = _newPane(from, path: path, newTitle: newTitle);
-      setState(() {
-        _panes.add(next);
-        if (!_room) _active = next;
+    if (_find(path) case final open?) {
+      if (open == from) return;
+      _show(() {
+        _pair = _besideOf(from, open);
         _referenceOpen = true;
       });
+      _activate(open);
       return;
     }
-    await _openInstead(other, path: path, newTitle: newTitle, folder: from.editor?.folder, edit: true);
+    final next = _newPane(from, path: path, newTitle: newTitle);
+    _show(() {
+      _panes.insert(_panes.indexOf(from) + 1, next);
+      _pair = _besideOf(from, next);
+      if (!_room) _active = next;
+      _referenceOpen = true;
+    });
+  }
+
+  /// Opens a note in a new tab after [from], in its place on screen. A
+  /// note open already is shown.
+  void _openTab(_Pane from, {String? path, String? newTitle}) {
+    if (_find(path) case final open?) {
+      _activate(open, at: from);
+      return;
+    }
+    final next = _newPane(from, path: path, newTitle: newTitle);
+    setState(() => _panes.insert(_panes.indexOf(from) + 1, next));
+    _activate(next, at: from);
+  }
+
+  /// Asks for a note and opens it in a new tab.
+  Future<void> _pickTab() async {
+    final note = await pickNote(context, title: 'Open in a new tab');
+    if (note != null && mounted) _openTab(_active, path: note.path);
   }
 
   /// Opens a note in place of [pane], which is saved first. A note open
   /// already is shown. With [edit] it is the one to edit on a phone too,
   /// not the reference.
   Future<void> _openInstead(_Pane pane, {String? path, String? newTitle, String? folder, bool edit = false}) async {
-    if (_shown(path, edit: edit)) return;
+    if (_find(path) case final open?) {
+      if (!_visible.contains(open)) {
+        _show(() {
+          if (_pair case (final a, final b)) _pair = a == pane ? (open, b) : (a, open);
+          if (_active == pane || (edit && !_room)) _active = open;
+          _referenceOpen = true;
+        });
+      } else if (_room || edit || open == _active) {
+        _activate(open);
+      } else {
+        setState(() => _referenceOpen = true);
+      }
+      return;
+    }
     if (pane.editor case final editor?) {
       if (!await editor.save() || !mounted) return;
       _changed |= editor.savedSomething;
@@ -179,8 +313,10 @@ class _EditorScreenState extends State<EditorScreen> {
     final at = _panes.indexOf(pane);
     if (at < 0) return;
     final next = _newPane(pane, path: path, newTitle: newTitle, folder: folder);
-    setState(() {
+    _show(() {
       _panes[at] = next;
+      _history.remove(pane);
+      if (_pair case (final a, final b)) _pair = a == pane ? (next, b) : (a, next);
       if (_active == pane || (edit && !_room)) _active = next;
       _referenceOpen = true;
     });
@@ -192,20 +328,7 @@ class _EditorScreenState extends State<EditorScreen> {
     initialText: newTitle == null ? '' : '# $newTitle\n\n',
   );
 
-  /// Shows the note at [path] if it is open: side by side, or to [edit] it,
-  /// it gets the focus, as the reference it opens.
-  bool _shown(String? path, {bool edit = false}) {
-    final open = _panes.where((p) => path != null && p.editor?.path == path).firstOrNull;
-    if (open == null) return false;
-    if (_room || edit || open == _active) {
-      _activate(open);
-    } else {
-      setState(() => _referenceOpen = true);
-    }
-    return true;
-  }
-
-  /// A pane saved: the other may show what changed, like a new backlink.
+  /// A pane saved: the others may show what changed, like a new backlink.
   void _saved(_Pane from) {
     for (final pane in _panes) {
       if (pane != from) unawaited(pane.editor?.refresh());
@@ -214,7 +337,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _back() {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    if (!_room && !_zen && _panes.length > 1 && _referenceOpen && !keyboard) {
+    if (!_room && !_zen && _pair != null && _referenceOpen && !keyboard) {
       // The reference first, as a sheet would.
       setState(() => _referenceOpen = false);
     } else {
@@ -226,6 +349,8 @@ class _EditorScreenState extends State<EditorScreen> {
   Widget build(BuildContext context) {
     // The keyboard, which the scaffold below takes out of the MediaQuery.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final tabs = _panes.length > 1 && !_zen;
+    final visible = _visible;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -234,115 +359,270 @@ class _EditorScreenState extends State<EditorScreen> {
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.backslash, control: true): () => _active.editor?.pickBeside(),
-          const SingleActivator(LogicalKeyboardKey.tab, control: true): _switch,
-          const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): _switch,
+          const SingleActivator(LogicalKeyboardKey.tab, control: true): () => _cycle(1),
+          const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => _cycle(-1),
+          const SingleActivator(LogicalKeyboardKey.keyW, control: true): () => _active.editor?.close(),
         },
         // The panes have scaffolds of their own; this one shows the snack
-        // bars once, across both.
+        // bars once, across all.
         child: Scaffold(
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final room = _room = width >= 2 * _minPane + _SplitHandle.width;
-              Widget pane(_Pane pane, {NoteReference? reference}) => Listener(
-                onPointerDown: (_) {
-                  if (_active != pane && reference == null) setState(() => _active = pane);
-                },
-                child: NoteEditor(
-                  key: pane.key,
-                  notebook: widget.notebook,
-                  path: pane.path,
-                  folder: pane.folder,
-                  tags: pane.tags,
-                  type: pane.type,
-                  initialText: pane.initialText,
-                  initialFiles: pane.initialFiles,
-                  raw: pane.raw,
-                  inSplit: _panes.length > 1,
-                  reference: reference,
-                  onClose: (changed) => _close(pane, changed),
-                  onSaved: () => _saved(pane),
-                  onOpenBeside: _zen ? null : ({path, newTitle}) => _openBeside(pane, path: path, newTitle: newTitle),
-                  onOpenInstead: ({path, newTitle}) => _openInstead(pane, path: path, newTitle: newTitle),
-                  onZen: (on) => setState(() => _zen = on),
+          body: Column(
+            children: [
+              if (tabs)
+                _TabStrip(
+                  tabs: [
+                    for (final p in _panes)
+                      (key: p.tabKey, title: p.tabTitle, active: p == _active, shown: visible.contains(p)),
+                  ],
+                  onSelect: (i) => _activate(_panes[i]),
+                  onClose: (i) => _panes[i].editor?.close(),
+                  onAdd: _pickTab,
                 ),
-              );
-              if (_panes.length == 1 || _zen) {
-                return IndexedStack(index: _panes.indexOf(_active), children: [for (final p in _panes) pane(p)]);
-              }
-              if (!room) {
-                // A phone: the note, and the other one's preview below it,
-                // only its header while typing.
-                final other = _panes.firstWhere((p) => p != _active);
-                final height = constraints.maxHeight;
-                final open = _referenceOpen && !keyboard;
-                final tallest = max(_ReferenceHeader.height, height - 160);
-                final double shown = open
-                    ? (height * _referenceShare).clamp(min(_ReferenceHeader.height + 80, tallest), tallest)
-                    : _ReferenceHeader.height;
-                return Column(
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: tabs,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      final room = _room = width >= 2 * _minPane + _SplitHandle.width;
+                      Widget pane(_Pane pane, {NoteReference? reference}) {
+                        final hidden = !visible.contains(pane);
+                        return ExcludeFocus(
+                          excluding: hidden,
+                          child: TickerMode(
+                            enabled: !hidden,
+                            child: Listener(
+                              onPointerDown: (_) {
+                                if (_active != pane && reference == null && !hidden) _show(() => _active = pane);
+                              },
+                              child: NoteEditor(
+                                key: pane.key,
+                                notebook: widget.notebook,
+                                path: pane.path,
+                                folder: pane.folder,
+                                tags: pane.tags,
+                                type: pane.type,
+                                initialText: pane.initialText,
+                                initialFiles: pane.initialFiles,
+                                raw: pane.raw,
+                                inSplit: _panes.length > 1,
+                                reference: reference,
+                                onClose: (changed) => _close(pane, changed),
+                                onSaved: () => _saved(pane),
+                                onTitle: (title) {
+                                  if (mounted && title != pane.title) setState(() => pane.title = title);
+                                },
+                                onOpenBeside: _zen
+                                    ? null
+                                    : ({path, newTitle}) => _openBeside(pane, path: path, newTitle: newTitle),
+                                onOpenInstead: ({path, newTitle}) => _openInstead(pane, path: path, newTitle: newTitle),
+                                onOpenTab: ({path, newTitle}) => _openTab(pane, path: path, newTitle: newTitle),
+                                onZen: (on) => setState(() => _zen = on),
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      // The notes not on screen stay open, their editors
+                      // kept as they are.
+                      final hidden = [
+                        for (final p in _panes)
+                          if (!visible.contains(p)) Positioned.fill(child: Offstage(child: pane(p))),
+                      ];
+                      Widget shown;
+                      if (_pair case (final first, final second) when !_zen) {
+                        if (!room) {
+                          // A phone: the note, and the other one's preview
+                          // below it, only its header while typing.
+                          final other = _partner!;
+                          final height = constraints.maxHeight;
+                          final open = _referenceOpen && !keyboard;
+                          final tallest = max(_ReferenceHeader.height, height - 160);
+                          final double size = open
+                              ? (height * _referenceShare).clamp(min(_ReferenceHeader.height + 80, tallest), tallest)
+                              : _ReferenceHeader.height;
+                          shown = Column(
+                            children: [
+                              // The reference is at the bottom of the screen,
+                              // not the note: no room kept for the system's
+                              // navigation bar.
+                              Expanded(
+                                child: MediaQuery.removePadding(
+                                  context: context,
+                                  removeBottom: true,
+                                  child: pane(_active),
+                                ),
+                              ),
+                              SizedBox(
+                                height: size,
+                                child: pane(
+                                  other,
+                                  reference: NoteReference(
+                                    open: open,
+                                    header: (title) => _ReferenceHeader(
+                                      title: title,
+                                      open: open,
+                                      onToggle: () {
+                                        if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
+                                        setState(() => _referenceOpen = !open);
+                                      },
+                                      onDragStart: () {
+                                        if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
+                                      },
+                                      onDrag: (dy) => setState(() {
+                                        _referenceOpen = true;
+                                        _referenceShare = ((size - dy) / height).clamp(0.0, 1.0);
+                                      }),
+                                      onDragEnd: () {
+                                        // Dragged nearly shut: only the header.
+                                        if (size < _ReferenceHeader.height + 60) {
+                                          setState(() {
+                                            _referenceOpen = false;
+                                            _referenceShare = 0.4;
+                                          });
+                                        }
+                                      },
+                                      onSwap: _swap,
+                                      onClose: () => other.editor?.close(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        } else {
+                          final shared = width - _SplitHandle.width;
+                          final left = (shared * _split).clamp(_minPane, shared - _minPane);
+                          shown = Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(width: left, child: pane(first)),
+                              _SplitHandle(
+                                onDrag: (dx) => setState(() => _split = ((left + dx) / shared).clamp(0, 1)),
+                                onEnd: () => AppScope.read(context).setNotesSplit(_split),
+                                onReset: () {
+                                  setState(() => _split = 0.5);
+                                  AppScope.read(context).setNotesSplit(_split);
+                                },
+                              ),
+                              Expanded(child: pane(second)),
+                            ],
+                          );
+                        }
+                      } else {
+                        shown = pane(_active);
+                      }
+                      return Stack(
+                        children: [
+                          Positioned.fill(child: shown),
+                          ...hidden,
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The open notes as tabs along the top: a tab tapped shows its note, its
+/// cross or a middle click closes it; the plus opens another note.
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({required this.tabs, required this.onSelect, required this.onClose, required this.onAdd});
+
+  static const height = 40.0;
+
+  /// Each tab: whether its note is the active one, or on screen beside it.
+  final List<({Key key, String title, bool active, bool shown})> tabs;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<int> onClose;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceContainer,
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              Expanded(
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
                   children: [
-                    // The reference is at the bottom of the screen, not the
-                    // note: no room kept for the system's navigation bar.
-                    Expanded(
-                      child: MediaQuery.removePadding(context: context, removeBottom: true, child: pane(_active)),
-                    ),
-                    SizedBox(
-                      height: shown,
-                      child: pane(
-                        other,
-                        reference: NoteReference(
-                          open: open,
-                          header: (title) => _ReferenceHeader(
-                            title: title,
-                            open: open,
-                            onToggle: () {
-                              if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
-                              setState(() => _referenceOpen = !open);
-                            },
-                            onDragStart: () {
-                              if (keyboard) FocusManager.instance.primaryFocus?.unfocus();
-                            },
-                            onDrag: (dy) => setState(() {
-                              _referenceOpen = true;
-                              _referenceShare = ((shown - dy) / height).clamp(0.0, 1.0);
-                            }),
-                            onDragEnd: () {
-                              // Dragged nearly shut: only the header.
-                              if (shown < _ReferenceHeader.height + 60) {
-                                setState(() {
-                                  _referenceOpen = false;
-                                  _referenceShare = 0.4;
-                                });
-                              }
-                            },
-                            onSwap: _switch,
-                            onClose: () => other.editor?.close(),
+                    for (final (i, tab) in tabs.indexed)
+                      Listener(
+                        key: tab.key,
+                        onPointerDown: (e) {
+                          if (e.buttons == kMiddleMouseButton) onClose(i);
+                        },
+                        child: Material(
+                          color: tab.active ? colors.surface : Colors.transparent,
+                          child: InkWell(
+                            onTap: () => onSelect(i),
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 220),
+                              padding: const EdgeInsets.only(left: 12),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    width: 2,
+                                    color: tab.active
+                                        ? colors.primary
+                                        : tab.shown
+                                        ? colors.outline
+                                        : Colors.transparent,
+                                  ),
+                                  right: BorderSide(color: colors.outlineVariant),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      tab.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: tab.active || tab.shown ? colors.onSurface : colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Close',
+                                    iconSize: 16,
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => onClose(i),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
-                );
-              }
-              final shared = width - _SplitHandle.width;
-              final first = (shared * _split).clamp(_minPane, shared - _minPane);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: first, child: pane(_panes[0])),
-                  _SplitHandle(
-                    onDrag: (dx) => setState(() => _split = ((first + dx) / shared).clamp(0, 1)),
-                    onEnd: () => AppScope.read(context).setNotesSplit(_split),
-                    onReset: () {
-                      setState(() => _split = 0.5);
-                      AppScope.read(context).setNotesSplit(_split);
-                    },
-                  ),
-                  Expanded(child: pane(_panes[1])),
-                ],
-              );
-            },
+                ),
+              ),
+              IconButton(
+                tooltip: 'Open a note in a new tab',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.add),
+                onPressed: onAdd,
+              ),
+            ],
           ),
         ),
       ),
@@ -462,6 +742,8 @@ class NoteEditor extends StatefulWidget {
     this.onSaved,
     this.onOpenBeside,
     this.onOpenInstead,
+    this.onOpenTab,
+    this.onTitle,
     this.onZen,
     this.inSplit = false,
     this.reference,
@@ -495,6 +777,12 @@ class NoteEditor extends StatefulWidget {
 
   /// Opens a note, or a new one with the title, in place of this one.
   final void Function({String? path, String? newTitle})? onOpenInstead;
+
+  /// Opens a note, or a new one with the title, in a new tab.
+  final void Function({String? path, String? newTitle})? onOpenTab;
+
+  /// The note's title changed, as the app bar shows it.
+  final ValueChanged<String>? onTitle;
 
   /// Zen mode went on or off.
   final ValueChanged<bool>? onZen;
@@ -1847,7 +2135,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   /// Opens another note, or a new one with the title: [beside] this one,
-  /// in its place while it is a reference, else over it.
+  /// in its place while it is a reference, else in a new tab.
   Future<void> _openOther({String? path, String? newTitle, bool beside = false}) async {
     if (!await _save() || !mounted) return;
     if (widget.onOpenInstead case final open? when widget.reference != null) {
@@ -1855,6 +2143,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       return;
     }
     if (widget.onOpenBeside case final open? when beside) {
+      open(path: path, newTitle: newTitle);
+      return;
+    }
+    if (widget.onOpenTab case final open?) {
       open(path: path, newTitle: newTitle);
       return;
     }
@@ -1894,8 +2186,15 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     return _path == null ? 'New note' : p.posix.basename(_path!);
   }
 
+  /// The title last told [NoteEditor.onTitle].
+  String? _toldTitle;
+
   @override
   Widget build(BuildContext context) {
+    if (_title case final title when title != _toldTitle) {
+      _toldTitle = title;
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTitle?.call(title));
+    }
     final checklist = _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw;
     if (widget.reference case final reference?) return _referenceView(reference);
     if (_popup.key != null && (_preview || checklist)) {

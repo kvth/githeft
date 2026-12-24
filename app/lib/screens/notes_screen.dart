@@ -199,7 +199,12 @@ class _NotesScreenState extends State<NotesScreen> {
     _reload();
   }
 
-  Future<void> _open(NoteSummary? note, {NoteType type = NoteType.NOTE_TYPE_MARKDOWN}) async {
+  /// Opens [note], with [others] in tabs after it, or a new note.
+  Future<void> _open(
+    NoteSummary? note, {
+    NoteType type = NoteType.NOTE_TYPE_MARKDOWN,
+    List<String> others = const [],
+  }) async {
     final state = AppScope.read(context);
     if (state.checkedOut case final commit? when note != null) {
       // An older version is read only.
@@ -229,6 +234,7 @@ class _NotesScreenState extends State<NotesScreen> {
           folder: _mode == _Mode.folder ? _folder : '',
           tags: _mode == _Mode.tag ? [_tag] : const [],
           type: type,
+          others: others,
         ),
       ),
     );
@@ -298,6 +304,21 @@ class _NotesScreenState extends State<NotesScreen> {
       ),
     );
     if (type != null) await _open(null, type: type);
+  }
+
+  /// Opens the selected notes together, each in a tab; notes with
+  /// conflicts are left to open on their own.
+  Future<void> _openSelected() async {
+    final notes = _selectedNotes;
+    final open = notes.where((n) => !n.conflict).toList();
+    setState(_selected.clear);
+    if (open.length < notes.length) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Notes with conflicts open on their own, to compare them.')));
+    }
+    if (open.isEmpty) return;
+    await _open(open.first, others: [for (final n in open.skip(1)) n.path]);
   }
 
   void _tap(NoteSummary note) => _selected.isEmpty ? _open(note) : _toggle(note);
@@ -584,7 +605,16 @@ class _NotesScreenState extends State<NotesScreen> {
           onTag: (t) => _show(_Mode.tag, tag: t),
           onNote: (path) => _open(NoteSummary(path: path)),
         ),
-        floatingActionButton: _selected.isNotEmpty || state.checkedOut != null || _mode == _Mode.archive
+        floatingActionButton: state.checkedOut != null
+            ? null
+            : _selected.isNotEmpty
+            ? FloatingActionButton.extended(
+                tooltip: 'Open the selected notes, each in a tab',
+                onPressed: _openSelected,
+                icon: const Icon(Icons.tab),
+                label: Text(_selected.length == 1 ? 'Open' : 'Open ${_selected.length}'),
+              )
+            : _mode == _Mode.archive
             ? null
             : GestureDetector(
                 onLongPress: _newMenu,

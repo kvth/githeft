@@ -42,11 +42,18 @@ editable with any other tool.
   matter. Undo and redo, find in note, an outline to jump to headings, zen
   mode, discard changes, renaming, moving and sharing the note. Saving only
   touches the lines it changes, so diffs stay small.
+- **Notes in tabs** — select notes in the list and Open puts each in a tab;
+  a note link or backlink opens in a new tab (a note open already is
+  switched to), + opens another one. The tabs along the top switch between
+  them; their ✕ or a middle click (or Ctrl+W) closes one, going back to the
+  one before, and Ctrl+Tab goes to the next. A note left for another tab is
+  saved, and stays as it was.
 - **Two notes side by side** on wide screens: Shift+click a note link or a
   backlink, the Beside button next to a link's Open, or Open note beside
   (Ctrl+\\) opens one next to the note, the focus staying in it; a third
-  takes the other's place. Drag the line between them (double click shares
-  the width evenly), Ctrl+Tab goes to the other, ✕ closes one. Saving one
+  takes the other's place, which stays open in its tab. A tab picked shows in
+  place of the note being edited. Drag the line between them (double click
+  shares the width evenly), ✕ closes one. Saving one
   updates the other's backlinks. On a phone (or a window too narrow for
   both) the note opened beside is the one to write in, and the note it was
   opened from a reference below it: its preview under a header, which shrinks to just the header while the
