@@ -28,6 +28,7 @@ class NotePreview extends StatefulWidget {
     this.frontMatter,
     this.onToggleCheckbox,
     this.markdownKey,
+    this.scrollController,
     this.commit = '',
   });
 
@@ -55,6 +56,8 @@ class NotePreview extends StatefulWidget {
 
   /// For scrolling to the note's headings from outside.
   final GlobalKey<NoteMarkdownState>? markdownKey;
+
+  final ScrollController? scrollController;
 
   @override
   State<NotePreview> createState() => _NotePreviewState();
@@ -90,6 +93,7 @@ class _NotePreviewState extends State<NotePreview> {
       :onOpenNote,
       :onToggleCheckbox,
       :markdownKey,
+      :scrollController,
       :commit,
     ) = widget;
     final theme = Theme.of(context);
@@ -118,6 +122,7 @@ class _NotePreviewState extends State<NotePreview> {
     // Without checkboxes to tick, the text can be selected.
     if (onToggleCheckbox == null) markdown = SelectionArea(child: markdown);
     final list = ListView(
+      controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
         if (front != null) FrontMatterTable(yaml: front),

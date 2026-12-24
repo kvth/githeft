@@ -579,6 +579,17 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// The scrolling of the text, which tables too wide for it follow.
   final _textScroll = ScrollController();
 
+  /// The scrolling of the preview instead of the text, and of the
+  /// checklist.
+  final _previewScroll = ScrollController();
+  final _listScroll = ScrollController();
+
+  /// Set while what shows is scrolled down by more than a screen, which
+  /// offers to go back to the top, unless the text changed since the last
+  /// scrolling: the button would be in the way of typing.
+  bool _scrolledDown = false;
+  bool _typing = false;
+
   /// Set while the text is scrolled down on a phone, where the front
   /// matter above it would take too much of the screen.
   bool _frontMatterAway = false;
@@ -694,6 +705,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _text.dispose();
     _textScroll.dispose();
+    _previewScroll.dispose();
+    _listScroll.dispose();
     _focus.dispose();
     _paneFocus.dispose();
     _undo.dispose();
@@ -703,10 +716,114 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   @override
+  void deactivate() {
+    _rememberPosition();
+    super.deactivate();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _rememberPosition();
       unawaited(_save());
     }
+  }
+
+  /// What shows now: the text, its preview or the checklist, and its
+  /// scrolling.
+  (String, ScrollController) get _view => _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw
+      ? ('list', _listScroll)
+      : _preview
+      ? ('preview', _previewScroll)
+      : ('text', _textScroll);
+
+  /// The width of the scrolled view, which wraps the lines.
+  static double _viewWidth(ScrollPosition position) => position.context.storageContext.size?.width ?? 0;
+
+  /// Keeps where the note is scrolled to, to come back there next time.
+  void _rememberPosition() {
+    final path = _path;
+    if (path == null || widget.reference != null || _loading || _error != null) return;
+    final (view, scroll) = _view;
+    if (!scroll.hasClients) return;
+    final position = scroll.position;
+    if (!position.hasContentDimensions) return;
+    final max = position.maxScrollExtent;
+    AppScope.read(context).setNotePosition(widget.notebook.id, path, (
+      view: view,
+      pixels: position.pixels,
+      fraction: max > 0 ? (position.pixels / max).clamp(0, 1) : 0,
+      width: _viewWidth(position),
+    ));
+  }
+
+  /// Scrolls to where the note was left last time: to the same pixel when
+  /// it shows as it did then, else as far down the whole.
+  void _restorePosition() {
+    final path = _path;
+    if (path == null || widget.reference != null) return;
+    final saved = AppScope.read(context).notePosition(widget.notebook.id, path);
+    if (saved == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final (view, scroll) = _view;
+      if (!mounted || !scroll.hasClients || !scroll.position.hasContentDimensions) return;
+      final position = scroll.position;
+      final max = position.maxScrollExtent;
+      final same = saved.view == view && (saved.width - _viewWidth(position)).abs() < 1;
+      // A checklist's rows are laid out lazily, so its end is a guess.
+      final to = same ? (view == 'list' ? saved.pixels : min(saved.pixels, max)) : saved.fraction * max;
+      scroll.jumpTo(to);
+      _typing = false;
+    });
+  }
+
+  /// Back to the top of what shows.
+  void _toTop() => _view.$2.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+
+  /// Offers [_toTop] once scrolled down by more than a screen.
+  bool _onViewScroll(Notification n) {
+    final (depth, metrics) = switch (n) {
+      ScrollNotification() => (n.depth, n.metrics),
+      ScrollMetricsNotification() => (n.depth, n.metrics),
+      _ => (-1, null),
+    };
+    if (depth != 0 || metrics == null || metrics.axis != Axis.vertical) return false;
+    final down = metrics.pixels > metrics.viewportDimension;
+    final typing = _typing && n is! UserScrollNotification;
+    if (down != _scrolledDown || typing != _typing) {
+      setState(() {
+        _scrolledDown = down;
+        _typing = typing;
+      });
+    }
+    return false;
+  }
+
+  /// The button that goes back to the top, over the bottom end corner; in
+  /// the middle over a checklist, whose rows have their buttons at the end.
+  Widget _toTopButton({bool middle = false}) {
+    final show = _scrolledDown && !_typing && !_zen;
+    return PositionedDirectional(
+      start: middle ? 0 : null,
+      end: middle ? 0 : 16,
+      bottom: 16,
+      child: IgnorePointer(
+        ignoring: !show,
+        child: AnimatedScale(
+          scale: show ? 1 : 0,
+          duration: const Duration(milliseconds: 150),
+          child: Center(
+            heightFactor: 1,
+            child: FloatingActionButton.small(
+              heroTag: null,
+              tooltip: 'To the top',
+              onPressed: _toTop,
+              child: const Icon(Icons.vertical_align_top),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _onText() {
@@ -728,6 +845,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       return;
     }
     if (changed) {
+      if (_scrolledDown && !_typing) {
+        setState(() => _typing = true);
+      } else {
+        _typing = true;
+      }
       final old = _last;
       _last = _text.value;
       _adjusting = true;
@@ -990,6 +1112,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       setState(() {
         _loading = false;
       });
+      _restorePosition();
       unawaited(_loadBacklinks());
     } catch (e) {
       if (mounted && e is GrpcError && e.code == StatusCode.notFound) {
@@ -1888,24 +2011,25 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                   label: 'Add to the note',
                   enabled: !_loading && _error == null,
                   onDrop: _dropFiles,
-                  child: _zen
-                      ? Stack(
-                          children: [
-                            SafeArea(child: _body(checklist)),
-                            SafeArea(
-                              child: Align(
-                                alignment: Alignment.topRight,
-                                child: IconButton(
-                                  tooltip: 'Leave zen mode',
-                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                                  icon: const Icon(Icons.fullscreen_exit),
-                                  onPressed: () => _setZen(false),
-                                ),
-                              ),
+                  // The same widgets in zen mode, so the text stays scrolled
+                  // where it was.
+                  child: Stack(
+                    children: [
+                      SafeArea(left: _zen, top: _zen, right: _zen, bottom: _zen, child: _body(checklist)),
+                      if (_zen)
+                        SafeArea(
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: IconButton(
+                              tooltip: 'Leave zen mode',
+                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                              icon: const Icon(Icons.fullscreen_exit),
+                              onPressed: () => _setZen(false),
                             ),
-                          ],
-                        )
-                      : _body(checklist),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2011,8 +2135,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// The preview of [text]; [beside] the text, without the front matter,
   /// which is above the text then.
-  Widget _previewOf(String text, {bool beside = false}) => NotePreview(
+  Widget _previewOf(String text, {bool beside = false, ScrollController? scroll}) => NotePreview(
     markdownKey: _markdownKey,
+    scrollController: scroll,
     notebookId: widget.notebook.id,
     folder: _folder,
     text: text,
@@ -2195,7 +2320,15 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Widget _content(bool checklist) {
     if (checklist) {
       final panel = _frontMatterPanel();
-      final list = ChecklistEditor(controller: _text, listMarker: _listMarker);
+      final list = NotificationListener(
+        onNotification: _onViewScroll,
+        child: ChecklistEditor(
+          controller: _text,
+          listMarker: _listMarker,
+          scrollController: _listScroll,
+          floating: _toTopButton(middle: true),
+        ),
+      );
       return panel == null
           ? list
           : Column(
@@ -2208,7 +2341,18 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             );
     }
     if (_preview) {
-      return GestureDetector(onDoubleTap: () => setState(() => _preview = false), child: _previewOf(_text.text));
+      return GestureDetector(
+        onDoubleTap: () => setState(() => _preview = false),
+        child: NotificationListener(
+          onNotification: _onViewScroll,
+          child: Stack(
+            children: [
+              Positioned.fill(child: _previewOf(_text.text, scroll: _previewScroll)),
+              _toTopButton(),
+            ],
+          ),
+        ),
+      );
     }
     final theme = Theme.of(context);
     final android = Device.isAndroid;
@@ -2279,18 +2423,33 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         );
       },
     );
-    if (_zen) {
-      // Lines of a readable length on wide screens.
-      field = Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: field),
-      );
-    }
+    // Lines of a readable length on wide screens in zen mode; always in the
+    // same place, so the text stays scrolled where it was.
+    field = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _zen ? 760 : double.infinity),
+        child: field,
+      ),
+    );
     final editor = Column(
       children: [
         if (_finding && !_zen) _findBar(theme),
         ?_frontMatterPanel(),
+        // Keyed, to keep its place while the bars around it come and go.
         Expanded(
-          child: NotificationListener(onNotification: _onContentScroll, child: field),
+          key: const ValueKey('text'),
+          child: NotificationListener(
+            onNotification: _onContentScroll,
+            child: NotificationListener(
+              onNotification: _onViewScroll,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: field),
+                  _toTopButton(),
+                ],
+              ),
+            ),
+          ),
         ),
         // The view's: the EditorScreen's scaffold takes the keyboard out of
         // the MediaQuery.
@@ -2343,18 +2502,22 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           ),
       ],
     );
-    if (_zen || !_wide || !AppScope.of(context).splitView) return editor;
+    // The preview beside comes and goes after the text, which stays
+    // scrolled where it was.
+    final beside = !_zen && _wide && AppScope.of(context).splitView;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: editor),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: ValueListenableBuilder<String>(
-            valueListenable: _previewText,
-            builder: (context, text, _) => _previewOf(text, beside: true),
+        if (beside) ...[
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: ValueListenableBuilder<String>(
+              valueListenable: _previewText,
+              builder: (context, text, _) => _previewOf(text, beside: true),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

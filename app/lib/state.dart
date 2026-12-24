@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:grpc/service_api.dart' show CallOptions;
@@ -30,6 +31,11 @@ enum ImageTheming { off, invert }
 
 /// A note opened lately, with its title as it was then.
 typedef RecentNote = ({String path, String title});
+
+/// Where a note was scrolled to: in which [view] ('text', 'preview' or
+/// 'list'), how far down in pixels and as a share of the whole, and how
+/// wide the view was, which decides whether the pixels still fit.
+typedef NotePosition = ({String view, double pixels, double fraction, double width});
 
 /// App-wide state: the notebooks, the open one and its sync status. Screens
 /// listen to it and reload their notes when [notesVersion] changes.
@@ -421,6 +427,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     _setRecent(id, [for (final n in recentNotes(id)) (path: moved(n.path), title: n.title)]);
+    _setPositions(id, {for (final MapEntry(:key, :value) in _positions(id).entries) moved(key): value});
   }
 
   /// Notes of the notebook [id] are gone; a path ending in / is a folder.
@@ -430,6 +437,54 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       for (final n in recentNotes(id))
         if (!gone(n.path)) n,
     ]);
+    _setPositions(id, Map.of(_positions(id))..removeWhere((path, _) => gone(path)));
+  }
+
+  /// How many notes per notebook [notePosition] remembers.
+  static const positionCount = 200;
+
+  Map<String, Object?> _positions(String id) {
+    try {
+      return (jsonDecode(_prefs.getString('positions.$id') ?? '{}') as Map).cast();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _setPositions(String id, Map<String, Object?> positions) {
+    final kept = positions.entries.skip(max(0, positions.length - positionCount));
+    unawaited(_prefs.setString('positions.$id', jsonEncode(Map.fromEntries(kept))));
+  }
+
+  /// Where the note at [path] of the notebook [id] was scrolled to when it
+  /// was last left on this device; null at the top.
+  NotePosition? notePosition(String id, String path) {
+    try {
+      if (_positions(id)[path] case {
+        'view': final String view,
+        'pixels': final num pixels,
+        'fraction': final num fraction,
+        'width': final num width,
+      }) {
+        return (view: view, pixels: pixels.toDouble(), fraction: fraction.toDouble(), width: width.toDouble());
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// The note at [path] of the notebook [id] was left at [position]; the
+  /// latest ones are kept.
+  void setNotePosition(String id, String path, NotePosition? position) {
+    final positions = _positions(id)..remove(path);
+    if (position != null && position.pixels > 0) {
+      positions[path] = {
+        'view': position.view,
+        'pixels': position.pixels,
+        'fraction': position.fraction,
+        'width': position.width,
+      };
+    }
+    _setPositions(id, positions);
   }
 
   /// The app's own preferences for a settings export.
