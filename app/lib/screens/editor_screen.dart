@@ -37,6 +37,7 @@ import '../widgets/pointer_popup.dart';
 import '../widgets/paragraph_clicks.dart';
 import '../widgets/tag_picker.dart';
 import 'conflict_screen.dart';
+import 'graph_screen.dart';
 import 'history_screen.dart';
 
 /// Edits notes: the ones it opens with and the ones opened from them, each
@@ -1795,6 +1796,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         await Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: _path)));
         // A restore may have changed the note.
         if (mounted && !_dirty) await _reloadIfChanged();
+      case 'graph':
+        if (_path == null || !await _save() || !mounted) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => GraphScreen(focus: _path)));
+        if (mounted && !_dirty) await _reloadIfChanged();
       case 'web':
         openWeb(_note!.webUrl);
       case 'share':
@@ -2389,6 +2394,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                                 ),
                               if (_path != null)
                                 const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History')),
+                              if (_path != null)
+                                const PopupMenuItem(
+                                  value: 'graph',
+                                  child: MenuEntry(Icons.hub_outlined, 'Graph of links'),
+                                ),
                               if (_note?.webUrl.isNotEmpty == true)
                                 PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context))),
                               if (_path != null && _dirty)

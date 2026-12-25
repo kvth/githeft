@@ -387,6 +387,14 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getBacklinks, request, options: options);
   }
 
+  /// Every note and the links between them, for a graph of the notebook.
+  $grpc.ResponseFuture<$0.LinkGraph> getLinkGraph(
+    $0.GetLinkGraphRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getLinkGraph, request, options: options);
+  }
+
   /// Title, description and image of a web page, for a preview of a link in
   /// a note. Only public http(s) addresses are fetched.
   $grpc.ResponseFuture<$0.LinkPreview> getLinkPreview(
@@ -796,6 +804,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetBacklinks',
           ($0.GetBacklinksRequest value) => value.writeToBuffer(),
           $0.GetBacklinksResponse.fromBuffer);
+  static final _$getLinkGraph =
+      $grpc.ClientMethod<$0.GetLinkGraphRequest, $0.LinkGraph>(
+          '/githeft.v1.Githeft/GetLinkGraph',
+          ($0.GetLinkGraphRequest value) => value.writeToBuffer(),
+          $0.LinkGraph.fromBuffer);
   static final _$getLinkPreview =
       $grpc.ClientMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
           '/githeft.v1.Githeft/GetLinkPreview',
@@ -1272,6 +1285,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.GetBacklinksRequest.fromBuffer(value),
             ($0.GetBacklinksResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetLinkGraphRequest, $0.LinkGraph>(
+        'GetLinkGraph',
+        getLinkGraph_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetLinkGraphRequest.fromBuffer(value),
+        ($0.LinkGraph value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
         'GetLinkPreview',
         getLinkPreview_Pre,
@@ -1828,6 +1849,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.GetBacklinksResponse> getBacklinks(
       $grpc.ServiceCall call, $0.GetBacklinksRequest request);
+
+  $async.Future<$0.LinkGraph> getLinkGraph_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetLinkGraphRequest> $request) async {
+    return getLinkGraph($call, await $request);
+  }
+
+  $async.Future<$0.LinkGraph> getLinkGraph(
+      $grpc.ServiceCall call, $0.GetLinkGraphRequest request);
 
   $async.Future<$0.LinkPreview> getLinkPreview_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetLinkPreviewRequest> $request) async {

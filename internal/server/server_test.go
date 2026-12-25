@@ -272,6 +272,23 @@ func TestNoteFeaturesOverGRPC(t *testing.T) {
 			t.Errorf("backlinks of %s: %v %v", target, back, err)
 		}
 	}
+	graph, err := c.GetLinkGraph(ctx, connect.NewRequest(&v1.GetLinkGraphRequest{NotebookId: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := map[string][]string{}
+	pairs := map[[2]int32]bool{}
+	for _, l := range graph.Msg.Links {
+		if pairs[[2]int32{l.From, l.To}] {
+			t.Errorf("link %v twice", l)
+		}
+		pairs[[2]int32{l.From, l.To}] = true
+		from[graph.Msg.Notes[l.From].Path] = append(from[graph.Msg.Notes[l.From].Path], graph.Msg.Notes[l.To].Path)
+	}
+	if got := from[garden.Summary.Path]; len(got) != 2 || !strings.Contains(strings.Join(got, " "), list.Summary.Path) ||
+		!strings.Contains(strings.Join(got, " "), journal.Summary.Path) {
+		t.Errorf("graph links from the garden: %v", got)
+	}
 
 	// A notebook outside the app's storage needs permission and an empty folder.
 	target := filepath.Join(dir, "shared", "Notes")

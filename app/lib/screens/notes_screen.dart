@@ -18,6 +18,7 @@ import 'branches_screen.dart';
 import 'conflict_screen.dart';
 import 'editor_screen.dart';
 import 'folder_settings_screen.dart';
+import 'graph_screen.dart';
 import 'history_screen.dart';
 import 'notebook_settings_screen.dart';
 import 'settings_file_screen.dart';
@@ -998,6 +999,12 @@ class _Drawer extends StatelessWidget {
             final what => Text(what, maxLines: 1, overflow: TextOverflow.ellipsis),
           },
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncPreviewScreen()))),
+        ),
+        ListTile(
+          contentPadding: padding,
+          leading: const Icon(Icons.hub_outlined),
+          title: const Text('Graph'),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const GraphScreen()))),
         ),
         ListTile(
           contentPadding: padding,

@@ -125,6 +125,8 @@ const (
 	GitheftResolveLinkProcedure = "/githeft.v1.Githeft/ResolveLink"
 	// GitheftGetBacklinksProcedure is the fully-qualified name of the Githeft's GetBacklinks RPC.
 	GitheftGetBacklinksProcedure = "/githeft.v1.Githeft/GetBacklinks"
+	// GitheftGetLinkGraphProcedure is the fully-qualified name of the Githeft's GetLinkGraph RPC.
+	GitheftGetLinkGraphProcedure = "/githeft.v1.Githeft/GetLinkGraph"
 	// GitheftGetLinkPreviewProcedure is the fully-qualified name of the Githeft's GetLinkPreview RPC.
 	GitheftGetLinkPreviewProcedure = "/githeft.v1.Githeft/GetLinkPreview"
 	// GitheftTakeShareProcedure is the fully-qualified name of the Githeft's TakeShare RPC.
@@ -263,6 +265,8 @@ type GitheftClient interface {
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
+	// Every note and the links between them, for a graph of the notebook.
+	GetLinkGraph(context.Context, *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -591,6 +595,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("GetBacklinks")),
 			connect.WithClientOptions(opts...),
 		),
+		getLinkGraph: connect.NewClient[v1.GetLinkGraphRequest, v1.LinkGraph](
+			httpClient,
+			baseURL+GitheftGetLinkGraphProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetLinkGraph")),
+			connect.WithClientOptions(opts...),
+		),
 		getLinkPreview: connect.NewClient[v1.GetLinkPreviewRequest, v1.LinkPreview](
 			httpClient,
 			baseURL+GitheftGetLinkPreviewProcedure,
@@ -778,6 +788,7 @@ type githeftClient struct {
 	exportZip         *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
 	resolveLink       *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
 	getBacklinks      *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
+	getLinkGraph      *connect.Client[v1.GetLinkGraphRequest, v1.LinkGraph]
 	getLinkPreview    *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
 	takeShare         *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
 	hostInfo          *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
@@ -1023,6 +1034,11 @@ func (c *githeftClient) GetBacklinks(ctx context.Context, req *connect.Request[v
 	return c.getBacklinks.CallUnary(ctx, req)
 }
 
+// GetLinkGraph calls githeft.v1.Githeft.GetLinkGraph.
+func (c *githeftClient) GetLinkGraph(ctx context.Context, req *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error) {
+	return c.getLinkGraph.CallUnary(ctx, req)
+}
+
 // GetLinkPreview calls githeft.v1.Githeft.GetLinkPreview.
 func (c *githeftClient) GetLinkPreview(ctx context.Context, req *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
 	return c.getLinkPreview.CallUnary(ctx, req)
@@ -1227,6 +1243,8 @@ type GitheftHandler interface {
 	// Links between notes: [[wiki links]] and relative Markdown links.
 	ResolveLink(context.Context, *connect.Request[v1.ResolveLinkRequest]) (*connect.Response[v1.ResolveLinkResponse], error)
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
+	// Every note and the links between them, for a graph of the notebook.
+	GetLinkGraph(context.Context, *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -1551,6 +1569,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("GetBacklinks")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftGetLinkGraphHandler := connect.NewUnaryHandler(
+		GitheftGetLinkGraphProcedure,
+		svc.GetLinkGraph,
+		connect.WithSchema(githeftMethods.ByName("GetLinkGraph")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftGetLinkPreviewHandler := connect.NewUnaryHandler(
 		GitheftGetLinkPreviewProcedure,
 		svc.GetLinkPreview,
@@ -1779,6 +1803,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftResolveLinkHandler.ServeHTTP(w, r)
 		case GitheftGetBacklinksProcedure:
 			githeftGetBacklinksHandler.ServeHTTP(w, r)
+		case GitheftGetLinkGraphProcedure:
+			githeftGetLinkGraphHandler.ServeHTTP(w, r)
 		case GitheftGetLinkPreviewProcedure:
 			githeftGetLinkPreviewHandler.ServeHTTP(w, r)
 		case GitheftTakeShareProcedure:
@@ -2008,6 +2034,10 @@ func (UnimplementedGitheftHandler) ResolveLink(context.Context, *connect.Request
 
 func (UnimplementedGitheftHandler) GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetBacklinks is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetLinkGraph(context.Context, *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetLinkGraph is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {

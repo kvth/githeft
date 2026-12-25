@@ -101,6 +101,8 @@ service Githeft {
   // Links between notes: [[wiki links]] and relative Markdown links.
   rpc ResolveLink(ResolveLinkRequest) returns (ResolveLinkResponse);
   rpc GetBacklinks(GetBacklinksRequest) returns (GetBacklinksResponse);
+  // Every note and the links between them, for a graph of the notebook.
+  rpc GetLinkGraph(GetLinkGraphRequest) returns (LinkGraph);
   // Title, description and image of a web page, for a preview of a link in
   // a note. Only public http(s) addresses are fetched.
   rpc GetLinkPreview(GetLinkPreviewRequest) returns (LinkPreview);
@@ -783,6 +785,22 @@ message GetBacklinksRequest {
 
 message GetBacklinksResponse {
   repeated NoteSummary notes = 1;
+}
+
+message GetLinkGraphRequest {
+  string notebook_id = 1;
+}
+
+message LinkGraph {
+  // Sorted by path.
+  repeated NoteSummary notes = 1;
+  // Links from one note to another, each pair once, as indexes into notes.
+  repeated GraphLink links = 2;
+}
+
+message GraphLink {
+  int32 from = 1;
+  int32 to = 2;
 }
 
 enum HostKind {

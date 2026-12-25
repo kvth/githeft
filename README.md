@@ -138,6 +138,13 @@ editable with any other tool.
   notes to pin, archive, colour, move or delete them at once; rename, move
   and delete folders. Folders also list their other files, with previews of
   images and PDFs. Deleting, archiving and moving can be undone right away.
+- **Graph** — the notes as dots and their links as lines, laid out so
+  linked notes stay together; notes with more links are bigger, and dots
+  take the notes' colours. Pinch or scroll to zoom, drag to move it or a
+  dot. A tap picks a note and lights up its links; another tap, or Open,
+  opens it. From the drawer for the whole notebook (notes without links
+  can be left out), or Graph of links in the editor's menu for the notes
+  one, two or three links away from the note.
 - **Folder notes** — a folder's `README.md` (or else `index.md`) shows above
   it, rendered as on git hosts, folded when long; its links and images work.
 - **Hidden files** — files and folders whose names start with a dot stay

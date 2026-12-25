@@ -1678,6 +1678,59 @@ final $typed_data.Uint8List getBacklinksResponseDescriptor = $convert.base64Deco
     'ChRHZXRCYWNrbGlua3NSZXNwb25zZRItCgVub3RlcxgBIAMoCzIXLmdpdGhlZnQudjEuTm90ZV'
     'N1bW1hcnlSBW5vdGVz');
 
+@$core.Deprecated('Use getLinkGraphRequestDescriptor instead')
+const GetLinkGraphRequest$json = {
+  '1': 'GetLinkGraphRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `GetLinkGraphRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getLinkGraphRequestDescriptor = $convert.base64Decode(
+    'ChNHZXRMaW5rR3JhcGhSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lk');
+
+@$core.Deprecated('Use linkGraphDescriptor instead')
+const LinkGraph$json = {
+  '1': 'LinkGraph',
+  '2': [
+    {
+      '1': 'notes',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.NoteSummary',
+      '10': 'notes'
+    },
+    {
+      '1': 'links',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.GraphLink',
+      '10': 'links'
+    },
+  ],
+};
+
+/// Descriptor for `LinkGraph`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkGraphDescriptor = $convert.base64Decode(
+    'CglMaW5rR3JhcGgSLQoFbm90ZXMYASADKAsyFy5naXRoZWZ0LnYxLk5vdGVTdW1tYXJ5UgVub3'
+    'RlcxIrCgVsaW5rcxgCIAMoCzIVLmdpdGhlZnQudjEuR3JhcGhMaW5rUgVsaW5rcw==');
+
+@$core.Deprecated('Use graphLinkDescriptor instead')
+const GraphLink$json = {
+  '1': 'GraphLink',
+  '2': [
+    {'1': 'from', '3': 1, '4': 1, '5': 5, '10': 'from'},
+    {'1': 'to', '3': 2, '4': 1, '5': 5, '10': 'to'},
+  ],
+};
+
+/// Descriptor for `GraphLink`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List graphLinkDescriptor = $convert.base64Decode(
+    'CglHcmFwaExpbmsSEgoEZnJvbRgBIAEoBVIEZnJvbRIOCgJ0bxgCIAEoBVICdG8=');
+
 @$core.Deprecated('Use hostAccountDescriptor instead')
 const HostAccount$json = {
   '1': 'HostAccount',

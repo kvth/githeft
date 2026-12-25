@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -126,6 +127,38 @@ func (s *Service) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetB
 		}
 	}
 	sortNotes(res.Notes, v1.SortOrder_SORT_ORDER_MODIFIED_DESC, false)
+	return ok(res)
+}
+
+func (s *Service) GetLinkGraph(ctx context.Context, req *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	all, err := b.index(nb)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].rel < all[j].rel })
+	res := &v1.LinkGraph{}
+	at := map[string]int32{}
+	for i, n := range all {
+		at[n.rel] = int32(i)
+		res.Notes = append(res.Notes, summary(n.rel, n.info))
+	}
+	targets := newTargets(all, nil, extensions(nb))
+	seen := map[[2]int32]bool{}
+	for i, n := range all {
+		for _, l := range n.info.Links {
+			p, _ := targets.resolve(n.rel, l)
+			to, found := at[p]
+			if !found || to == int32(i) || seen[[2]int32{int32(i), to}] {
+				continue
+			}
+			seen[[2]int32{int32(i), to}] = true
+			res.Links = append(res.Links, &v1.GraphLink{From: int32(i), To: to})
+		}
+	}
 	return ok(res)
 }
 

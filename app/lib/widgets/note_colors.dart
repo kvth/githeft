@@ -37,8 +37,10 @@ const _labels = {'darkblue': 'Dark blue'};
 
 /// The colour called [name] in the current theme; null for none or an
 /// unknown name.
-Color? noteColor(BuildContext context, String name) =>
-    (Theme.of(context).brightness == Brightness.dark ? _dark : _light)[name];
+Color? noteColor(BuildContext context, String name) => noteColorIn(Theme.of(context).brightness, name);
+
+/// The colour called [name] in a theme of [brightness].
+Color? noteColorIn(Brightness brightness, String name) => (brightness == Brightness.dark ? _dark : _light)[name];
 
 String colorLabel(String name) => _labels[name] ?? (name.isEmpty ? 'None' : name[0].toUpperCase() + name.substring(1));
 

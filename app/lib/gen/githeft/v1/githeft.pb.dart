@@ -5339,6 +5339,190 @@ class GetBacklinksResponse extends $pb.GeneratedMessage {
   $pb.PbList<NoteSummary> get notes => $_getList(0);
 }
 
+class GetLinkGraphRequest extends $pb.GeneratedMessage {
+  factory GetLinkGraphRequest({
+    $core.String? notebookId,
+  }) {
+    final result = GetLinkGraphRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  GetLinkGraphRequest._();
+
+  factory GetLinkGraphRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetLinkGraphRequest()..mergeFromBuffer(data, registry);
+  factory GetLinkGraphRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetLinkGraphRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetLinkGraphRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetLinkGraphRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetLinkGraphRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetLinkGraphRequest copyWith(void Function(GetLinkGraphRequest) updates) =>
+      super.copyWith((message) => updates(message as GetLinkGraphRequest))
+          as GetLinkGraphRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use GetLinkGraphRequest() / GetLinkGraphRequest.new instead')
+  static GetLinkGraphRequest create() => GetLinkGraphRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetLinkGraphRequest._();
+  @$core.override
+  GetLinkGraphRequest createEmptyInstance() => GetLinkGraphRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetLinkGraphRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetLinkGraphRequest>(
+          GetLinkGraphRequest.$_createMessage);
+  static GetLinkGraphRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+class LinkGraph extends $pb.GeneratedMessage {
+  factory LinkGraph({
+    $core.Iterable<NoteSummary>? notes,
+    $core.Iterable<GraphLink>? links,
+  }) {
+    final result = LinkGraph._();
+    if (notes != null) result.notes.addAll(notes);
+    if (links != null) result.links.addAll(links);
+    return result;
+  }
+
+  LinkGraph._();
+
+  factory LinkGraph.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkGraph()..mergeFromBuffer(data, registry);
+  factory LinkGraph.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkGraph()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkGraph',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: LinkGraph.$_createMessage)
+    ..pPM<NoteSummary>(1, _omitFieldNames ? '' : 'notes',
+        subBuilder: NoteSummary.$_createMessage)
+    ..pPM<GraphLink>(2, _omitFieldNames ? '' : 'links',
+        subBuilder: GraphLink.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkGraph clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkGraph copyWith(void Function(LinkGraph) updates) =>
+      super.copyWith((message) => updates(message as LinkGraph)) as LinkGraph;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkGraph() / LinkGraph.new instead')
+  static LinkGraph create() => LinkGraph._();
+  static $pb.GeneratedMessage $_createMessage() => LinkGraph._();
+  @$core.override
+  LinkGraph createEmptyInstance() => LinkGraph._();
+  @$core.pragma('dart2js:noInline')
+  static LinkGraph getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LinkGraph>(LinkGraph.$_createMessage);
+  static LinkGraph? _defaultInstance;
+
+  /// Sorted by path.
+  @$pb.TagNumber(1)
+  $pb.PbList<NoteSummary> get notes => $_getList(0);
+
+  /// Links from one note to another, each pair once, as indexes into notes.
+  @$pb.TagNumber(2)
+  $pb.PbList<GraphLink> get links => $_getList(1);
+}
+
+class GraphLink extends $pb.GeneratedMessage {
+  factory GraphLink({
+    $core.int? from,
+    $core.int? to,
+  }) {
+    final result = GraphLink._();
+    if (from != null) result.from = from;
+    if (to != null) result.to = to;
+    return result;
+  }
+
+  GraphLink._();
+
+  factory GraphLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GraphLink()..mergeFromBuffer(data, registry);
+  factory GraphLink.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GraphLink()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GraphLink',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GraphLink.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'from')
+    ..aI(2, _omitFieldNames ? '' : 'to')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GraphLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GraphLink copyWith(void Function(GraphLink) updates) =>
+      super.copyWith((message) => updates(message as GraphLink)) as GraphLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GraphLink() / GraphLink.new instead')
+  static GraphLink create() => GraphLink._();
+  static $pb.GeneratedMessage $_createMessage() => GraphLink._();
+  @$core.override
+  GraphLink createEmptyInstance() => GraphLink._();
+  @$core.pragma('dart2js:noInline')
+  static GraphLink getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GraphLink>(GraphLink.$_createMessage);
+  static GraphLink? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get from => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set from($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFrom() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFrom() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get to => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set to($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTo() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTo() => $_clearField(2);
+}
+
 class HostAccount extends $pb.GeneratedMessage {
   factory HostAccount({
     HostKind? kind,
