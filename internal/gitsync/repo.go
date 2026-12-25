@@ -341,40 +341,9 @@ func (r *Repo) commitAll(msg string, author Signature) (bool, error) {
 // Ahead counts local commits that are not on the remote branch yet.
 func (r *Repo) Ahead() int {
 	defer r.lock()()
-	head, err := r.repo.Reference(plumbing.NewBranchReferenceName(r.Branch()), true)
-	if err != nil {
-		return 0
-	}
-	remoteHash := plumbing.ZeroHash
-	if ref, err := r.repo.Reference(plumbing.NewRemoteReferenceName(remoteName, r.Branch()), true); err == nil {
-		remoteHash = ref.Hash()
-	}
-	onRemote := map[plumbing.Hash]bool{}
-	if !remoteHash.IsZero() {
-		if iter, err := r.repo.Log(&git.LogOptions{From: remoteHash}); err == nil {
-			n := 0
-			iter.ForEach(func(c *object.Commit) error {
-				onRemote[c.Hash] = true
-				if n++; n > 5000 {
-					return io.EOF
-				}
-				return nil
-			})
-		}
-	}
-	iter, err := r.repo.Log(&git.LogOptions{From: head.Hash()})
-	if err != nil {
-		return 0
-	}
-	ahead := 0
-	iter.ForEach(func(c *object.Commit) error {
-		if onRemote[c.Hash] || ahead >= 1000 {
-			return io.EOF
-		}
-		ahead++
-		return nil
-	})
-	return ahead
+	local, remote := r.tips()
+	commits, _ := r.only(local, remote, 1000)
+	return len(commits)
 }
 
 // SyncResult tells what a sync did.

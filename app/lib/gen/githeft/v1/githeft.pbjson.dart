@@ -2695,6 +2695,7 @@ const SyncStatus$json = {
       '10': 'checkedOut'
     },
     {'1': 'branch', '3': 9, '4': 1, '5': 9, '10': 'branch'},
+    {'1': 'behind', '3': 10, '4': 1, '5': 5, '10': 'behind'},
   ],
 };
 
@@ -2705,7 +2706,64 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'BWFoZWFkGAQgASgFUgVhaGVhZBInCg9wZW5kaW5nX2NoYW5nZXMYBSABKAVSDnBlbmRpbmdDaG'
     'FuZ2VzEiMKDWNoYW5nZWRfcGF0aHMYBiADKAlSDGNoYW5nZWRQYXRocxIcCgljb25mbGljdHMY'
     'ByADKAlSCWNvbmZsaWN0cxIzCgtjaGVja2VkX291dBgIIAEoCzISLmdpdGhlZnQudjEuQ29tbW'
-    'l0UgpjaGVja2VkT3V0EhYKBmJyYW5jaBgJIAEoCVIGYnJhbmNo');
+    'l0UgpjaGVja2VkT3V0EhYKBmJyYW5jaBgJIAEoCVIGYnJhbmNoEhYKBmJlaGluZBgKIAEoBVIG'
+    'YmVoaW5k');
+
+@$core.Deprecated('Use getSyncPreviewRequestDescriptor instead')
+const GetSyncPreviewRequest$json = {
+  '1': 'GetSyncPreviewRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'fetch', '3': 2, '4': 1, '5': 8, '10': 'fetch'},
+  ],
+};
+
+/// Descriptor for `GetSyncPreviewRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSyncPreviewRequestDescriptor = $convert.base64Decode(
+    'ChVHZXRTeW5jUHJldmlld1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSW'
+    'QSFAoFZmV0Y2gYAiABKAhSBWZldGNo');
+
+@$core.Deprecated('Use syncPreviewDescriptor instead')
+const SyncPreview$json = {
+  '1': 'SyncPreview',
+  '2': [
+    {
+      '1': 'pending',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.FileChange',
+      '10': 'pending'
+    },
+    {
+      '1': 'outgoing',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'outgoing'
+    },
+    {
+      '1': 'incoming',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'incoming'
+    },
+    {'1': 'more_outgoing', '3': 4, '4': 1, '5': 8, '10': 'moreOutgoing'},
+    {'1': 'more_incoming', '3': 5, '4': 1, '5': 8, '10': 'moreIncoming'},
+    {'1': 'fetch_error', '3': 6, '4': 1, '5': 9, '10': 'fetchError'},
+  ],
+};
+
+/// Descriptor for `SyncPreview`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List syncPreviewDescriptor = $convert.base64Decode(
+    'CgtTeW5jUHJldmlldxIwCgdwZW5kaW5nGAEgAygLMhYuZ2l0aGVmdC52MS5GaWxlQ2hhbmdlUg'
+    'dwZW5kaW5nEi4KCG91dGdvaW5nGAIgAygLMhIuZ2l0aGVmdC52MS5Db21taXRSCG91dGdvaW5n'
+    'Ei4KCGluY29taW5nGAMgAygLMhIuZ2l0aGVmdC52MS5Db21taXRSCGluY29taW5nEiMKDW1vcm'
+    'Vfb3V0Z29pbmcYBCABKAhSDG1vcmVPdXRnb2luZxIjCg1tb3JlX2luY29taW5nGAUgASgIUgxt'
+    'b3JlSW5jb21pbmcSHwoLZmV0Y2hfZXJyb3IYBiABKAlSCmZldGNoRXJyb3I=');
 
 @$core.Deprecated('Use exportSettingsRequestDescriptor instead')
 const ExportSettingsRequest$json = {

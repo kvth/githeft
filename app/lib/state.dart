@@ -179,6 +179,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// The sync status of the other notebooks, as last asked for.
+  final Map<String, SyncStatus> _statuses = {};
+
+  /// How the notebook [id] stands with its remote, as far as known.
+  SyncStatus? statusOf(String id) => id == current?.id ? status : _statuses[id];
+
+  /// Asks every notebook how it stands, as when the drawer lists them.
+  Future<void> refreshStatuses() async {
+    for (final nb in notebooks) {
+      if (nb.id == current?.id) continue;
+      try {
+        _statuses[nb.id] = await api.getSyncStatus(GetSyncStatusRequest(notebookId: nb.id));
+      } catch (_) {}
+    }
+    await refreshStatus();
+  }
+
   Future<void> refreshStatus() async {
     final nb = current;
     if (nb == null) return;

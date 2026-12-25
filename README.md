@@ -20,6 +20,13 @@ editable with any other tool.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
   or by hand.
+- **Sync at a glance** — the drawer shows under each notebook how many
+  files changed here, and how many commits there are to send and to
+  receive (as of the last fetch), or that the last sync failed. **Changes
+  to sync** (in the drawer, or holding the sync button) asks the remote
+  what it has and lists what a sync would do: the files changed and not
+  committed yet, the commits to send and the commits coming in, each one
+  open to see its changes; offline, it says so and shows what is known.
 - **Branches** — a notebook shows one branch and syncs that one. Switch to
   any branch here or on the remote, start new ones, merge one into another
   (the same line-by-line merge as syncing) and delete them here or on the

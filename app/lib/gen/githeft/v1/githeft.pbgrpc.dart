@@ -464,6 +464,15 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getSyncStatus, request, options: options);
   }
 
+  /// What a sync would send and bring in, after fetching the remote when
+  /// asked to.
+  $grpc.ResponseFuture<$0.SyncPreview> getSyncPreview(
+    $0.GetSyncPreviewRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSyncPreview, request, options: options);
+  }
+
   /// Syncs every notebook that has automatic sync on, as the background job
   /// does.
   $grpc.ResponseFuture<$0.SyncAllResponse> syncAll(
@@ -836,6 +845,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetSyncStatus',
           ($0.GetSyncStatusRequest value) => value.writeToBuffer(),
           $0.SyncStatus.fromBuffer);
+  static final _$getSyncPreview =
+      $grpc.ClientMethod<$0.GetSyncPreviewRequest, $0.SyncPreview>(
+          '/githeft.v1.Githeft/GetSyncPreview',
+          ($0.GetSyncPreviewRequest value) => value.writeToBuffer(),
+          $0.SyncPreview.fromBuffer);
   static final _$syncAll =
       $grpc.ClientMethod<$0.SyncAllRequest, $0.SyncAllResponse>(
           '/githeft.v1.Githeft/SyncAll',
@@ -1339,6 +1353,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.GetSyncStatusRequest.fromBuffer(value),
         ($0.SyncStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetSyncPreviewRequest, $0.SyncPreview>(
+        'GetSyncPreview',
+        getSyncPreview_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetSyncPreviewRequest.fromBuffer(value),
+        ($0.SyncPreview value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SyncAllRequest, $0.SyncAllResponse>(
         'SyncAll',
         syncAll_Pre,
@@ -1890,6 +1912,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.SyncStatus> getSyncStatus(
       $grpc.ServiceCall call, $0.GetSyncStatusRequest request);
+
+  $async.Future<$0.SyncPreview> getSyncPreview_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetSyncPreviewRequest> $request) async {
+    return getSyncPreview($call, await $request);
+  }
+
+  $async.Future<$0.SyncPreview> getSyncPreview(
+      $grpc.ServiceCall call, $0.GetSyncPreviewRequest request);
 
   $async.Future<$0.SyncAllResponse> syncAll_Pre($grpc.ServiceCall $call,
       $async.Future<$0.SyncAllRequest> $request) async {

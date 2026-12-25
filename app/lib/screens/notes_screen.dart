@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,6 +22,7 @@ import 'history_screen.dart';
 import 'notebook_settings_screen.dart';
 import 'settings_file_screen.dart';
 import 'setup_screen.dart';
+import 'sync_preview_screen.dart';
 import 'tags_screen.dart';
 import 'trash_screen.dart';
 
@@ -601,6 +604,9 @@ class _NotesScreenState extends State<NotesScreen> {
                       )
                     : null,
               ),
+        onDrawerChanged: (open) {
+          if (open) unawaited(state.refreshStatuses());
+        },
         drawer: _Drawer(
           mode: _mode,
           tag: _mode == _Mode.tag ? _tag : null,
@@ -909,10 +915,16 @@ class _Drawer extends StatelessWidget {
             contentPadding: padding,
             leading: Icon(n.id == nb.id ? Icons.book : Icons.book_outlined),
             title: Text(n.name),
-            subtitle: Text(
-              n.hasRemote() ? n.remote.url : 'Only on this device',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  n.hasRemote() ? n.remote.url : 'Only on this device',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                SyncCounts(status: state.statusOf(n.id)),
+              ],
             ),
             selected: n.id == nb.id,
             onTap: () => go(() => state.select(n)),
@@ -977,6 +989,16 @@ class _Drawer extends StatelessWidget {
         ],
         _DrawerTags(selected: tag, onTag: (t) => go(() => onTag(t))),
         const Divider(),
+        ListTile(
+          contentPadding: padding,
+          leading: const Icon(Icons.compare_arrows),
+          title: const Text('Changes to sync'),
+          subtitle: switch (SyncCounts.describe(state.status)) {
+            '' => null,
+            final what => Text(what, maxLines: 1, overflow: TextOverflow.ellipsis),
+          },
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncPreviewScreen()))),
+        ),
         ListTile(
           contentPadding: padding,
           leading: const Icon(Icons.history),

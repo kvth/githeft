@@ -8063,7 +8063,9 @@ type SyncStatus struct {
 	// that version, read only, and does not sync.
 	CheckedOut *Commit `protobuf:"bytes,8,opt,name=checked_out,json=checkedOut,proto3" json:"checked_out,omitempty"`
 	// The branch the notebook shows and syncs.
-	Branch        string `protobuf:"bytes,9,opt,name=branch,proto3" json:"branch,omitempty"`
+	Branch string `protobuf:"bytes,9,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Commits of the remote, as last fetched, not here yet.
+	Behind        int32 `protobuf:"varint,10,opt,name=behind,proto3" json:"behind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8161,6 +8163,157 @@ func (x *SyncStatus) GetBranch() string {
 	return ""
 }
 
+func (x *SyncStatus) GetBehind() int32 {
+	if x != nil {
+		return x.Behind
+	}
+	return 0
+}
+
+type GetSyncPreviewRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	NotebookId string                 `protobuf:"bytes,1,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
+	// Fetch the remote first, to see what it has now.
+	Fetch         bool `protobuf:"varint,2,opt,name=fetch,proto3" json:"fetch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSyncPreviewRequest) Reset() {
+	*x = GetSyncPreviewRequest{}
+	mi := &file_githeft_v1_githeft_proto_msgTypes[118]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSyncPreviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSyncPreviewRequest) ProtoMessage() {}
+
+func (x *GetSyncPreviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_githeft_v1_githeft_proto_msgTypes[118]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSyncPreviewRequest.ProtoReflect.Descriptor instead.
+func (*GetSyncPreviewRequest) Descriptor() ([]byte, []int) {
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{118}
+}
+
+func (x *GetSyncPreviewRequest) GetNotebookId() string {
+	if x != nil {
+		return x.NotebookId
+	}
+	return ""
+}
+
+func (x *GetSyncPreviewRequest) GetFetch() bool {
+	if x != nil {
+		return x.Fetch
+	}
+	return false
+}
+
+type SyncPreview struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Files changed and not committed yet, sorted by path; without line
+	// counts.
+	Pending []*FileChange `protobuf:"bytes,1,rep,name=pending,proto3" json:"pending,omitempty"`
+	// Commits made here and not on the remote yet, newest first.
+	Outgoing []*Commit `protobuf:"bytes,2,rep,name=outgoing,proto3" json:"outgoing,omitempty"`
+	// Commits of the remote, as last fetched, not here yet, newest first.
+	Incoming []*Commit `protobuf:"bytes,3,rep,name=incoming,proto3" json:"incoming,omitempty"`
+	// More commits than listed.
+	MoreOutgoing bool `protobuf:"varint,4,opt,name=more_outgoing,json=moreOutgoing,proto3" json:"more_outgoing,omitempty"`
+	MoreIncoming bool `protobuf:"varint,5,opt,name=more_incoming,json=moreIncoming,proto3" json:"more_incoming,omitempty"`
+	// Why fetching failed, e.g. when offline; the commits coming in are the
+	// ones of the last fetch then.
+	FetchError    string `protobuf:"bytes,6,opt,name=fetch_error,json=fetchError,proto3" json:"fetch_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncPreview) Reset() {
+	*x = SyncPreview{}
+	mi := &file_githeft_v1_githeft_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPreview) ProtoMessage() {}
+
+func (x *SyncPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_githeft_v1_githeft_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPreview.ProtoReflect.Descriptor instead.
+func (*SyncPreview) Descriptor() ([]byte, []int) {
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{119}
+}
+
+func (x *SyncPreview) GetPending() []*FileChange {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
+}
+
+func (x *SyncPreview) GetOutgoing() []*Commit {
+	if x != nil {
+		return x.Outgoing
+	}
+	return nil
+}
+
+func (x *SyncPreview) GetIncoming() []*Commit {
+	if x != nil {
+		return x.Incoming
+	}
+	return nil
+}
+
+func (x *SyncPreview) GetMoreOutgoing() bool {
+	if x != nil {
+		return x.MoreOutgoing
+	}
+	return false
+}
+
+func (x *SyncPreview) GetMoreIncoming() bool {
+	if x != nil {
+		return x.MoreIncoming
+	}
+	return false
+}
+
+func (x *SyncPreview) GetFetchError() string {
+	if x != nil {
+		return x.FetchError
+	}
+	return ""
+}
+
 type ExportSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Put the SSH private keys and HTTPS passwords into the file. Without
@@ -8175,7 +8328,7 @@ type ExportSettingsRequest struct {
 
 func (x *ExportSettingsRequest) Reset() {
 	*x = ExportSettingsRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[118]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8187,7 +8340,7 @@ func (x *ExportSettingsRequest) String() string {
 func (*ExportSettingsRequest) ProtoMessage() {}
 
 func (x *ExportSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[118]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8200,7 +8353,7 @@ func (x *ExportSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ExportSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{118}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *ExportSettingsRequest) GetIncludeSecrets() bool {
@@ -8229,7 +8382,7 @@ type ExportSettingsResponse struct {
 
 func (x *ExportSettingsResponse) Reset() {
 	*x = ExportSettingsResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[119]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8241,7 +8394,7 @@ func (x *ExportSettingsResponse) String() string {
 func (*ExportSettingsResponse) ProtoMessage() {}
 
 func (x *ExportSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[119]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8254,7 +8407,7 @@ func (x *ExportSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ExportSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{119}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *ExportSettingsResponse) GetData() []byte {
@@ -8280,7 +8433,7 @@ type ImportSettingsRequest struct {
 
 func (x *ImportSettingsRequest) Reset() {
 	*x = ImportSettingsRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[120]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8292,7 +8445,7 @@ func (x *ImportSettingsRequest) String() string {
 func (*ImportSettingsRequest) ProtoMessage() {}
 
 func (x *ImportSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[120]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8305,7 +8458,7 @@ func (x *ImportSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ImportSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{120}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *ImportSettingsRequest) GetData() []byte {
@@ -8329,7 +8482,7 @@ type ImportedNotebook struct {
 
 func (x *ImportedNotebook) Reset() {
 	*x = ImportedNotebook{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[121]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8341,7 +8494,7 @@ func (x *ImportedNotebook) String() string {
 func (*ImportedNotebook) ProtoMessage() {}
 
 func (x *ImportedNotebook) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[121]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8354,7 +8507,7 @@ func (x *ImportedNotebook) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportedNotebook.ProtoReflect.Descriptor instead.
 func (*ImportedNotebook) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{121}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *ImportedNotebook) GetName() string {
@@ -8400,7 +8553,7 @@ type ImportSettingsResponse struct {
 
 func (x *ImportSettingsResponse) Reset() {
 	*x = ImportSettingsResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[122]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8412,7 +8565,7 @@ func (x *ImportSettingsResponse) String() string {
 func (*ImportSettingsResponse) ProtoMessage() {}
 
 func (x *ImportSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[122]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8425,7 +8578,7 @@ func (x *ImportSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ImportSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{122}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *ImportSettingsResponse) GetNotebooks() []*ImportedNotebook {
@@ -8483,7 +8636,7 @@ type Commit struct {
 
 func (x *Commit) Reset() {
 	*x = Commit{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[123]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8495,7 +8648,7 @@ func (x *Commit) String() string {
 func (*Commit) ProtoMessage() {}
 
 func (x *Commit) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[123]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8508,7 +8661,7 @@ func (x *Commit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Commit.ProtoReflect.Descriptor instead.
 func (*Commit) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{123}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *Commit) GetHash() string {
@@ -8603,7 +8756,7 @@ type ListCommitsRequest struct {
 
 func (x *ListCommitsRequest) Reset() {
 	*x = ListCommitsRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[124]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8615,7 +8768,7 @@ func (x *ListCommitsRequest) String() string {
 func (*ListCommitsRequest) ProtoMessage() {}
 
 func (x *ListCommitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[124]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8628,7 +8781,7 @@ func (x *ListCommitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommitsRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{124}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *ListCommitsRequest) GetNotebookId() string {
@@ -8671,7 +8824,7 @@ type ListCommitsResponse struct {
 
 func (x *ListCommitsResponse) Reset() {
 	*x = ListCommitsResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[125]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8683,7 +8836,7 @@ func (x *ListCommitsResponse) String() string {
 func (*ListCommitsResponse) ProtoMessage() {}
 
 func (x *ListCommitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[125]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8696,7 +8849,7 @@ func (x *ListCommitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommitsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommitsResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{125}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *ListCommitsResponse) GetCommits() []*Commit {
@@ -8733,7 +8886,7 @@ type FileChange struct {
 
 func (x *FileChange) Reset() {
 	*x = FileChange{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[126]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8745,7 +8898,7 @@ func (x *FileChange) String() string {
 func (*FileChange) ProtoMessage() {}
 
 func (x *FileChange) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[126]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8758,7 +8911,7 @@ func (x *FileChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChange.ProtoReflect.Descriptor instead.
 func (*FileChange) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{126}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *FileChange) GetPath() string {
@@ -8820,7 +8973,7 @@ type GetCommitRequest struct {
 
 func (x *GetCommitRequest) Reset() {
 	*x = GetCommitRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[127]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8832,7 +8985,7 @@ func (x *GetCommitRequest) String() string {
 func (*GetCommitRequest) ProtoMessage() {}
 
 func (x *GetCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[127]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8845,7 +8998,7 @@ func (x *GetCommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommitRequest.ProtoReflect.Descriptor instead.
 func (*GetCommitRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{127}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *GetCommitRequest) GetNotebookId() string {
@@ -8873,7 +9026,7 @@ type GetCommitResponse struct {
 
 func (x *GetCommitResponse) Reset() {
 	*x = GetCommitResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[128]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8885,7 +9038,7 @@ func (x *GetCommitResponse) String() string {
 func (*GetCommitResponse) ProtoMessage() {}
 
 func (x *GetCommitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[128]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8898,7 +9051,7 @@ func (x *GetCommitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommitResponse.ProtoReflect.Descriptor instead.
 func (*GetCommitResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{128}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *GetCommitResponse) GetCommit() *Commit {
@@ -8929,7 +9082,7 @@ type GetFileDiffRequest struct {
 
 func (x *GetFileDiffRequest) Reset() {
 	*x = GetFileDiffRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[129]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8941,7 +9094,7 @@ func (x *GetFileDiffRequest) String() string {
 func (*GetFileDiffRequest) ProtoMessage() {}
 
 func (x *GetFileDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[129]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8954,7 +9107,7 @@ func (x *GetFileDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFileDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetFileDiffRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{129}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *GetFileDiffRequest) GetNotebookId() string {
@@ -9001,7 +9154,7 @@ type DiffLine struct {
 
 func (x *DiffLine) Reset() {
 	*x = DiffLine{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[130]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9013,7 +9166,7 @@ func (x *DiffLine) String() string {
 func (*DiffLine) ProtoMessage() {}
 
 func (x *DiffLine) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[130]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9026,7 +9179,7 @@ func (x *DiffLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffLine.ProtoReflect.Descriptor instead.
 func (*DiffLine) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{130}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *DiffLine) GetKind() DiffLineKind {
@@ -9075,7 +9228,7 @@ type GetFileDiffResponse struct {
 
 func (x *GetFileDiffResponse) Reset() {
 	*x = GetFileDiffResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[131]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9087,7 +9240,7 @@ func (x *GetFileDiffResponse) String() string {
 func (*GetFileDiffResponse) ProtoMessage() {}
 
 func (x *GetFileDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[131]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9100,7 +9253,7 @@ func (x *GetFileDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFileDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetFileDiffResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{131}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *GetFileDiffResponse) GetChange() *FileChange {
@@ -9128,7 +9281,7 @@ type CheckoutRequest struct {
 
 func (x *CheckoutRequest) Reset() {
 	*x = CheckoutRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[132]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9140,7 +9293,7 @@ func (x *CheckoutRequest) String() string {
 func (*CheckoutRequest) ProtoMessage() {}
 
 func (x *CheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[132]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9153,7 +9306,7 @@ func (x *CheckoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckoutRequest.ProtoReflect.Descriptor instead.
 func (*CheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{132}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *CheckoutRequest) GetNotebookId() string {
@@ -9179,7 +9332,7 @@ type CheckoutResponse struct {
 
 func (x *CheckoutResponse) Reset() {
 	*x = CheckoutResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[133]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9191,7 +9344,7 @@ func (x *CheckoutResponse) String() string {
 func (*CheckoutResponse) ProtoMessage() {}
 
 func (x *CheckoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[133]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9204,7 +9357,7 @@ func (x *CheckoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckoutResponse.ProtoReflect.Descriptor instead.
 func (*CheckoutResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{133}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *CheckoutResponse) GetStatus() *SyncStatus {
@@ -9227,7 +9380,7 @@ type RestoreRequest struct {
 
 func (x *RestoreRequest) Reset() {
 	*x = RestoreRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[134]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9239,7 +9392,7 @@ func (x *RestoreRequest) String() string {
 func (*RestoreRequest) ProtoMessage() {}
 
 func (x *RestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[134]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9252,7 +9405,7 @@ func (x *RestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreRequest.ProtoReflect.Descriptor instead.
 func (*RestoreRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{134}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *RestoreRequest) GetNotebookId() string {
@@ -9286,7 +9439,7 @@ type RestoreResponse struct {
 
 func (x *RestoreResponse) Reset() {
 	*x = RestoreResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[135]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9298,7 +9451,7 @@ func (x *RestoreResponse) String() string {
 func (*RestoreResponse) ProtoMessage() {}
 
 func (x *RestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[135]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9311,7 +9464,7 @@ func (x *RestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreResponse.ProtoReflect.Descriptor instead.
 func (*RestoreResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{135}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *RestoreResponse) GetPaths() []string {
@@ -9332,7 +9485,7 @@ type ListBranchesRequest struct {
 
 func (x *ListBranchesRequest) Reset() {
 	*x = ListBranchesRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[136]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9344,7 +9497,7 @@ func (x *ListBranchesRequest) String() string {
 func (*ListBranchesRequest) ProtoMessage() {}
 
 func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[136]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9357,7 +9510,7 @@ func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesRequest.ProtoReflect.Descriptor instead.
 func (*ListBranchesRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{136}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *ListBranchesRequest) GetNotebookId() string {
@@ -9394,7 +9547,7 @@ type Branch struct {
 
 func (x *Branch) Reset() {
 	*x = Branch{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[137]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9406,7 +9559,7 @@ func (x *Branch) String() string {
 func (*Branch) ProtoMessage() {}
 
 func (x *Branch) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[137]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9419,7 +9572,7 @@ func (x *Branch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Branch.ProtoReflect.Descriptor instead.
 func (*Branch) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{137}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *Branch) GetName() string {
@@ -9483,7 +9636,7 @@ type ListBranchesResponse struct {
 
 func (x *ListBranchesResponse) Reset() {
 	*x = ListBranchesResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[138]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9495,7 +9648,7 @@ func (x *ListBranchesResponse) String() string {
 func (*ListBranchesResponse) ProtoMessage() {}
 
 func (x *ListBranchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[138]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9508,7 +9661,7 @@ func (x *ListBranchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesResponse.ProtoReflect.Descriptor instead.
 func (*ListBranchesResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{138}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *ListBranchesResponse) GetBranches() []*Branch {
@@ -9538,7 +9691,7 @@ type SwitchBranchRequest struct {
 
 func (x *SwitchBranchRequest) Reset() {
 	*x = SwitchBranchRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[139]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9550,7 +9703,7 @@ func (x *SwitchBranchRequest) String() string {
 func (*SwitchBranchRequest) ProtoMessage() {}
 
 func (x *SwitchBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[139]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9563,7 +9716,7 @@ func (x *SwitchBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchBranchRequest.ProtoReflect.Descriptor instead.
 func (*SwitchBranchRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{139}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *SwitchBranchRequest) GetNotebookId() string {
@@ -9598,7 +9751,7 @@ type SwitchBranchResponse struct {
 
 func (x *SwitchBranchResponse) Reset() {
 	*x = SwitchBranchResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[140]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9610,7 +9763,7 @@ func (x *SwitchBranchResponse) String() string {
 func (*SwitchBranchResponse) ProtoMessage() {}
 
 func (x *SwitchBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[140]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9623,7 +9776,7 @@ func (x *SwitchBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchBranchResponse.ProtoReflect.Descriptor instead.
 func (*SwitchBranchResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{140}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *SwitchBranchResponse) GetPaths() []string {
@@ -9651,7 +9804,7 @@ type MergeBranchRequest struct {
 
 func (x *MergeBranchRequest) Reset() {
 	*x = MergeBranchRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[141]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9663,7 +9816,7 @@ func (x *MergeBranchRequest) String() string {
 func (*MergeBranchRequest) ProtoMessage() {}
 
 func (x *MergeBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[141]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9676,7 +9829,7 @@ func (x *MergeBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeBranchRequest.ProtoReflect.Descriptor instead.
 func (*MergeBranchRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{141}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *MergeBranchRequest) GetNotebookId() string {
@@ -9705,7 +9858,7 @@ type MergeBranchResponse struct {
 
 func (x *MergeBranchResponse) Reset() {
 	*x = MergeBranchResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[142]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9717,7 +9870,7 @@ func (x *MergeBranchResponse) String() string {
 func (*MergeBranchResponse) ProtoMessage() {}
 
 func (x *MergeBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[142]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9730,7 +9883,7 @@ func (x *MergeBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeBranchResponse.ProtoReflect.Descriptor instead.
 func (*MergeBranchResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{142}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *MergeBranchResponse) GetChangedPaths() []string {
@@ -9766,7 +9919,7 @@ type DeleteBranchRequest struct {
 
 func (x *DeleteBranchRequest) Reset() {
 	*x = DeleteBranchRequest{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[143]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9778,7 +9931,7 @@ func (x *DeleteBranchRequest) String() string {
 func (*DeleteBranchRequest) ProtoMessage() {}
 
 func (x *DeleteBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[143]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9791,7 +9944,7 @@ func (x *DeleteBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBranchRequest.ProtoReflect.Descriptor instead.
 func (*DeleteBranchRequest) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{143}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *DeleteBranchRequest) GetNotebookId() string {
@@ -9823,7 +9976,7 @@ type DeleteBranchResponse struct {
 
 func (x *DeleteBranchResponse) Reset() {
 	*x = DeleteBranchResponse{}
-	mi := &file_githeft_v1_githeft_proto_msgTypes[144]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9835,7 +9988,7 @@ func (x *DeleteBranchResponse) String() string {
 func (*DeleteBranchResponse) ProtoMessage() {}
 
 func (x *DeleteBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_githeft_v1_githeft_proto_msgTypes[144]
+	mi := &file_githeft_v1_githeft_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9848,7 +10001,7 @@ func (x *DeleteBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBranchResponse.ProtoReflect.Descriptor instead.
 func (*DeleteBranchResponse) Descriptor() ([]byte, []int) {
-	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{144}
+	return file_githeft_v1_githeft_proto_rawDescGZIP(), []int{146}
 }
 
 var File_githeft_v1_githeft_proto protoreflect.FileDescriptor
@@ -10410,7 +10563,7 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x16.githeft.v1.SyncStatusR\x05value:\x028\x01\"7\n" +
 	"\x14GetSyncStatusRequest\x12\x1f\n" +
 	"\vnotebook_id\x18\x01 \x01(\tR\n" +
-	"notebookId\"\xbb\x02\n" +
+	"notebookId\"\xd3\x02\n" +
 	"\n" +
 	"SyncStatus\x12+\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x15.githeft.v1.SyncStateR\x05state\x12\x1b\n" +
@@ -10422,7 +10575,21 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\tconflicts\x18\a \x03(\tR\tconflicts\x123\n" +
 	"\vchecked_out\x18\b \x01(\v2\x12.githeft.v1.CommitR\n" +
 	"checkedOut\x12\x16\n" +
-	"\x06branch\x18\t \x01(\tR\x06branch\"\xb6\x01\n" +
+	"\x06branch\x18\t \x01(\tR\x06branch\x12\x16\n" +
+	"\x06behind\x18\n" +
+	" \x01(\x05R\x06behind\"N\n" +
+	"\x15GetSyncPreviewRequest\x12\x1f\n" +
+	"\vnotebook_id\x18\x01 \x01(\tR\n" +
+	"notebookId\x12\x14\n" +
+	"\x05fetch\x18\x02 \x01(\bR\x05fetch\"\x8a\x02\n" +
+	"\vSyncPreview\x120\n" +
+	"\apending\x18\x01 \x03(\v2\x16.githeft.v1.FileChangeR\apending\x12.\n" +
+	"\boutgoing\x18\x02 \x03(\v2\x12.githeft.v1.CommitR\boutgoing\x12.\n" +
+	"\bincoming\x18\x03 \x03(\v2\x12.githeft.v1.CommitR\bincoming\x12#\n" +
+	"\rmore_outgoing\x18\x04 \x01(\bR\fmoreOutgoing\x12#\n" +
+	"\rmore_incoming\x18\x05 \x01(\bR\fmoreIncoming\x12\x1f\n" +
+	"\vfetch_error\x18\x06 \x01(\tR\n" +
+	"fetchError\"\xb6\x01\n" +
 	"\x15ExportSettingsRequest\x12'\n" +
 	"\x0finclude_secrets\x18\x01 \x01(\bR\x0eincludeSecrets\x12<\n" +
 	"\x03app\x18\x02 \x03(\v2*.githeft.v1.ExportSettingsRequest.AppEntryR\x03app\x1a6\n" +
@@ -10634,7 +10801,7 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x13DIFF_LINE_KIND_SAME\x10\x01\x12\x18\n" +
 	"\x14DIFF_LINE_KIND_ADDED\x10\x02\x12\x1a\n" +
 	"\x16DIFF_LINE_KIND_REMOVED\x10\x03\x12\x1a\n" +
-	"\x16DIFF_LINE_KIND_SKIPPED\x10\x042\xb9(\n" +
+	"\x16DIFF_LINE_KIND_SKIPPED\x10\x042\x87)\n" +
 	"\aGitheft\x12T\n" +
 	"\rListNotebooks\x12 .githeft.v1.ListNotebooksRequest\x1a!.githeft.v1.ListNotebooksResponse\x12I\n" +
 	"\x0eCreateNotebook\x12!.githeft.v1.CreateNotebookRequest\x1a\x14.githeft.v1.Notebook\x12I\n" +
@@ -10693,7 +10860,8 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x0eHostCreateRepo\x12!.githeft.v1.HostCreateRepoRequest\x1a\x14.githeft.v1.HostRepo\x12]\n" +
 	"\x10HostAddDeployKey\x12#.githeft.v1.HostAddDeployKeyRequest\x1a$.githeft.v1.HostAddDeployKeyResponse\x127\n" +
 	"\x04Sync\x12\x17.githeft.v1.SyncRequest\x1a\x16.githeft.v1.SyncStatus\x12I\n" +
-	"\rGetSyncStatus\x12 .githeft.v1.GetSyncStatusRequest\x1a\x16.githeft.v1.SyncStatus\x12B\n" +
+	"\rGetSyncStatus\x12 .githeft.v1.GetSyncStatusRequest\x1a\x16.githeft.v1.SyncStatus\x12L\n" +
+	"\x0eGetSyncPreview\x12!.githeft.v1.GetSyncPreviewRequest\x1a\x17.githeft.v1.SyncPreview\x12B\n" +
 	"\aSyncAll\x12\x1a.githeft.v1.SyncAllRequest\x1a\x1b.githeft.v1.SyncAllResponse\x12W\n" +
 	"\x0eExportSettings\x12!.githeft.v1.ExportSettingsRequest\x1a\".githeft.v1.ExportSettingsResponse\x12W\n" +
 	"\x0eImportSettings\x12!.githeft.v1.ImportSettingsRequest\x1a\".githeft.v1.ImportSettingsResponse\x12N\n" +
@@ -10720,7 +10888,7 @@ func file_githeft_v1_githeft_proto_rawDescGZIP() []byte {
 }
 
 var file_githeft_v1_githeft_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
-var file_githeft_v1_githeft_proto_msgTypes = make([]protoimpl.MessageInfo, 149)
+var file_githeft_v1_githeft_proto_msgTypes = make([]protoimpl.MessageInfo, 151)
 var file_githeft_v1_githeft_proto_goTypes = []any{
 	(AuthType)(0),                     // 0: githeft.v1.AuthType
 	(TitleFrom)(0),                    // 1: githeft.v1.TitleFrom
@@ -10854,37 +11022,39 @@ var file_githeft_v1_githeft_proto_goTypes = []any{
 	(*SyncAllResponse)(nil),           // 129: githeft.v1.SyncAllResponse
 	(*GetSyncStatusRequest)(nil),      // 130: githeft.v1.GetSyncStatusRequest
 	(*SyncStatus)(nil),                // 131: githeft.v1.SyncStatus
-	(*ExportSettingsRequest)(nil),     // 132: githeft.v1.ExportSettingsRequest
-	(*ExportSettingsResponse)(nil),    // 133: githeft.v1.ExportSettingsResponse
-	(*ImportSettingsRequest)(nil),     // 134: githeft.v1.ImportSettingsRequest
-	(*ImportedNotebook)(nil),          // 135: githeft.v1.ImportedNotebook
-	(*ImportSettingsResponse)(nil),    // 136: githeft.v1.ImportSettingsResponse
-	(*Commit)(nil),                    // 137: githeft.v1.Commit
-	(*ListCommitsRequest)(nil),        // 138: githeft.v1.ListCommitsRequest
-	(*ListCommitsResponse)(nil),       // 139: githeft.v1.ListCommitsResponse
-	(*FileChange)(nil),                // 140: githeft.v1.FileChange
-	(*GetCommitRequest)(nil),          // 141: githeft.v1.GetCommitRequest
-	(*GetCommitResponse)(nil),         // 142: githeft.v1.GetCommitResponse
-	(*GetFileDiffRequest)(nil),        // 143: githeft.v1.GetFileDiffRequest
-	(*DiffLine)(nil),                  // 144: githeft.v1.DiffLine
-	(*GetFileDiffResponse)(nil),       // 145: githeft.v1.GetFileDiffResponse
-	(*CheckoutRequest)(nil),           // 146: githeft.v1.CheckoutRequest
-	(*CheckoutResponse)(nil),          // 147: githeft.v1.CheckoutResponse
-	(*RestoreRequest)(nil),            // 148: githeft.v1.RestoreRequest
-	(*RestoreResponse)(nil),           // 149: githeft.v1.RestoreResponse
-	(*ListBranchesRequest)(nil),       // 150: githeft.v1.ListBranchesRequest
-	(*Branch)(nil),                    // 151: githeft.v1.Branch
-	(*ListBranchesResponse)(nil),      // 152: githeft.v1.ListBranchesResponse
-	(*SwitchBranchRequest)(nil),       // 153: githeft.v1.SwitchBranchRequest
-	(*SwitchBranchResponse)(nil),      // 154: githeft.v1.SwitchBranchResponse
-	(*MergeBranchRequest)(nil),        // 155: githeft.v1.MergeBranchRequest
-	(*MergeBranchResponse)(nil),       // 156: githeft.v1.MergeBranchResponse
-	(*DeleteBranchRequest)(nil),       // 157: githeft.v1.DeleteBranchRequest
-	(*DeleteBranchResponse)(nil),      // 158: githeft.v1.DeleteBranchResponse
-	nil,                               // 159: githeft.v1.GetFolderSettingsResponse.InheritedFromEntry
-	nil,                               // 160: githeft.v1.SyncAllResponse.StatusesEntry
-	nil,                               // 161: githeft.v1.ExportSettingsRequest.AppEntry
-	nil,                               // 162: githeft.v1.ImportSettingsResponse.AppEntry
+	(*GetSyncPreviewRequest)(nil),     // 132: githeft.v1.GetSyncPreviewRequest
+	(*SyncPreview)(nil),               // 133: githeft.v1.SyncPreview
+	(*ExportSettingsRequest)(nil),     // 134: githeft.v1.ExportSettingsRequest
+	(*ExportSettingsResponse)(nil),    // 135: githeft.v1.ExportSettingsResponse
+	(*ImportSettingsRequest)(nil),     // 136: githeft.v1.ImportSettingsRequest
+	(*ImportedNotebook)(nil),          // 137: githeft.v1.ImportedNotebook
+	(*ImportSettingsResponse)(nil),    // 138: githeft.v1.ImportSettingsResponse
+	(*Commit)(nil),                    // 139: githeft.v1.Commit
+	(*ListCommitsRequest)(nil),        // 140: githeft.v1.ListCommitsRequest
+	(*ListCommitsResponse)(nil),       // 141: githeft.v1.ListCommitsResponse
+	(*FileChange)(nil),                // 142: githeft.v1.FileChange
+	(*GetCommitRequest)(nil),          // 143: githeft.v1.GetCommitRequest
+	(*GetCommitResponse)(nil),         // 144: githeft.v1.GetCommitResponse
+	(*GetFileDiffRequest)(nil),        // 145: githeft.v1.GetFileDiffRequest
+	(*DiffLine)(nil),                  // 146: githeft.v1.DiffLine
+	(*GetFileDiffResponse)(nil),       // 147: githeft.v1.GetFileDiffResponse
+	(*CheckoutRequest)(nil),           // 148: githeft.v1.CheckoutRequest
+	(*CheckoutResponse)(nil),          // 149: githeft.v1.CheckoutResponse
+	(*RestoreRequest)(nil),            // 150: githeft.v1.RestoreRequest
+	(*RestoreResponse)(nil),           // 151: githeft.v1.RestoreResponse
+	(*ListBranchesRequest)(nil),       // 152: githeft.v1.ListBranchesRequest
+	(*Branch)(nil),                    // 153: githeft.v1.Branch
+	(*ListBranchesResponse)(nil),      // 154: githeft.v1.ListBranchesResponse
+	(*SwitchBranchRequest)(nil),       // 155: githeft.v1.SwitchBranchRequest
+	(*SwitchBranchResponse)(nil),      // 156: githeft.v1.SwitchBranchResponse
+	(*MergeBranchRequest)(nil),        // 157: githeft.v1.MergeBranchRequest
+	(*MergeBranchResponse)(nil),       // 158: githeft.v1.MergeBranchResponse
+	(*DeleteBranchRequest)(nil),       // 159: githeft.v1.DeleteBranchRequest
+	(*DeleteBranchResponse)(nil),      // 160: githeft.v1.DeleteBranchResponse
+	nil,                               // 161: githeft.v1.GetFolderSettingsResponse.InheritedFromEntry
+	nil,                               // 162: githeft.v1.SyncAllResponse.StatusesEntry
+	nil,                               // 163: githeft.v1.ExportSettingsRequest.AppEntry
+	nil,                               // 164: githeft.v1.ImportSettingsResponse.AppEntry
 }
 var file_githeft_v1_githeft_proto_depIdxs = []int32{
 	0,   // 0: githeft.v1.Remote.auth_type:type_name -> githeft.v1.AuthType
@@ -10919,7 +11089,7 @@ var file_githeft_v1_githeft_proto_depIdxs = []int32{
 	47,  // 29: githeft.v1.FolderSettings.editor:type_name -> githeft.v1.EditorSettings
 	48,  // 30: githeft.v1.GetFolderSettingsResponse.own:type_name -> githeft.v1.FolderSettings
 	48,  // 31: githeft.v1.GetFolderSettingsResponse.inherited:type_name -> githeft.v1.FolderSettings
-	159, // 32: githeft.v1.GetFolderSettingsResponse.inherited_from:type_name -> githeft.v1.GetFolderSettingsResponse.InheritedFromEntry
+	161, // 32: githeft.v1.GetFolderSettingsResponse.inherited_from:type_name -> githeft.v1.GetFolderSettingsResponse.InheritedFromEntry
 	55,  // 33: githeft.v1.SettingsFile.problems:type_name -> githeft.v1.SettingsProblem
 	56,  // 34: githeft.v1.SettingsFile.keys:type_name -> githeft.v1.SettingsKey
 	48,  // 35: githeft.v1.SetFolderSettingsRequest.settings:type_name -> githeft.v1.FolderSettings
@@ -10944,164 +11114,169 @@ var file_githeft_v1_githeft_proto_depIdxs = []int32{
 	9,   // 54: githeft.v1.ConflictChunk.kind:type_name -> githeft.v1.ConflictChunkKind
 	120, // 55: githeft.v1.ImportKeepRequest.files:type_name -> githeft.v1.NamedFile
 	120, // 56: githeft.v1.TakeShareResponse.files:type_name -> githeft.v1.NamedFile
-	160, // 57: githeft.v1.SyncAllResponse.statuses:type_name -> githeft.v1.SyncAllResponse.StatusesEntry
+	162, // 57: githeft.v1.SyncAllResponse.statuses:type_name -> githeft.v1.SyncAllResponse.StatusesEntry
 	10,  // 58: githeft.v1.SyncStatus.state:type_name -> githeft.v1.SyncState
-	137, // 59: githeft.v1.SyncStatus.checked_out:type_name -> githeft.v1.Commit
-	161, // 60: githeft.v1.ExportSettingsRequest.app:type_name -> githeft.v1.ExportSettingsRequest.AppEntry
-	11,  // 61: githeft.v1.ImportedNotebook.result:type_name -> githeft.v1.ImportResult
-	135, // 62: githeft.v1.ImportSettingsResponse.notebooks:type_name -> githeft.v1.ImportedNotebook
-	162, // 63: githeft.v1.ImportSettingsResponse.app:type_name -> githeft.v1.ImportSettingsResponse.AppEntry
-	15,  // 64: githeft.v1.Commit.author:type_name -> githeft.v1.Author
-	137, // 65: githeft.v1.ListCommitsResponse.commits:type_name -> githeft.v1.Commit
-	12,  // 66: githeft.v1.FileChange.type:type_name -> githeft.v1.ChangeType
-	137, // 67: githeft.v1.GetCommitResponse.commit:type_name -> githeft.v1.Commit
-	140, // 68: githeft.v1.GetCommitResponse.files:type_name -> githeft.v1.FileChange
-	13,  // 69: githeft.v1.DiffLine.kind:type_name -> githeft.v1.DiffLineKind
-	140, // 70: githeft.v1.GetFileDiffResponse.change:type_name -> githeft.v1.FileChange
-	144, // 71: githeft.v1.GetFileDiffResponse.lines:type_name -> githeft.v1.DiffLine
-	131, // 72: githeft.v1.CheckoutResponse.status:type_name -> githeft.v1.SyncStatus
-	137, // 73: githeft.v1.Branch.tip:type_name -> githeft.v1.Commit
-	151, // 74: githeft.v1.ListBranchesResponse.branches:type_name -> githeft.v1.Branch
-	131, // 75: githeft.v1.SwitchBranchResponse.status:type_name -> githeft.v1.SyncStatus
-	131, // 76: githeft.v1.MergeBranchResponse.status:type_name -> githeft.v1.SyncStatus
-	131, // 77: githeft.v1.SyncAllResponse.StatusesEntry.value:type_name -> githeft.v1.SyncStatus
-	18,  // 78: githeft.v1.Githeft.ListNotebooks:input_type -> githeft.v1.ListNotebooksRequest
-	20,  // 79: githeft.v1.Githeft.CreateNotebook:input_type -> githeft.v1.CreateNotebookRequest
-	21,  // 80: githeft.v1.Githeft.UpdateNotebook:input_type -> githeft.v1.UpdateNotebookRequest
-	22,  // 81: githeft.v1.Githeft.DeleteNotebook:input_type -> githeft.v1.DeleteNotebookRequest
-	25,  // 82: githeft.v1.Githeft.GenerateSshKey:input_type -> githeft.v1.GenerateSshKeyRequest
-	26,  // 83: githeft.v1.Githeft.ImportSshKey:input_type -> githeft.v1.ImportSshKeyRequest
-	27,  // 84: githeft.v1.Githeft.GetSshKey:input_type -> githeft.v1.GetSshKeyRequest
-	28,  // 85: githeft.v1.Githeft.ListSshKeys:input_type -> githeft.v1.ListSshKeysRequest
-	30,  // 86: githeft.v1.Githeft.RenameSshKey:input_type -> githeft.v1.RenameSshKeyRequest
-	31,  // 87: githeft.v1.Githeft.DeleteSshKey:input_type -> githeft.v1.DeleteSshKeyRequest
-	33,  // 88: githeft.v1.Githeft.ListHostKeys:input_type -> githeft.v1.ListHostKeysRequest
-	36,  // 89: githeft.v1.Githeft.TestRemote:input_type -> githeft.v1.TestRemoteRequest
-	38,  // 90: githeft.v1.Githeft.ForgetHostKey:input_type -> githeft.v1.ForgetHostKeyRequest
-	43,  // 91: githeft.v1.Githeft.ListNotes:input_type -> githeft.v1.ListNotesRequest
-	58,  // 92: githeft.v1.Githeft.GetNote:input_type -> githeft.v1.GetNoteRequest
-	59,  // 93: githeft.v1.Githeft.SaveNote:input_type -> githeft.v1.SaveNoteRequest
-	86,  // 94: githeft.v1.Githeft.RenameNote:input_type -> githeft.v1.RenameNoteRequest
-	88,  // 95: githeft.v1.Githeft.DeleteNote:input_type -> githeft.v1.DeleteNoteRequest
-	90,  // 96: githeft.v1.Githeft.MoveNotes:input_type -> githeft.v1.MoveNotesRequest
-	105, // 97: githeft.v1.Githeft.CreateFolder:input_type -> githeft.v1.CreateFolderRequest
-	92,  // 98: githeft.v1.Githeft.RenameFolder:input_type -> githeft.v1.RenameFolderRequest
-	94,  // 99: githeft.v1.Githeft.DeleteFolder:input_type -> githeft.v1.DeleteFolderRequest
-	49,  // 100: githeft.v1.Githeft.GetFolderSettings:input_type -> githeft.v1.GetFolderSettingsRequest
-	57,  // 101: githeft.v1.Githeft.SetFolderSettings:input_type -> githeft.v1.SetFolderSettingsRequest
-	51,  // 102: githeft.v1.Githeft.GetSettingsFile:input_type -> githeft.v1.GetSettingsFileRequest
-	53,  // 103: githeft.v1.Githeft.CheckSettingsFile:input_type -> githeft.v1.CheckSettingsFileRequest
-	52,  // 104: githeft.v1.Githeft.SaveSettingsFile:input_type -> githeft.v1.SaveSettingsFileRequest
-	107, // 105: githeft.v1.Githeft.ListTags:input_type -> githeft.v1.ListTagsRequest
-	110, // 106: githeft.v1.Githeft.RenameTag:input_type -> githeft.v1.RenameTagRequest
-	112, // 107: githeft.v1.Githeft.DeleteTag:input_type -> githeft.v1.DeleteTagRequest
-	114, // 108: githeft.v1.Githeft.SetTagColor:input_type -> githeft.v1.SetTagColorRequest
-	60,  // 109: githeft.v1.Githeft.UpdateNoteMeta:input_type -> githeft.v1.UpdateNoteMetaRequest
-	116, // 110: githeft.v1.Githeft.CompareNotes:input_type -> githeft.v1.CompareNotesRequest
-	119, // 111: githeft.v1.Githeft.ResolveConflict:input_type -> githeft.v1.ResolveConflictRequest
-	96,  // 112: githeft.v1.Githeft.ListTrash:input_type -> githeft.v1.ListTrashRequest
-	99,  // 113: githeft.v1.Githeft.RestoreTrash:input_type -> githeft.v1.RestoreTrashRequest
-	101, // 114: githeft.v1.Githeft.DeleteTrash:input_type -> githeft.v1.DeleteTrashRequest
-	121, // 115: githeft.v1.Githeft.ImportKeep:input_type -> githeft.v1.ImportKeepRequest
-	61,  // 116: githeft.v1.Githeft.AddAttachment:input_type -> githeft.v1.AddAttachmentRequest
-	63,  // 117: githeft.v1.Githeft.GetFile:input_type -> githeft.v1.GetFileRequest
-	65,  // 118: githeft.v1.Githeft.SaveFile:input_type -> githeft.v1.SaveFileRequest
-	103, // 119: githeft.v1.Githeft.ExportZip:input_type -> githeft.v1.ExportZipRequest
-	67,  // 120: githeft.v1.Githeft.ResolveLink:input_type -> githeft.v1.ResolveLinkRequest
-	69,  // 121: githeft.v1.Githeft.GetBacklinks:input_type -> githeft.v1.GetBacklinksRequest
-	123, // 122: githeft.v1.Githeft.GetLinkPreview:input_type -> githeft.v1.GetLinkPreviewRequest
-	125, // 123: githeft.v1.Githeft.TakeShare:input_type -> githeft.v1.TakeShareRequest
-	73,  // 124: githeft.v1.Githeft.HostInfo:input_type -> githeft.v1.HostInfoRequest
-	75,  // 125: githeft.v1.Githeft.HostLoginStart:input_type -> githeft.v1.HostLoginStartRequest
-	77,  // 126: githeft.v1.Githeft.HostLoginPoll:input_type -> githeft.v1.HostLoginPollRequest
-	79,  // 127: githeft.v1.Githeft.HostListRepos:input_type -> githeft.v1.HostListReposRequest
-	81,  // 128: githeft.v1.Githeft.HostCreateRepo:input_type -> githeft.v1.HostCreateRepoRequest
-	82,  // 129: githeft.v1.Githeft.HostAddDeployKey:input_type -> githeft.v1.HostAddDeployKeyRequest
-	127, // 130: githeft.v1.Githeft.Sync:input_type -> githeft.v1.SyncRequest
-	130, // 131: githeft.v1.Githeft.GetSyncStatus:input_type -> githeft.v1.GetSyncStatusRequest
-	128, // 132: githeft.v1.Githeft.SyncAll:input_type -> githeft.v1.SyncAllRequest
-	132, // 133: githeft.v1.Githeft.ExportSettings:input_type -> githeft.v1.ExportSettingsRequest
-	134, // 134: githeft.v1.Githeft.ImportSettings:input_type -> githeft.v1.ImportSettingsRequest
-	138, // 135: githeft.v1.Githeft.ListCommits:input_type -> githeft.v1.ListCommitsRequest
-	141, // 136: githeft.v1.Githeft.GetCommit:input_type -> githeft.v1.GetCommitRequest
-	143, // 137: githeft.v1.Githeft.GetFileDiff:input_type -> githeft.v1.GetFileDiffRequest
-	146, // 138: githeft.v1.Githeft.Checkout:input_type -> githeft.v1.CheckoutRequest
-	148, // 139: githeft.v1.Githeft.Restore:input_type -> githeft.v1.RestoreRequest
-	150, // 140: githeft.v1.Githeft.ListBranches:input_type -> githeft.v1.ListBranchesRequest
-	153, // 141: githeft.v1.Githeft.SwitchBranch:input_type -> githeft.v1.SwitchBranchRequest
-	155, // 142: githeft.v1.Githeft.MergeBranch:input_type -> githeft.v1.MergeBranchRequest
-	157, // 143: githeft.v1.Githeft.DeleteBranch:input_type -> githeft.v1.DeleteBranchRequest
-	19,  // 144: githeft.v1.Githeft.ListNotebooks:output_type -> githeft.v1.ListNotebooksResponse
-	16,  // 145: githeft.v1.Githeft.CreateNotebook:output_type -> githeft.v1.Notebook
-	16,  // 146: githeft.v1.Githeft.UpdateNotebook:output_type -> githeft.v1.Notebook
-	23,  // 147: githeft.v1.Githeft.DeleteNotebook:output_type -> githeft.v1.DeleteNotebookResponse
-	24,  // 148: githeft.v1.Githeft.GenerateSshKey:output_type -> githeft.v1.SshKey
-	24,  // 149: githeft.v1.Githeft.ImportSshKey:output_type -> githeft.v1.SshKey
-	24,  // 150: githeft.v1.Githeft.GetSshKey:output_type -> githeft.v1.SshKey
-	29,  // 151: githeft.v1.Githeft.ListSshKeys:output_type -> githeft.v1.ListSshKeysResponse
-	24,  // 152: githeft.v1.Githeft.RenameSshKey:output_type -> githeft.v1.SshKey
-	32,  // 153: githeft.v1.Githeft.DeleteSshKey:output_type -> githeft.v1.DeleteSshKeyResponse
-	35,  // 154: githeft.v1.Githeft.ListHostKeys:output_type -> githeft.v1.ListHostKeysResponse
-	37,  // 155: githeft.v1.Githeft.TestRemote:output_type -> githeft.v1.TestRemoteResponse
-	39,  // 156: githeft.v1.Githeft.ForgetHostKey:output_type -> githeft.v1.ForgetHostKeyResponse
-	44,  // 157: githeft.v1.Githeft.ListNotes:output_type -> githeft.v1.ListNotesResponse
-	46,  // 158: githeft.v1.Githeft.GetNote:output_type -> githeft.v1.Note
-	85,  // 159: githeft.v1.Githeft.SaveNote:output_type -> githeft.v1.SaveNoteResponse
-	87,  // 160: githeft.v1.Githeft.RenameNote:output_type -> githeft.v1.RenameNoteResponse
-	89,  // 161: githeft.v1.Githeft.DeleteNote:output_type -> githeft.v1.DeleteNoteResponse
-	91,  // 162: githeft.v1.Githeft.MoveNotes:output_type -> githeft.v1.MoveNotesResponse
-	106, // 163: githeft.v1.Githeft.CreateFolder:output_type -> githeft.v1.CreateFolderResponse
-	93,  // 164: githeft.v1.Githeft.RenameFolder:output_type -> githeft.v1.RenameFolderResponse
-	95,  // 165: githeft.v1.Githeft.DeleteFolder:output_type -> githeft.v1.DeleteFolderResponse
-	50,  // 166: githeft.v1.Githeft.GetFolderSettings:output_type -> githeft.v1.GetFolderSettingsResponse
-	50,  // 167: githeft.v1.Githeft.SetFolderSettings:output_type -> githeft.v1.GetFolderSettingsResponse
-	54,  // 168: githeft.v1.Githeft.GetSettingsFile:output_type -> githeft.v1.SettingsFile
-	54,  // 169: githeft.v1.Githeft.CheckSettingsFile:output_type -> githeft.v1.SettingsFile
-	54,  // 170: githeft.v1.Githeft.SaveSettingsFile:output_type -> githeft.v1.SettingsFile
-	109, // 171: githeft.v1.Githeft.ListTags:output_type -> githeft.v1.ListTagsResponse
-	111, // 172: githeft.v1.Githeft.RenameTag:output_type -> githeft.v1.RenameTagResponse
-	113, // 173: githeft.v1.Githeft.DeleteTag:output_type -> githeft.v1.DeleteTagResponse
-	115, // 174: githeft.v1.Githeft.SetTagColor:output_type -> githeft.v1.SetTagColorResponse
-	46,  // 175: githeft.v1.Githeft.UpdateNoteMeta:output_type -> githeft.v1.Note
-	117, // 176: githeft.v1.Githeft.CompareNotes:output_type -> githeft.v1.CompareNotesResponse
-	46,  // 177: githeft.v1.Githeft.ResolveConflict:output_type -> githeft.v1.Note
-	98,  // 178: githeft.v1.Githeft.ListTrash:output_type -> githeft.v1.ListTrashResponse
-	100, // 179: githeft.v1.Githeft.RestoreTrash:output_type -> githeft.v1.RestoreTrashResponse
-	102, // 180: githeft.v1.Githeft.DeleteTrash:output_type -> githeft.v1.DeleteTrashResponse
-	122, // 181: githeft.v1.Githeft.ImportKeep:output_type -> githeft.v1.ImportKeepResponse
-	62,  // 182: githeft.v1.Githeft.AddAttachment:output_type -> githeft.v1.AddAttachmentResponse
-	64,  // 183: githeft.v1.Githeft.GetFile:output_type -> githeft.v1.GetFileResponse
-	66,  // 184: githeft.v1.Githeft.SaveFile:output_type -> githeft.v1.SaveFileResponse
-	104, // 185: githeft.v1.Githeft.ExportZip:output_type -> githeft.v1.ExportZipResponse
-	68,  // 186: githeft.v1.Githeft.ResolveLink:output_type -> githeft.v1.ResolveLinkResponse
-	70,  // 187: githeft.v1.Githeft.GetBacklinks:output_type -> githeft.v1.GetBacklinksResponse
-	124, // 188: githeft.v1.Githeft.GetLinkPreview:output_type -> githeft.v1.LinkPreview
-	126, // 189: githeft.v1.Githeft.TakeShare:output_type -> githeft.v1.TakeShareResponse
-	74,  // 190: githeft.v1.Githeft.HostInfo:output_type -> githeft.v1.HostInfoResponse
-	76,  // 191: githeft.v1.Githeft.HostLoginStart:output_type -> githeft.v1.HostLoginStartResponse
-	78,  // 192: githeft.v1.Githeft.HostLoginPoll:output_type -> githeft.v1.HostLoginPollResponse
-	80,  // 193: githeft.v1.Githeft.HostListRepos:output_type -> githeft.v1.HostListReposResponse
-	72,  // 194: githeft.v1.Githeft.HostCreateRepo:output_type -> githeft.v1.HostRepo
-	83,  // 195: githeft.v1.Githeft.HostAddDeployKey:output_type -> githeft.v1.HostAddDeployKeyResponse
-	131, // 196: githeft.v1.Githeft.Sync:output_type -> githeft.v1.SyncStatus
-	131, // 197: githeft.v1.Githeft.GetSyncStatus:output_type -> githeft.v1.SyncStatus
-	129, // 198: githeft.v1.Githeft.SyncAll:output_type -> githeft.v1.SyncAllResponse
-	133, // 199: githeft.v1.Githeft.ExportSettings:output_type -> githeft.v1.ExportSettingsResponse
-	136, // 200: githeft.v1.Githeft.ImportSettings:output_type -> githeft.v1.ImportSettingsResponse
-	139, // 201: githeft.v1.Githeft.ListCommits:output_type -> githeft.v1.ListCommitsResponse
-	142, // 202: githeft.v1.Githeft.GetCommit:output_type -> githeft.v1.GetCommitResponse
-	145, // 203: githeft.v1.Githeft.GetFileDiff:output_type -> githeft.v1.GetFileDiffResponse
-	147, // 204: githeft.v1.Githeft.Checkout:output_type -> githeft.v1.CheckoutResponse
-	149, // 205: githeft.v1.Githeft.Restore:output_type -> githeft.v1.RestoreResponse
-	152, // 206: githeft.v1.Githeft.ListBranches:output_type -> githeft.v1.ListBranchesResponse
-	154, // 207: githeft.v1.Githeft.SwitchBranch:output_type -> githeft.v1.SwitchBranchResponse
-	156, // 208: githeft.v1.Githeft.MergeBranch:output_type -> githeft.v1.MergeBranchResponse
-	158, // 209: githeft.v1.Githeft.DeleteBranch:output_type -> githeft.v1.DeleteBranchResponse
-	144, // [144:210] is the sub-list for method output_type
-	78,  // [78:144] is the sub-list for method input_type
-	78,  // [78:78] is the sub-list for extension type_name
-	78,  // [78:78] is the sub-list for extension extendee
-	0,   // [0:78] is the sub-list for field type_name
+	139, // 59: githeft.v1.SyncStatus.checked_out:type_name -> githeft.v1.Commit
+	142, // 60: githeft.v1.SyncPreview.pending:type_name -> githeft.v1.FileChange
+	139, // 61: githeft.v1.SyncPreview.outgoing:type_name -> githeft.v1.Commit
+	139, // 62: githeft.v1.SyncPreview.incoming:type_name -> githeft.v1.Commit
+	163, // 63: githeft.v1.ExportSettingsRequest.app:type_name -> githeft.v1.ExportSettingsRequest.AppEntry
+	11,  // 64: githeft.v1.ImportedNotebook.result:type_name -> githeft.v1.ImportResult
+	137, // 65: githeft.v1.ImportSettingsResponse.notebooks:type_name -> githeft.v1.ImportedNotebook
+	164, // 66: githeft.v1.ImportSettingsResponse.app:type_name -> githeft.v1.ImportSettingsResponse.AppEntry
+	15,  // 67: githeft.v1.Commit.author:type_name -> githeft.v1.Author
+	139, // 68: githeft.v1.ListCommitsResponse.commits:type_name -> githeft.v1.Commit
+	12,  // 69: githeft.v1.FileChange.type:type_name -> githeft.v1.ChangeType
+	139, // 70: githeft.v1.GetCommitResponse.commit:type_name -> githeft.v1.Commit
+	142, // 71: githeft.v1.GetCommitResponse.files:type_name -> githeft.v1.FileChange
+	13,  // 72: githeft.v1.DiffLine.kind:type_name -> githeft.v1.DiffLineKind
+	142, // 73: githeft.v1.GetFileDiffResponse.change:type_name -> githeft.v1.FileChange
+	146, // 74: githeft.v1.GetFileDiffResponse.lines:type_name -> githeft.v1.DiffLine
+	131, // 75: githeft.v1.CheckoutResponse.status:type_name -> githeft.v1.SyncStatus
+	139, // 76: githeft.v1.Branch.tip:type_name -> githeft.v1.Commit
+	153, // 77: githeft.v1.ListBranchesResponse.branches:type_name -> githeft.v1.Branch
+	131, // 78: githeft.v1.SwitchBranchResponse.status:type_name -> githeft.v1.SyncStatus
+	131, // 79: githeft.v1.MergeBranchResponse.status:type_name -> githeft.v1.SyncStatus
+	131, // 80: githeft.v1.SyncAllResponse.StatusesEntry.value:type_name -> githeft.v1.SyncStatus
+	18,  // 81: githeft.v1.Githeft.ListNotebooks:input_type -> githeft.v1.ListNotebooksRequest
+	20,  // 82: githeft.v1.Githeft.CreateNotebook:input_type -> githeft.v1.CreateNotebookRequest
+	21,  // 83: githeft.v1.Githeft.UpdateNotebook:input_type -> githeft.v1.UpdateNotebookRequest
+	22,  // 84: githeft.v1.Githeft.DeleteNotebook:input_type -> githeft.v1.DeleteNotebookRequest
+	25,  // 85: githeft.v1.Githeft.GenerateSshKey:input_type -> githeft.v1.GenerateSshKeyRequest
+	26,  // 86: githeft.v1.Githeft.ImportSshKey:input_type -> githeft.v1.ImportSshKeyRequest
+	27,  // 87: githeft.v1.Githeft.GetSshKey:input_type -> githeft.v1.GetSshKeyRequest
+	28,  // 88: githeft.v1.Githeft.ListSshKeys:input_type -> githeft.v1.ListSshKeysRequest
+	30,  // 89: githeft.v1.Githeft.RenameSshKey:input_type -> githeft.v1.RenameSshKeyRequest
+	31,  // 90: githeft.v1.Githeft.DeleteSshKey:input_type -> githeft.v1.DeleteSshKeyRequest
+	33,  // 91: githeft.v1.Githeft.ListHostKeys:input_type -> githeft.v1.ListHostKeysRequest
+	36,  // 92: githeft.v1.Githeft.TestRemote:input_type -> githeft.v1.TestRemoteRequest
+	38,  // 93: githeft.v1.Githeft.ForgetHostKey:input_type -> githeft.v1.ForgetHostKeyRequest
+	43,  // 94: githeft.v1.Githeft.ListNotes:input_type -> githeft.v1.ListNotesRequest
+	58,  // 95: githeft.v1.Githeft.GetNote:input_type -> githeft.v1.GetNoteRequest
+	59,  // 96: githeft.v1.Githeft.SaveNote:input_type -> githeft.v1.SaveNoteRequest
+	86,  // 97: githeft.v1.Githeft.RenameNote:input_type -> githeft.v1.RenameNoteRequest
+	88,  // 98: githeft.v1.Githeft.DeleteNote:input_type -> githeft.v1.DeleteNoteRequest
+	90,  // 99: githeft.v1.Githeft.MoveNotes:input_type -> githeft.v1.MoveNotesRequest
+	105, // 100: githeft.v1.Githeft.CreateFolder:input_type -> githeft.v1.CreateFolderRequest
+	92,  // 101: githeft.v1.Githeft.RenameFolder:input_type -> githeft.v1.RenameFolderRequest
+	94,  // 102: githeft.v1.Githeft.DeleteFolder:input_type -> githeft.v1.DeleteFolderRequest
+	49,  // 103: githeft.v1.Githeft.GetFolderSettings:input_type -> githeft.v1.GetFolderSettingsRequest
+	57,  // 104: githeft.v1.Githeft.SetFolderSettings:input_type -> githeft.v1.SetFolderSettingsRequest
+	51,  // 105: githeft.v1.Githeft.GetSettingsFile:input_type -> githeft.v1.GetSettingsFileRequest
+	53,  // 106: githeft.v1.Githeft.CheckSettingsFile:input_type -> githeft.v1.CheckSettingsFileRequest
+	52,  // 107: githeft.v1.Githeft.SaveSettingsFile:input_type -> githeft.v1.SaveSettingsFileRequest
+	107, // 108: githeft.v1.Githeft.ListTags:input_type -> githeft.v1.ListTagsRequest
+	110, // 109: githeft.v1.Githeft.RenameTag:input_type -> githeft.v1.RenameTagRequest
+	112, // 110: githeft.v1.Githeft.DeleteTag:input_type -> githeft.v1.DeleteTagRequest
+	114, // 111: githeft.v1.Githeft.SetTagColor:input_type -> githeft.v1.SetTagColorRequest
+	60,  // 112: githeft.v1.Githeft.UpdateNoteMeta:input_type -> githeft.v1.UpdateNoteMetaRequest
+	116, // 113: githeft.v1.Githeft.CompareNotes:input_type -> githeft.v1.CompareNotesRequest
+	119, // 114: githeft.v1.Githeft.ResolveConflict:input_type -> githeft.v1.ResolveConflictRequest
+	96,  // 115: githeft.v1.Githeft.ListTrash:input_type -> githeft.v1.ListTrashRequest
+	99,  // 116: githeft.v1.Githeft.RestoreTrash:input_type -> githeft.v1.RestoreTrashRequest
+	101, // 117: githeft.v1.Githeft.DeleteTrash:input_type -> githeft.v1.DeleteTrashRequest
+	121, // 118: githeft.v1.Githeft.ImportKeep:input_type -> githeft.v1.ImportKeepRequest
+	61,  // 119: githeft.v1.Githeft.AddAttachment:input_type -> githeft.v1.AddAttachmentRequest
+	63,  // 120: githeft.v1.Githeft.GetFile:input_type -> githeft.v1.GetFileRequest
+	65,  // 121: githeft.v1.Githeft.SaveFile:input_type -> githeft.v1.SaveFileRequest
+	103, // 122: githeft.v1.Githeft.ExportZip:input_type -> githeft.v1.ExportZipRequest
+	67,  // 123: githeft.v1.Githeft.ResolveLink:input_type -> githeft.v1.ResolveLinkRequest
+	69,  // 124: githeft.v1.Githeft.GetBacklinks:input_type -> githeft.v1.GetBacklinksRequest
+	123, // 125: githeft.v1.Githeft.GetLinkPreview:input_type -> githeft.v1.GetLinkPreviewRequest
+	125, // 126: githeft.v1.Githeft.TakeShare:input_type -> githeft.v1.TakeShareRequest
+	73,  // 127: githeft.v1.Githeft.HostInfo:input_type -> githeft.v1.HostInfoRequest
+	75,  // 128: githeft.v1.Githeft.HostLoginStart:input_type -> githeft.v1.HostLoginStartRequest
+	77,  // 129: githeft.v1.Githeft.HostLoginPoll:input_type -> githeft.v1.HostLoginPollRequest
+	79,  // 130: githeft.v1.Githeft.HostListRepos:input_type -> githeft.v1.HostListReposRequest
+	81,  // 131: githeft.v1.Githeft.HostCreateRepo:input_type -> githeft.v1.HostCreateRepoRequest
+	82,  // 132: githeft.v1.Githeft.HostAddDeployKey:input_type -> githeft.v1.HostAddDeployKeyRequest
+	127, // 133: githeft.v1.Githeft.Sync:input_type -> githeft.v1.SyncRequest
+	130, // 134: githeft.v1.Githeft.GetSyncStatus:input_type -> githeft.v1.GetSyncStatusRequest
+	132, // 135: githeft.v1.Githeft.GetSyncPreview:input_type -> githeft.v1.GetSyncPreviewRequest
+	128, // 136: githeft.v1.Githeft.SyncAll:input_type -> githeft.v1.SyncAllRequest
+	134, // 137: githeft.v1.Githeft.ExportSettings:input_type -> githeft.v1.ExportSettingsRequest
+	136, // 138: githeft.v1.Githeft.ImportSettings:input_type -> githeft.v1.ImportSettingsRequest
+	140, // 139: githeft.v1.Githeft.ListCommits:input_type -> githeft.v1.ListCommitsRequest
+	143, // 140: githeft.v1.Githeft.GetCommit:input_type -> githeft.v1.GetCommitRequest
+	145, // 141: githeft.v1.Githeft.GetFileDiff:input_type -> githeft.v1.GetFileDiffRequest
+	148, // 142: githeft.v1.Githeft.Checkout:input_type -> githeft.v1.CheckoutRequest
+	150, // 143: githeft.v1.Githeft.Restore:input_type -> githeft.v1.RestoreRequest
+	152, // 144: githeft.v1.Githeft.ListBranches:input_type -> githeft.v1.ListBranchesRequest
+	155, // 145: githeft.v1.Githeft.SwitchBranch:input_type -> githeft.v1.SwitchBranchRequest
+	157, // 146: githeft.v1.Githeft.MergeBranch:input_type -> githeft.v1.MergeBranchRequest
+	159, // 147: githeft.v1.Githeft.DeleteBranch:input_type -> githeft.v1.DeleteBranchRequest
+	19,  // 148: githeft.v1.Githeft.ListNotebooks:output_type -> githeft.v1.ListNotebooksResponse
+	16,  // 149: githeft.v1.Githeft.CreateNotebook:output_type -> githeft.v1.Notebook
+	16,  // 150: githeft.v1.Githeft.UpdateNotebook:output_type -> githeft.v1.Notebook
+	23,  // 151: githeft.v1.Githeft.DeleteNotebook:output_type -> githeft.v1.DeleteNotebookResponse
+	24,  // 152: githeft.v1.Githeft.GenerateSshKey:output_type -> githeft.v1.SshKey
+	24,  // 153: githeft.v1.Githeft.ImportSshKey:output_type -> githeft.v1.SshKey
+	24,  // 154: githeft.v1.Githeft.GetSshKey:output_type -> githeft.v1.SshKey
+	29,  // 155: githeft.v1.Githeft.ListSshKeys:output_type -> githeft.v1.ListSshKeysResponse
+	24,  // 156: githeft.v1.Githeft.RenameSshKey:output_type -> githeft.v1.SshKey
+	32,  // 157: githeft.v1.Githeft.DeleteSshKey:output_type -> githeft.v1.DeleteSshKeyResponse
+	35,  // 158: githeft.v1.Githeft.ListHostKeys:output_type -> githeft.v1.ListHostKeysResponse
+	37,  // 159: githeft.v1.Githeft.TestRemote:output_type -> githeft.v1.TestRemoteResponse
+	39,  // 160: githeft.v1.Githeft.ForgetHostKey:output_type -> githeft.v1.ForgetHostKeyResponse
+	44,  // 161: githeft.v1.Githeft.ListNotes:output_type -> githeft.v1.ListNotesResponse
+	46,  // 162: githeft.v1.Githeft.GetNote:output_type -> githeft.v1.Note
+	85,  // 163: githeft.v1.Githeft.SaveNote:output_type -> githeft.v1.SaveNoteResponse
+	87,  // 164: githeft.v1.Githeft.RenameNote:output_type -> githeft.v1.RenameNoteResponse
+	89,  // 165: githeft.v1.Githeft.DeleteNote:output_type -> githeft.v1.DeleteNoteResponse
+	91,  // 166: githeft.v1.Githeft.MoveNotes:output_type -> githeft.v1.MoveNotesResponse
+	106, // 167: githeft.v1.Githeft.CreateFolder:output_type -> githeft.v1.CreateFolderResponse
+	93,  // 168: githeft.v1.Githeft.RenameFolder:output_type -> githeft.v1.RenameFolderResponse
+	95,  // 169: githeft.v1.Githeft.DeleteFolder:output_type -> githeft.v1.DeleteFolderResponse
+	50,  // 170: githeft.v1.Githeft.GetFolderSettings:output_type -> githeft.v1.GetFolderSettingsResponse
+	50,  // 171: githeft.v1.Githeft.SetFolderSettings:output_type -> githeft.v1.GetFolderSettingsResponse
+	54,  // 172: githeft.v1.Githeft.GetSettingsFile:output_type -> githeft.v1.SettingsFile
+	54,  // 173: githeft.v1.Githeft.CheckSettingsFile:output_type -> githeft.v1.SettingsFile
+	54,  // 174: githeft.v1.Githeft.SaveSettingsFile:output_type -> githeft.v1.SettingsFile
+	109, // 175: githeft.v1.Githeft.ListTags:output_type -> githeft.v1.ListTagsResponse
+	111, // 176: githeft.v1.Githeft.RenameTag:output_type -> githeft.v1.RenameTagResponse
+	113, // 177: githeft.v1.Githeft.DeleteTag:output_type -> githeft.v1.DeleteTagResponse
+	115, // 178: githeft.v1.Githeft.SetTagColor:output_type -> githeft.v1.SetTagColorResponse
+	46,  // 179: githeft.v1.Githeft.UpdateNoteMeta:output_type -> githeft.v1.Note
+	117, // 180: githeft.v1.Githeft.CompareNotes:output_type -> githeft.v1.CompareNotesResponse
+	46,  // 181: githeft.v1.Githeft.ResolveConflict:output_type -> githeft.v1.Note
+	98,  // 182: githeft.v1.Githeft.ListTrash:output_type -> githeft.v1.ListTrashResponse
+	100, // 183: githeft.v1.Githeft.RestoreTrash:output_type -> githeft.v1.RestoreTrashResponse
+	102, // 184: githeft.v1.Githeft.DeleteTrash:output_type -> githeft.v1.DeleteTrashResponse
+	122, // 185: githeft.v1.Githeft.ImportKeep:output_type -> githeft.v1.ImportKeepResponse
+	62,  // 186: githeft.v1.Githeft.AddAttachment:output_type -> githeft.v1.AddAttachmentResponse
+	64,  // 187: githeft.v1.Githeft.GetFile:output_type -> githeft.v1.GetFileResponse
+	66,  // 188: githeft.v1.Githeft.SaveFile:output_type -> githeft.v1.SaveFileResponse
+	104, // 189: githeft.v1.Githeft.ExportZip:output_type -> githeft.v1.ExportZipResponse
+	68,  // 190: githeft.v1.Githeft.ResolveLink:output_type -> githeft.v1.ResolveLinkResponse
+	70,  // 191: githeft.v1.Githeft.GetBacklinks:output_type -> githeft.v1.GetBacklinksResponse
+	124, // 192: githeft.v1.Githeft.GetLinkPreview:output_type -> githeft.v1.LinkPreview
+	126, // 193: githeft.v1.Githeft.TakeShare:output_type -> githeft.v1.TakeShareResponse
+	74,  // 194: githeft.v1.Githeft.HostInfo:output_type -> githeft.v1.HostInfoResponse
+	76,  // 195: githeft.v1.Githeft.HostLoginStart:output_type -> githeft.v1.HostLoginStartResponse
+	78,  // 196: githeft.v1.Githeft.HostLoginPoll:output_type -> githeft.v1.HostLoginPollResponse
+	80,  // 197: githeft.v1.Githeft.HostListRepos:output_type -> githeft.v1.HostListReposResponse
+	72,  // 198: githeft.v1.Githeft.HostCreateRepo:output_type -> githeft.v1.HostRepo
+	83,  // 199: githeft.v1.Githeft.HostAddDeployKey:output_type -> githeft.v1.HostAddDeployKeyResponse
+	131, // 200: githeft.v1.Githeft.Sync:output_type -> githeft.v1.SyncStatus
+	131, // 201: githeft.v1.Githeft.GetSyncStatus:output_type -> githeft.v1.SyncStatus
+	133, // 202: githeft.v1.Githeft.GetSyncPreview:output_type -> githeft.v1.SyncPreview
+	129, // 203: githeft.v1.Githeft.SyncAll:output_type -> githeft.v1.SyncAllResponse
+	135, // 204: githeft.v1.Githeft.ExportSettings:output_type -> githeft.v1.ExportSettingsResponse
+	138, // 205: githeft.v1.Githeft.ImportSettings:output_type -> githeft.v1.ImportSettingsResponse
+	141, // 206: githeft.v1.Githeft.ListCommits:output_type -> githeft.v1.ListCommitsResponse
+	144, // 207: githeft.v1.Githeft.GetCommit:output_type -> githeft.v1.GetCommitResponse
+	147, // 208: githeft.v1.Githeft.GetFileDiff:output_type -> githeft.v1.GetFileDiffResponse
+	149, // 209: githeft.v1.Githeft.Checkout:output_type -> githeft.v1.CheckoutResponse
+	151, // 210: githeft.v1.Githeft.Restore:output_type -> githeft.v1.RestoreResponse
+	154, // 211: githeft.v1.Githeft.ListBranches:output_type -> githeft.v1.ListBranchesResponse
+	156, // 212: githeft.v1.Githeft.SwitchBranch:output_type -> githeft.v1.SwitchBranchResponse
+	158, // 213: githeft.v1.Githeft.MergeBranch:output_type -> githeft.v1.MergeBranchResponse
+	160, // 214: githeft.v1.Githeft.DeleteBranch:output_type -> githeft.v1.DeleteBranchResponse
+	148, // [148:215] is the sub-list for method output_type
+	81,  // [81:148] is the sub-list for method input_type
+	81,  // [81:81] is the sub-list for extension type_name
+	81,  // [81:81] is the sub-list for extension extendee
+	0,   // [0:81] is the sub-list for field type_name
 }
 
 func init() { file_githeft_v1_githeft_proto_init() }
@@ -11123,7 +11298,7 @@ func file_githeft_v1_githeft_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_githeft_v1_githeft_proto_rawDesc), len(file_githeft_v1_githeft_proto_rawDesc)),
 			NumEnums:      14,
-			NumMessages:   149,
+			NumMessages:   151,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -121,6 +121,9 @@ service Githeft {
   // Sync: commit, fetch, merge and push.
   rpc Sync(SyncRequest) returns (SyncStatus);
   rpc GetSyncStatus(GetSyncStatusRequest) returns (SyncStatus);
+  // What a sync would send and bring in, after fetching the remote when
+  // asked to.
+  rpc GetSyncPreview(GetSyncPreviewRequest) returns (SyncPreview);
   // Syncs every notebook that has automatic sync on, as the background job
   // does.
   rpc SyncAll(SyncAllRequest) returns (SyncAllResponse);
@@ -1199,6 +1202,30 @@ message SyncStatus {
   Commit checked_out = 8;
   // The branch the notebook shows and syncs.
   string branch = 9;
+  // Commits of the remote, as last fetched, not here yet.
+  int32 behind = 10;
+}
+
+message GetSyncPreviewRequest {
+  string notebook_id = 1;
+  // Fetch the remote first, to see what it has now.
+  bool fetch = 2;
+}
+
+message SyncPreview {
+  // Files changed and not committed yet, sorted by path; without line
+  // counts.
+  repeated FileChange pending = 1;
+  // Commits made here and not on the remote yet, newest first.
+  repeated Commit outgoing = 2;
+  // Commits of the remote, as last fetched, not here yet, newest first.
+  repeated Commit incoming = 3;
+  // More commits than listed.
+  bool more_outgoing = 4;
+  bool more_incoming = 5;
+  // Why fetching failed, e.g. when offline; the commits coming in are the
+  // ones of the last fetch then.
+  string fetch_error = 6;
 }
 
 message ExportSettingsRequest {

@@ -50,6 +50,7 @@ func (b *book) fill(st *v1.SyncStatus, nb config.Notebook) *v1.SyncStatus {
 	}
 	if nb.Remote != nil {
 		st.Ahead = int32(b.repo.Ahead())
+		st.Behind = int32(b.repo.Behind())
 	}
 	return st
 }
@@ -104,6 +105,46 @@ func (s *Service) GetSyncStatus(ctx context.Context, req *connect.Request[v1.Get
 		return nil, err
 	}
 	return ok(b.fill(b.currentStatus(), nb))
+}
+
+// GetSyncPreview tells what a sync would send and bring in. A failed fetch
+// is reported with what the last fetch saw.
+func (s *Service) GetSyncPreview(ctx context.Context, req *connect.Request[v1.GetSyncPreviewRequest]) (*connect.Response[v1.SyncPreview], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.SyncPreview{}
+	if req.Msg.Fetch && nb.Remote != nil && !b.repo.Detached() {
+		remote, err := s.remote(nb.Remote)
+		if err == nil {
+			ctx, cancel := context.WithTimeout(ctx, time.Minute)
+			err = b.repo.Fetch(ctx, remote)
+			cancel()
+		}
+		if err != nil {
+			res.FetchError = gitError(err).Error()
+		}
+	}
+	out, err := b.repo.Outlook(200)
+	if err != nil {
+		return nil, err
+	}
+	for _, ch := range out.Pending {
+		res.Pending = append(res.Pending, &v1.FileChange{Path: ch.Path, Type: changeTypes[ch.Kind]})
+	}
+	if nb.Remote == nil {
+		// Commits have nowhere to go.
+		return ok(res)
+	}
+	for _, c := range out.Outgoing {
+		res.Outgoing = append(res.Outgoing, commitToProto(c, nb))
+	}
+	for _, c := range out.Incoming {
+		res.Incoming = append(res.Incoming, commitToProto(c, nb))
+	}
+	res.MoreOutgoing, res.MoreIncoming = out.MoreOutgoing, out.MoreIncoming
+	return ok(res)
 }
 
 // SyncAll syncs every notebook with a remote and automatic sync, one after

@@ -146,6 +146,8 @@ const (
 	GitheftSyncProcedure = "/githeft.v1.Githeft/Sync"
 	// GitheftGetSyncStatusProcedure is the fully-qualified name of the Githeft's GetSyncStatus RPC.
 	GitheftGetSyncStatusProcedure = "/githeft.v1.Githeft/GetSyncStatus"
+	// GitheftGetSyncPreviewProcedure is the fully-qualified name of the Githeft's GetSyncPreview RPC.
+	GitheftGetSyncPreviewProcedure = "/githeft.v1.Githeft/GetSyncPreview"
 	// GitheftSyncAllProcedure is the fully-qualified name of the Githeft's SyncAll RPC.
 	GitheftSyncAllProcedure = "/githeft.v1.Githeft/SyncAll"
 	// GitheftExportSettingsProcedure is the fully-qualified name of the Githeft's ExportSettings RPC.
@@ -278,6 +280,9 @@ type GitheftClient interface {
 	// Sync: commit, fetch, merge and push.
 	Sync(context.Context, *connect.Request[v1.SyncRequest]) (*connect.Response[v1.SyncStatus], error)
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.SyncStatus], error)
+	// What a sync would send and bring in, after fetching the remote when
+	// asked to.
+	GetSyncPreview(context.Context, *connect.Request[v1.GetSyncPreviewRequest]) (*connect.Response[v1.SyncPreview], error)
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
@@ -646,6 +651,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("GetSyncStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		getSyncPreview: connect.NewClient[v1.GetSyncPreviewRequest, v1.SyncPreview](
+			httpClient,
+			baseURL+GitheftGetSyncPreviewProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetSyncPreview")),
+			connect.WithClientOptions(opts...),
+		),
 		syncAll: connect.NewClient[v1.SyncAllRequest, v1.SyncAllResponse](
 			httpClient,
 			baseURL+GitheftSyncAllProcedure,
@@ -777,6 +788,7 @@ type githeftClient struct {
 	hostAddDeployKey  *connect.Client[v1.HostAddDeployKeyRequest, v1.HostAddDeployKeyResponse]
 	sync              *connect.Client[v1.SyncRequest, v1.SyncStatus]
 	getSyncStatus     *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
+	getSyncPreview    *connect.Client[v1.GetSyncPreviewRequest, v1.SyncPreview]
 	syncAll           *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
 	exportSettings    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
 	importSettings    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
@@ -1061,6 +1073,11 @@ func (c *githeftClient) GetSyncStatus(ctx context.Context, req *connect.Request[
 	return c.getSyncStatus.CallUnary(ctx, req)
 }
 
+// GetSyncPreview calls githeft.v1.Githeft.GetSyncPreview.
+func (c *githeftClient) GetSyncPreview(ctx context.Context, req *connect.Request[v1.GetSyncPreviewRequest]) (*connect.Response[v1.SyncPreview], error) {
+	return c.getSyncPreview.CallUnary(ctx, req)
+}
+
 // SyncAll calls githeft.v1.Githeft.SyncAll.
 func (c *githeftClient) SyncAll(ctx context.Context, req *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error) {
 	return c.syncAll.CallUnary(ctx, req)
@@ -1227,6 +1244,9 @@ type GitheftHandler interface {
 	// Sync: commit, fetch, merge and push.
 	Sync(context.Context, *connect.Request[v1.SyncRequest]) (*connect.Response[v1.SyncStatus], error)
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.SyncStatus], error)
+	// What a sync would send and bring in, after fetching the remote when
+	// asked to.
+	GetSyncPreview(context.Context, *connect.Request[v1.GetSyncPreviewRequest]) (*connect.Response[v1.SyncPreview], error)
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
@@ -1591,6 +1611,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("GetSyncStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftGetSyncPreviewHandler := connect.NewUnaryHandler(
+		GitheftGetSyncPreviewProcedure,
+		svc.GetSyncPreview,
+		connect.WithSchema(githeftMethods.ByName("GetSyncPreview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftSyncAllHandler := connect.NewUnaryHandler(
 		GitheftSyncAllProcedure,
 		svc.SyncAll,
@@ -1773,6 +1799,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftSyncHandler.ServeHTTP(w, r)
 		case GitheftGetSyncStatusProcedure:
 			githeftGetSyncStatusHandler.ServeHTTP(w, r)
+		case GitheftGetSyncPreviewProcedure:
+			githeftGetSyncPreviewHandler.ServeHTTP(w, r)
 		case GitheftSyncAllProcedure:
 			githeftSyncAllHandler.ServeHTTP(w, r)
 		case GitheftExportSettingsProcedure:
@@ -2020,6 +2048,10 @@ func (UnimplementedGitheftHandler) Sync(context.Context, *connect.Request[v1.Syn
 
 func (UnimplementedGitheftHandler) GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.SyncStatus], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetSyncStatus is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetSyncPreview(context.Context, *connect.Request[v1.GetSyncPreviewRequest]) (*connect.Response[v1.SyncPreview], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetSyncPreview is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error) {

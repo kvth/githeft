@@ -9577,6 +9577,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? conflicts,
     Commit? checkedOut,
     $core.String? branch,
+    $core.int? behind,
   }) {
     final result = SyncStatus._();
     if (state != null) result.state = state;
@@ -9588,6 +9589,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     if (conflicts != null) result.conflicts.addAll(conflicts);
     if (checkedOut != null) result.checkedOut = checkedOut;
     if (branch != null) result.branch = branch;
+    if (behind != null) result.behind = behind;
     return result;
   }
 
@@ -9615,6 +9617,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     ..aOM<Commit>(8, _omitFieldNames ? '' : 'checkedOut',
         subBuilder: Commit.$_createMessage)
     ..aOS(9, _omitFieldNames ? '' : 'branch')
+    ..aI(10, _omitFieldNames ? '' : 'behind')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9715,6 +9718,197 @@ class SyncStatus extends $pb.GeneratedMessage {
   $core.bool hasBranch() => $_has(8);
   @$pb.TagNumber(9)
   void clearBranch() => $_clearField(9);
+
+  /// Commits of the remote, as last fetched, not here yet.
+  @$pb.TagNumber(10)
+  $core.int get behind => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set behind($core.int value) => $_setSignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasBehind() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearBehind() => $_clearField(10);
+}
+
+class GetSyncPreviewRequest extends $pb.GeneratedMessage {
+  factory GetSyncPreviewRequest({
+    $core.String? notebookId,
+    $core.bool? fetch,
+  }) {
+    final result = GetSyncPreviewRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (fetch != null) result.fetch = fetch;
+    return result;
+  }
+
+  GetSyncPreviewRequest._();
+
+  factory GetSyncPreviewRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSyncPreviewRequest()..mergeFromBuffer(data, registry);
+  factory GetSyncPreviewRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSyncPreviewRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetSyncPreviewRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetSyncPreviewRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOB(2, _omitFieldNames ? '' : 'fetch')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSyncPreviewRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSyncPreviewRequest copyWith(
+          void Function(GetSyncPreviewRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSyncPreviewRequest))
+          as GetSyncPreviewRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetSyncPreviewRequest() / GetSyncPreviewRequest.new instead')
+  static GetSyncPreviewRequest create() => GetSyncPreviewRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSyncPreviewRequest._();
+  @$core.override
+  GetSyncPreviewRequest createEmptyInstance() => GetSyncPreviewRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSyncPreviewRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSyncPreviewRequest>(
+          GetSyncPreviewRequest.$_createMessage);
+  static GetSyncPreviewRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Fetch the remote first, to see what it has now.
+  @$pb.TagNumber(2)
+  $core.bool get fetch => $_getBF(1);
+  @$pb.TagNumber(2)
+  set fetch($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFetch() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFetch() => $_clearField(2);
+}
+
+class SyncPreview extends $pb.GeneratedMessage {
+  factory SyncPreview({
+    $core.Iterable<FileChange>? pending,
+    $core.Iterable<Commit>? outgoing,
+    $core.Iterable<Commit>? incoming,
+    $core.bool? moreOutgoing,
+    $core.bool? moreIncoming,
+    $core.String? fetchError,
+  }) {
+    final result = SyncPreview._();
+    if (pending != null) result.pending.addAll(pending);
+    if (outgoing != null) result.outgoing.addAll(outgoing);
+    if (incoming != null) result.incoming.addAll(incoming);
+    if (moreOutgoing != null) result.moreOutgoing = moreOutgoing;
+    if (moreIncoming != null) result.moreIncoming = moreIncoming;
+    if (fetchError != null) result.fetchError = fetchError;
+    return result;
+  }
+
+  SyncPreview._();
+
+  factory SyncPreview.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SyncPreview()..mergeFromBuffer(data, registry);
+  factory SyncPreview.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SyncPreview()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SyncPreview',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SyncPreview.$_createMessage)
+    ..pPM<FileChange>(1, _omitFieldNames ? '' : 'pending',
+        subBuilder: FileChange.$_createMessage)
+    ..pPM<Commit>(2, _omitFieldNames ? '' : 'outgoing',
+        subBuilder: Commit.$_createMessage)
+    ..pPM<Commit>(3, _omitFieldNames ? '' : 'incoming',
+        subBuilder: Commit.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'moreOutgoing')
+    ..aOB(5, _omitFieldNames ? '' : 'moreIncoming')
+    ..aOS(6, _omitFieldNames ? '' : 'fetchError')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SyncPreview clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SyncPreview copyWith(void Function(SyncPreview) updates) =>
+      super.copyWith((message) => updates(message as SyncPreview))
+          as SyncPreview;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SyncPreview() / SyncPreview.new instead')
+  static SyncPreview create() => SyncPreview._();
+  static $pb.GeneratedMessage $_createMessage() => SyncPreview._();
+  @$core.override
+  SyncPreview createEmptyInstance() => SyncPreview._();
+  @$core.pragma('dart2js:noInline')
+  static SyncPreview getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SyncPreview>(
+          SyncPreview.$_createMessage);
+  static SyncPreview? _defaultInstance;
+
+  /// Files changed and not committed yet, sorted by path; without line
+  /// counts.
+  @$pb.TagNumber(1)
+  $pb.PbList<FileChange> get pending => $_getList(0);
+
+  /// Commits made here and not on the remote yet, newest first.
+  @$pb.TagNumber(2)
+  $pb.PbList<Commit> get outgoing => $_getList(1);
+
+  /// Commits of the remote, as last fetched, not here yet, newest first.
+  @$pb.TagNumber(3)
+  $pb.PbList<Commit> get incoming => $_getList(2);
+
+  /// More commits than listed.
+  @$pb.TagNumber(4)
+  $core.bool get moreOutgoing => $_getBF(3);
+  @$pb.TagNumber(4)
+  set moreOutgoing($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMoreOutgoing() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMoreOutgoing() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get moreIncoming => $_getBF(4);
+  @$pb.TagNumber(5)
+  set moreIncoming($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMoreIncoming() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMoreIncoming() => $_clearField(5);
+
+  /// Why fetching failed, e.g. when offline; the commits coming in are the
+  /// ones of the last fetch then.
+  @$pb.TagNumber(6)
+  $core.String get fetchError => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set fetchError($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFetchError() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFetchError() => $_clearField(6);
 }
 
 class ExportSettingsRequest extends $pb.GeneratedMessage {
