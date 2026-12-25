@@ -18,7 +18,6 @@ class ChecklistEditor extends StatefulWidget {
     this.listMarker = '-',
     this.scrollController,
     this.header,
-    this.floating,
   });
 
   final TextEditingController controller;
@@ -27,9 +26,6 @@ class ChecklistEditor extends StatefulWidget {
 
   /// Above the items, scrolling with them.
   final Widget? header;
-
-  /// Shown over the list, like a button in a corner: a Positioned.
-  final Widget? floating;
 
   /// The bullet of new items while the list has none.
   final String listMarker;
@@ -373,31 +369,24 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             backgroundColor: theme.colorScheme.surfaceContainer,
           ),
         Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _key,
-                  child: ReorderableListView.builder(
-                    scrollController: widget.scrollController,
-                    buildDefaultDragHandles: false,
-                    padding: const EdgeInsets.only(bottom: 88),
-                    header: widget.header,
-                    itemCount: rows.length,
-                    onReorder: (from, to) => _reorder(rows, from, to, doneSet),
-                    itemBuilder: (context, i) => rows[i] == null
-                        ? _checkedHeader(split.done.where((l) => l.isItem).length, key: const ValueKey('checked'))
-                        : _row(context, rows[i]!, i),
-                    footer: split.done.isNotEmpty
-                        ? null
-                        : ListTile(leading: const Icon(Icons.add), title: const Text('Add item'), onTap: _appendItem),
-                  ),
-                ),
-              ),
-              ?widget.floating,
-            ],
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _key,
+            child: ReorderableListView.builder(
+              scrollController: widget.scrollController,
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.only(bottom: 88),
+              header: widget.header,
+              itemCount: rows.length,
+              onReorder: (from, to) => _reorder(rows, from, to, doneSet),
+              itemBuilder: (context, i) => rows[i] == null
+                  ? _checkedHeader(split.done.where((l) => l.isItem).length, key: const ValueKey('checked'))
+                  : _row(context, rows[i]!, i),
+              footer: split.done.isNotEmpty
+                  ? null
+                  : ListTile(leading: const Icon(Icons.add), title: const Text('Add item'), onTap: _appendItem),
+            ),
           ),
         ),
         TextFieldTapRegion(child: _bar(theme, focused, total, done)),

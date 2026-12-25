@@ -381,9 +381,11 @@ class _EditorScreenState extends State<EditorScreen> {
                   onAdd: _pickTab,
                 ),
               Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: tabs,
+                // The scaffold's MediaQuery has no keyboard in it, this
+                // context's has: the panes' scaffolds would make room for
+                // it a second time.
+                child: MediaQuery(
+                  data: MediaQuery.of(context).removePadding(removeTop: tabs).removeViewInsets(removeBottom: true),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final width = constraints.maxWidth;
@@ -885,12 +887,6 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// width it was laid out for.
   (String, double, Map<String, double>)? _textHeadings;
 
-  /// Set while what shows is scrolled down by more than a screen, which
-  /// offers to go back to the top, unless the text changed since the last
-  /// scrolling: the button would be in the way of typing.
-  bool _scrolledDown = false;
-  bool _typing = false;
-
   /// Set while the text is adjusted after typing, which changes it again.
   bool _adjusting = false;
 
@@ -1078,7 +1074,6 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final to = same ? (view == 'list' ? saved.pixels : min(saved.pixels, max)) : saved.fraction * max;
       // At the top, the text shows its front matter.
       scroll.jumpTo(to <= 0 ? position.minScrollExtent : to);
-      _typing = false;
     });
   }
 
@@ -1169,57 +1164,15 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// Back to the top of what shows.
   void _toTop() {
-    final scroll = _view.$2;
+    final (view, scroll) = _view;
+    if (!scroll.hasClients) return;
+    // The cursor too: the text gets the focus back from the menu and would
+    // scroll back to it.
+    if (view == 'text') _text.selection = const TextSelection.collapsed(offset: 0);
     scroll.animateTo(
       scroll.position.minScrollExtent,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
-    );
-  }
-
-  /// Offers [_toTop] once scrolled down by more than a screen.
-  bool _onViewScroll(Notification n) {
-    final (depth, metrics) = switch (n) {
-      ScrollNotification() => (n.depth, n.metrics),
-      ScrollMetricsNotification() => (n.depth, n.metrics),
-      _ => (-1, null),
-    };
-    if (depth != 0 || metrics == null || metrics.axis != Axis.vertical) return false;
-    final down = metrics.pixels > metrics.viewportDimension;
-    final typing = _typing && n is! UserScrollNotification;
-    if (down != _scrolledDown || typing != _typing) {
-      setState(() {
-        _scrolledDown = down;
-        _typing = typing;
-      });
-    }
-    return false;
-  }
-
-  /// The button that goes back to the top, over the bottom end corner; in
-  /// the middle over a checklist, whose rows have their buttons at the end.
-  Widget _toTopButton({bool middle = false}) {
-    final show = _scrolledDown && !_typing && !_zen;
-    return PositionedDirectional(
-      start: middle ? 0 : null,
-      end: middle ? 0 : 16,
-      bottom: 16,
-      child: IgnorePointer(
-        ignoring: !show,
-        child: AnimatedScale(
-          scale: show ? 1 : 0,
-          duration: const Duration(milliseconds: 150),
-          child: Center(
-            heightFactor: 1,
-            child: FloatingActionButton.small(
-              heroTag: null,
-              tooltip: 'To the top',
-              onPressed: _toTop,
-              child: const Icon(Icons.vertical_align_top),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1243,11 +1196,6 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
     if (changed) {
       _besideLeads = false;
-      if (_scrolledDown && !_typing) {
-        setState(() => _typing = true);
-      } else {
-        _typing = true;
-      }
       final old = _last;
       _last = _text.value;
       _adjusting = true;
@@ -1851,6 +1799,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         openWeb(_note!.webUrl);
       case 'share':
         await shareNote(context, title: _title, text: _text.text.trim());
+      case 'top':
+        _toTop();
       case 'find':
         _openFind();
       case 'outline':
@@ -2351,6 +2301,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                           PopupMenuButton<String>(
                             onSelected: _menu,
                             itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'top',
+                                child: MenuEntry(Icons.vertical_align_top, 'To the top'),
+                              ),
                               if (!checklist)
                                 const PopupMenuItem(value: 'find', child: MenuEntry(Icons.search, 'Find in note')),
                               if (!checklist)
@@ -2794,32 +2748,20 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   Widget _content(bool checklist) {
     if (checklist) {
-      return NotificationListener(
-        onNotification: _onViewScroll,
-        child: ChecklistEditor(
-          controller: _text,
-          listMarker: _listMarker,
-          scrollController: _listScroll,
-          header: switch (_frontMatterPanel()) {
-            final panel? => Padding(padding: const EdgeInsets.only(top: 8), child: panel),
-            null => null,
-          },
-          floating: _toTopButton(middle: true),
-        ),
+      return ChecklistEditor(
+        controller: _text,
+        listMarker: _listMarker,
+        scrollController: _listScroll,
+        header: switch (_frontMatterPanel()) {
+          final panel? => Padding(padding: const EdgeInsets.only(top: 8), child: panel),
+          null => null,
+        },
       );
     }
     if (_preview) {
       return GestureDetector(
         onDoubleTap: () => _setPreview(false),
-        child: NotificationListener(
-          onNotification: _onViewScroll,
-          child: Stack(
-            children: [
-              Positioned.fill(child: _previewOf(_text.text, scroll: _previewScroll)),
-              _toTopButton(),
-            ],
-          ),
-        ),
+        child: _previewOf(_text.text, scroll: _previewScroll),
       );
     }
     final theme = Theme.of(context);
@@ -2905,18 +2847,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       children: [
         if (_finding && !_zen) _findBar(theme),
         // Keyed, to keep its place while the bars around it come and go.
-        Expanded(
-          key: const ValueKey('text'),
-          child: NotificationListener(
-            onNotification: _onViewScroll,
-            child: Stack(
-              children: [
-                Positioned.fill(child: field),
-                _toTopButton(),
-              ],
-            ),
-          ),
-        ),
+        Expanded(key: const ValueKey('text'), child: field),
         // The view's: the EditorScreen's scaffold takes the keyboard out of
         // the MediaQuery.
         if (!_zen && AppScope.of(context).linkPreviews && View.of(context).viewInsets.bottom == 0)
