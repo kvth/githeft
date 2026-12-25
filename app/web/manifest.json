@@ -49,5 +49,24 @@
                 }
             ]
         }
-    }
+    },
+    "shortcuts": [
+        {
+            "name": "New note",
+            "url": "./?new=note"
+        },
+        {
+            "name": "New checklist",
+            "short_name": "Checklist",
+            "url": "./?new=checklist"
+        },
+        {
+            "name": "Journal entry",
+            "url": "./?new=journal"
+        },
+        {
+            "name": "Voice note",
+            "url": "./?new=voice"
+        }
+    ]
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="new_note">New note</string>
+    <string name="new_checklist">New checklist</string>
+    <string name="new_journal">Journal entry</string>
+    <string name="new_voice">Voice note</string>
+    <string name="new_checklist_short">Checklist</string>
+    <string name="widget_description">A new note, checklist, journal entry or voice note in one tap</string>
+</resources>

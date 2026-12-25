@@ -28,9 +28,10 @@ import java.io.File
  * The Flutter activity plus what Flutter has no API for: text and images
  * shared from and to other apps, files opened in other apps, the
  * background sync job and access to shared storage, files on the clipboard,
- * printing, the reminders' alarms and notifications, and recording and
- * playing voice notes. Dart reaches it over the "githeft/platform"
- * channel.
+ * printing, the reminders' alarms and notifications, recording and playing
+ * voice notes, and new notes asked for from the launcher's shortcuts, the
+ * Quick Settings tile and the home screen widget. Dart reaches it over the
+ * "githeft/platform" channel.
  */
 class MainActivity : FlutterActivity() {
     private companion object {
@@ -42,6 +43,9 @@ class MainActivity : FlutterActivity() {
 
     /** The note of a reminder tapped before Dart was listening. */
     private var pendingOpen: Map<String, String>? = null
+
+    /** A new note asked for from a shortcut, the tile or the widget before Dart was listening. */
+    private var pendingNew: String? = null
 
     /**
      * Dart takes shares and notes now. Before, the channel may exist while
@@ -64,12 +68,17 @@ class MainActivity : FlutterActivity() {
         if (savedInstanceState == null) {
             pendingShare = readShare(intent)
             pendingOpen = readOpen(intent)
+            pendingNew = QuickCapture.kindOf(intent)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val ch = channel?.takeIf { dartListens }
+        QuickCapture.kindOf(intent)?.let { kind ->
+            if (ch != null) ch.invokeMethod("newNote", mapOf("kind" to kind)) else pendingNew = kind
+            return
+        }
         readOpen(intent)?.let { open ->
             if (ch != null) ch.invokeMethod("openNote", open) else pendingOpen = open
             return
@@ -101,6 +110,11 @@ class MainActivity : FlutterActivity() {
                     dartListens = true
                     result.success(pendingOpen)
                     pendingOpen = null
+                }
+                "takeNewNote" -> {
+                    dartListens = true
+                    result.success(pendingNew)
+                    pendingNew = null
                 }
                 "refreshReminders" -> {
                     // Reading every note takes a moment.

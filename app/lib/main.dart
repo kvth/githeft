@@ -44,6 +44,7 @@ class _GitheftAppState extends State<GitheftApp> {
       setState(() => _state = state);
       Device.onShared(_openShare);
       Device.onOpenNote(_openNote);
+      Device.onNewNote(_newNote);
       var share = await Device.takeShare();
       if (Device.takeShareId() case final id?) {
         try {
@@ -60,6 +61,9 @@ class _GitheftAppState extends State<GitheftApp> {
       if (share != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openShare(share!));
       if (await Device.takeOpenNote() case (final notebook, final path)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _openNote(notebook, path));
+      }
+      if (await Device.takeNewNote() case final kind?) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _newNote(kind));
       }
     } catch (e) {
       setState(() => _error = e);
@@ -141,6 +145,32 @@ class _GitheftAppState extends State<GitheftApp> {
     final changed = await nav.push<bool>(
       MaterialPageRoute(
         builder: (_) => EditorScreen(notebook: nb, path: path),
+      ),
+    );
+    if (changed == true) state.changed();
+  }
+
+  /// A new note asked for from outside the app: a launcher shortcut, the
+  /// Quick Settings tile or the home screen widget on Android, the
+  /// installed web app's shortcuts. It goes into the open notebook; a
+  /// voice note starts recording at once.
+  Future<void> _newNote(String kind) async {
+    final state = _state;
+    final nav = _navigator.currentState;
+    if (state == null || nav == null) return;
+    final nb = state.current;
+    if (nb == null) {
+      ScaffoldMessenger.maybeOf(nav.context)?.showSnackBar(const SnackBar(content: Text('Set up a notebook first.')));
+      return;
+    }
+    final type = switch (kind) {
+      'checklist' => NoteType.NOTE_TYPE_CHECKLIST,
+      'journal' => NoteType.NOTE_TYPE_JOURNAL,
+      _ => NoteType.NOTE_TYPE_MARKDOWN,
+    };
+    final changed = await nav.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EditorScreen(notebook: nb, folder: nb.defaultFolder, type: type, recordVoice: kind == 'voice'),
       ),
     );
     if (changed == true) state.changed();

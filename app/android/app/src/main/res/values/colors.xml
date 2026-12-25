@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shortcuts and the home screen widget, in the app's green. -->
+    <color name="quick_background">#FFD2E8E1</color>
+    <color name="quick_foreground">#FF1F5247</color>
+    <color name="widget_background">#F2F4FBF8</color>
+</resources>

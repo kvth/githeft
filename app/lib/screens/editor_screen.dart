@@ -57,6 +57,7 @@ class EditorScreen extends StatefulWidget {
     this.initialFiles = const [],
     this.raw = false,
     this.others = const [],
+    this.recordVoice = false,
   });
 
   /// The note it opens with, as for [NoteEditor].
@@ -72,6 +73,9 @@ class EditorScreen extends StatefulWidget {
   /// More notes to open, in tabs after the first.
   final List<String> others;
 
+  /// The new note starts with recording a voice note into it.
+  final bool recordVoice;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -86,6 +90,7 @@ class _Pane {
     this.initialText = '',
     this.initialFiles = const [],
     this.raw = false,
+    this.recordVoice = false,
   });
 
   final String? path;
@@ -95,6 +100,7 @@ class _Pane {
   final String initialText;
   final List<NewFile> initialFiles;
   final bool raw;
+  final bool recordVoice;
 
   final key = GlobalKey<NoteEditorState>();
   NoteEditorState? get editor => key.currentState;
@@ -125,6 +131,7 @@ class _EditorScreenState extends State<EditorScreen> {
       initialText: widget.initialText,
       initialFiles: widget.initialFiles,
       raw: widget.raw,
+      recordVoice: widget.recordVoice,
     ),
     for (final path in widget.others)
       if (path != widget.path) _Pane(path: path),
@@ -412,6 +419,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                 type: pane.type,
                                 initialText: pane.initialText,
                                 initialFiles: pane.initialFiles,
+                                recordVoice: pane.recordVoice,
                                 raw: pane.raw,
                                 inSplit: _panes.length > 1,
                                 reference: reference,
@@ -745,6 +753,7 @@ class NoteEditor extends StatefulWidget {
     this.initialText = '',
     this.initialFiles = const [],
     this.raw = false,
+    this.recordVoice = false,
     required this.onClose,
     this.onSaved,
     this.onOpenBeside,
@@ -771,6 +780,9 @@ class NoteEditor extends StatefulWidget {
 
   /// Edit the whole file, front matter included.
   final bool raw;
+
+  /// A new note starts with recording a voice note into it.
+  final bool recordVoice;
 
   /// The editor is done, with whether it saved anything.
   final ValueChanged<bool> onClose;
@@ -1453,7 +1465,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       setState(() => _loading = false);
       unawaited(_loadFolderSettings());
       if (widget.initialFiles.isNotEmpty) await _attachFiles(widget.initialFiles);
-      if (_type != NoteType.NOTE_TYPE_CHECKLIST) _focus.requestFocus();
+      if (widget.recordVoice && Device.canRecordAudio) {
+        // Once the editor shows, under the recorder's sheet.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _recordVoice();
+        });
+      } else if (_type != NoteType.NOTE_TYPE_CHECKLIST) {
+        _focus.requestFocus();
+      }
       return;
     }
     try {

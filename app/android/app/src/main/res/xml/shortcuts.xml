@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Holding the app's icon in the launcher: a new note of each kind. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/new_note"
+        android:shortcutLongLabel="@string/new_note">
+        <intent
+            android:action="io.github.kvth.githeft.NEW_NOTE"
+            android:targetPackage="io.github.kvth.githeft"
+            android:targetClass="io.github.kvth.githeft.MainActivity"
+            android:data="githeft-new:note">
+            <extra android:name="kind" android:value="note"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_checklist"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_checklist"
+        android:shortcutShortLabel="@string/new_checklist_short"
+        android:shortcutLongLabel="@string/new_checklist">
+        <intent
+            android:action="io.github.kvth.githeft.NEW_NOTE"
+            android:targetPackage="io.github.kvth.githeft"
+            android:targetClass="io.github.kvth.githeft.MainActivity"
+            android:data="githeft-new:checklist">
+            <extra android:name="kind" android:value="checklist"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_journal"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_journal"
+        android:shortcutShortLabel="@string/new_journal"
+        android:shortcutLongLabel="@string/new_journal">
+        <intent
+            android:action="io.github.kvth.githeft.NEW_NOTE"
+            android:targetPackage="io.github.kvth.githeft"
+            android:targetClass="io.github.kvth.githeft.MainActivity"
+            android:data="githeft-new:journal">
+            <extra android:name="kind" android:value="journal"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_voice"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/new_voice"
+        android:shortcutLongLabel="@string/new_voice">
+        <intent
+            android:action="io.github.kvth.githeft.NEW_NOTE"
+            android:targetPackage="io.github.kvth.githeft"
+            android:targetClass="io.github.kvth.githeft.MainActivity"
+            android:data="githeft-new:voice">
+            <extra android:name="kind" android:value="voice"/>
+        </intent>
+    </shortcut>
+</shortcuts>

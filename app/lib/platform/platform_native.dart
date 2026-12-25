@@ -43,6 +43,7 @@ class Device {
 
   static void Function(SharedContent)? _onShared;
   static void Function(String notebook, String path)? _onOpenNote;
+  static void Function(String kind)? _onNewNote;
 
   static void _listen() {
     if (!isAndroid) return;
@@ -53,6 +54,8 @@ class Device {
           _onShared?.call(SharedContent.fromMap(args, readFile));
         case 'openNote':
           _onOpenNote?.call(args['notebook'] as String, args['path'] as String);
+        case 'newNote':
+          _onNewNote?.call(args['kind'] as String);
       }
     });
   }
@@ -82,6 +85,20 @@ class Device {
   /// Reminders' notifications tapped while the app runs.
   static void onOpenNote(void Function(String notebook, String path) handler) {
     _onOpenNote = handler;
+    _listen();
+  }
+
+  /// The new note a launcher shortcut, the Quick Settings tile or the home
+  /// screen widget started the app for, once: note, checklist, journal or
+  /// voice.
+  static Future<String?> takeNewNote() async {
+    if (!isAndroid) return null;
+    return _channel.invokeMethod<String>('takeNewNote');
+  }
+
+  /// New notes asked for that way while the app runs.
+  static void onNewNote(void Function(String kind) handler) {
+    _onNewNote = handler;
     _listen();
   }
 

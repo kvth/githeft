@@ -195,6 +195,12 @@ editable with any other tool.
 - **Link previews** — title, description and image of web pages a note
   links to, below the text and in the preview. The core fetches the pages,
   only from public addresses; previews can be switched off.
+- **Quick capture** — on Android, holding the app's icon offers a new
+  note, checklist, journal entry or voice note; the same come from a home
+  screen widget (a New note button and one for each other kind) and a
+  Quick Settings tile for a new note. They open in the notebook open last;
+  a voice note starts recording at once. The installed web app has the
+  same shortcuts.
 - **Sharing into Githeft** — text, links and images shared from other apps
   become a new note (Android; and the web app when installed from the
   browser, which posts shares to `githeft serve`).

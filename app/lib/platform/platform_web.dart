@@ -44,6 +44,20 @@ class Device {
     return id;
   }
 
+  /// The new note the installed web app's shortcuts open it for, with
+  /// ?new=note (checklist, journal, voice); taken off the address, like
+  /// shares.
+  static Future<String?> takeNewNote() async {
+    final kind = Uri.base.queryParameters['new'];
+    if (kind == null || kind.isEmpty) return null;
+    final rest = Map.of(Uri.base.queryParameters)..remove('new');
+    final clean = rest.isEmpty ? Uri.base.replace(query: '') : Uri.base.replace(queryParameters: rest);
+    web.window.history.replaceState(null, '', clean.toString().replaceFirst(RegExp(r'\?(?=#|$)'), ''));
+    return kind;
+  }
+
+  static void onNewNote(void Function(String kind) handler) {}
+
   static bool get backgroundSyncSupported => false;
   static Future<void> scheduleBackgroundSync(int minutes) async {}
 
