@@ -207,6 +207,15 @@ editable with any other tool.
   text or title, full screen with zoom and turning, and optionally inverted
   in the dark theme (for drawings and scans; `notheme` or `dotheme` in an
   image's title decides for it).
+- **Voice notes** — the microphone button in the editor's toolbar
+  records into the note: a sheet shows the time and how loud it is, Done
+  stores the recording next to the note (AAC on Android, the browser's
+  format on the web, WAV on Linux with PipeWire's, PulseAudio's or ALSA's
+  recorder) and adds `![Voice note 0:42](voice-….m4a)` at the cursor.
+  Sound files embedded like that (also MP3, Ogg, Opus, WAV, FLAC, WebM)
+  play in the preview, one at a time, with a bar to move through them;
+  on Linux they open in the default player. Opened from a folder or the
+  history they play the same way, and exported notes keep them, playable.
 - **Other files** — files in folders, and links from notes to them
   (`[paper](paper.pdf)`), open in the app: PDFs page by page with zoom,
   find, links and text to select; text files like code, data and logs in a

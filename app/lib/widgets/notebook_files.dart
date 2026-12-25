@@ -8,6 +8,7 @@ import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../platform/platform.dart';
 import '../screens/text_file_screen.dart';
 import '../state.dart';
+import 'audio_player.dart';
 import 'bytes_image.dart';
 import 'file_view.dart';
 import 'menu_entry.dart';
@@ -27,6 +28,7 @@ IconData fileIcon(String name) => switch (p.extension(name).toLowerCase()) {
   _ => switch (fileKindOf(name)) {
     FileKind.image => Icons.image_outlined,
     FileKind.pdf => Icons.picture_as_pdf_outlined,
+    FileKind.audio => Icons.audio_file_outlined,
     FileKind.table => Icons.table_chart_outlined,
     FileKind.text when isCodeName(name) => Icons.code,
     FileKind.text => Icons.article_outlined,
@@ -275,6 +277,23 @@ class _FileScreenState extends State<_FileScreen> {
       );
     }
     if (kind == FileKind.pdf) return _PdfScreen(name: _name, data: data, menu: menu);
+    if (kind == FileKind.audio) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [menu],
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: AudioPlayerView(notebookId: widget.notebookId, path: widget.path, data: data),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),

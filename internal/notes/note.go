@@ -35,6 +35,15 @@ func IsImage(name string) bool {
 	return false
 }
 
+// IsAudio tells sound files by their name, like recorded voice notes.
+func IsAudio(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".m4a", ".aac", ".mp3", ".ogg", ".oga", ".opus", ".wav", ".flac", ".webm", ".3gp", ".amr":
+		return true
+	}
+	return false
+}
+
 // Options say how notes are read and written. The zero value gives the
 // defaults.
 type Options struct {

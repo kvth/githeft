@@ -235,8 +235,12 @@ func (s *Service) AddAttachment(ctx context.Context, req *connect.Request[v1.Add
 	}
 	link := "./" + (&url.URL{Path: path.Base(rel)}).EscapedPath()
 	md := fmt.Sprintf("[%s](%s)", path.Base(rel), link)
-	if notes.IsImage(rel) {
+	switch {
+	case notes.IsImage(rel):
 		md = fmt.Sprintf("![Image](%s)", link)
+	case notes.IsAudio(rel):
+		// Embedded, the preview plays it.
+		md = fmt.Sprintf("![Audio](%s)", link)
 	}
 	return ok(&v1.AddAttachmentResponse{Path: rel, Markdown: md})
 }

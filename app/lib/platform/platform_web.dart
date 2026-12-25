@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:math' as math;
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'audio_files.dart';
 import 'shared_content.dart';
 
+export 'audio_files.dart';
 export 'shared_content.dart';
 
 /// The web version: the server does the background sync (`githeft serve
@@ -155,5 +159,153 @@ class Device {
       rethrow;
     }
     return true;
+  }
+
+  /// Browsers record from the microphone on secure pages (https or
+  /// localhost).
+  static bool get canRecordAudio =>
+      web.window.isSecureContext && (web.window.navigator as JSObject).has('mediaDevices');
+
+  static web.MediaStream? _stream;
+  static web.MediaRecorder? _recorder;
+  static List<web.Blob> _chunks = [];
+  static web.AudioContext? _audioContext;
+  static web.AnalyserNode? _analyser;
+
+  /// Starts recording from the microphone, which the browser asks for;
+  /// false when it may not or cannot be used.
+  static Future<bool> startRecording() async {
+    await cancelRecording();
+    try {
+      final stream = await web.window.navigator.mediaDevices
+          .getUserMedia(web.MediaStreamConstraints(audio: true.toJS))
+          .toDart;
+      _stream = stream;
+      final recorder = web.MediaRecorder(stream);
+      _chunks = [];
+      recorder.ondataavailable = (web.BlobEvent e) {
+        if (e.data.size > 0) _chunks.add(e.data);
+      }.toJS;
+      recorder.start(1000);
+      _recorder = recorder;
+      final context = web.AudioContext();
+      final analyser = context.createAnalyser()..fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+      _audioContext = context;
+      _analyser = analyser;
+      return true;
+    } catch (_) {
+      _release();
+      return false;
+    }
+  }
+
+  /// How loud it is while recording, from 0 to 1.
+  static Future<double?> recordingLevel() async {
+    final analyser = _analyser;
+    if (analyser == null) return null;
+    final samples = JSUint8Array.withLength(analyser.fftSize);
+    analyser.getByteTimeDomainData(samples);
+    var peak = 0;
+    for (final v in samples.toDart) {
+      peak = math.max(peak, (v - 128).abs());
+    }
+    return peak / 128;
+  }
+
+  /// Stops recording: the recorded file's name and content, or null when
+  /// nothing was recorded.
+  static Future<(String, Uint8List)?> stopRecording() async {
+    final recorder = _recorder;
+    if (recorder == null) return null;
+    final stopped = Completer<void>();
+    recorder.onstop = (web.Event _) {
+      stopped.complete();
+    }.toJS;
+    recorder.stop();
+    await stopped.future;
+    final type = recorder.mimeType;
+    final chunks = _chunks;
+    _release();
+    if (chunks.isEmpty) return null;
+    final blob = web.Blob(chunks.toJS, web.BlobPropertyBag(type: type));
+    final data = (await blob.arrayBuffer().toDart).toDart.asUint8List();
+    final ext = type.contains('ogg')
+        ? 'ogg'
+        : type.contains('mp4')
+        ? 'm4a'
+        : 'webm';
+    return data.isEmpty ? null : ('voice.$ext', data);
+  }
+
+  static Future<void> cancelRecording() async {
+    final recorder = _recorder;
+    if (recorder != null && recorder.state != 'inactive') recorder.stop();
+    _release();
+  }
+
+  static void _release() {
+    final tracks = _stream?.getTracks().toDart ?? const [];
+    for (final t in tracks) {
+      t.stop();
+    }
+    _audioContext?.close();
+    _stream = null;
+    _recorder = null;
+    _chunks = [];
+    _audioContext = null;
+    _analyser = null;
+  }
+
+  static bool get canPlayAudio => true;
+
+  static web.HTMLAudioElement? _audio;
+  static String? _audioUrl;
+
+  /// Plays a sound file from the start, stopping what played before; false
+  /// when the browser cannot play it.
+  static Future<bool> playAudio(String name, Uint8List data) async {
+    await stopAudio();
+    final url = web.URL.createObjectURL(web.Blob([data.toJS].toJS, web.BlobPropertyBag(type: audioMimeType(name))));
+    final audio = web.HTMLAudioElement()..src = url;
+    _audio = audio;
+    _audioUrl = url;
+    try {
+      await audio.play().toDart;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> pauseAudio() async => _audio?.pause();
+
+  static Future<void> resumeAudio() async {
+    await _audio?.play().toDart;
+  }
+
+  static Future<void> seekAudio(Duration to) async {
+    _audio?.currentTime = to.inMilliseconds / 1000;
+  }
+
+  static Future<void> stopAudio() async {
+    _audio?.pause();
+    if (_audioUrl case final url?) web.URL.revokeObjectURL(url);
+    _audio = null;
+    _audioUrl = null;
+  }
+
+  static Future<AudioState> audioState() async {
+    final audio = _audio;
+    if (audio == null) return stoppedAudio;
+    Duration seconds(num s) => Duration(milliseconds: (s * 1000).round());
+    // Recordings of some browsers have no length until played through.
+    final length = audio.duration;
+    return (
+      position: seconds(audio.currentTime),
+      duration: length.isFinite ? seconds(length) : Duration.zero,
+      playing: !audio.paused,
+      finished: audio.ended,
+    );
   }
 }

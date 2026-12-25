@@ -28,10 +28,15 @@ import java.io.File
  * The Flutter activity plus what Flutter has no API for: text and images
  * shared from and to other apps, files opened in other apps, the
  * background sync job and access to shared storage, files on the clipboard,
- * printing and the reminders' alarms and notifications. Dart reaches it
- * over the "githeft/platform" channel.
+ * printing, the reminders' alarms and notifications, and recording and
+ * playing voice notes. Dart reaches it over the "githeft/platform"
+ * channel.
  */
 class MainActivity : FlutterActivity() {
+    private companion object {
+        const val REQUEST_MICROPHONE = 3
+    }
+
     private var channel: MethodChannel? = null
     private var pendingShare: Map<String, Any?>? = null
 
@@ -50,6 +55,9 @@ class MainActivity : FlutterActivity() {
 
     /** The page being printed; printing fails when it is collected early. */
     private var printView: WebView? = null
+
+    /** A recording that starts once the microphone is allowed. */
+    private var pendingRecord: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,6 +147,39 @@ class MainActivity : FlutterActivity() {
                     result.success(openFile(name, data, call.argument<String>("mimeType") ?: "", call.method == "shareFile"))
                 }
                 "clipboardFiles" -> result.success(clipboardFiles())
+                "recordStart" -> {
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        result.success(Audio.startRecording(this))
+                    } else {
+                        pendingRecord?.success(false)
+                        pendingRecord = result
+                        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+                    }
+                }
+                "recordLevel" -> result.success(Audio.level())
+                "recordStop" -> result.success(Audio.stopRecording())
+                "recordCancel" -> {
+                    Audio.cancelRecording()
+                    result.success(null)
+                }
+                "audioPlay" -> result.success(Audio.play(call.argument<String>("path") ?: ""))
+                "audioPause" -> {
+                    Audio.pause()
+                    result.success(null)
+                }
+                "audioResume" -> {
+                    Audio.resume()
+                    result.success(null)
+                }
+                "audioSeek" -> {
+                    Audio.seek(call.argument<Int>("ms") ?: 0)
+                    result.success(null)
+                }
+                "audioStop" -> {
+                    Audio.stop()
+                    result.success(null)
+                }
+                "audioState" -> result.success(Audio.state())
                 "printHtml" -> {
                     printHtml(call.argument<String>("html") ?: "", call.argument<String>("title") ?: "Note")
                     result.success(null)
@@ -146,6 +187,23 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MICROPHONE) return
+        val result = pendingRecord ?: return
+        pendingRecord = null
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        result.success(granted && Audio.startRecording(this))
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            Audio.cancelRecording()
+            Audio.stop()
+        }
+        super.onDestroy()
     }
 
     /**

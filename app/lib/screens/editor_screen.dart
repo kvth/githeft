@@ -19,6 +19,7 @@ import '../markdown/syntax.dart' show FrontMatterEntry, splitFrontMatter;
 import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
 import '../platform/platform.dart';
 import '../state.dart';
+import '../widgets/audio_player.dart' show formatAudioTime;
 import '../widgets/checklist_editor.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/link_preview.dart';
@@ -36,6 +37,7 @@ import '../widgets/notebook_files.dart' show showNotebookFile;
 import '../widgets/pointer_popup.dart';
 import '../widgets/paragraph_clicks.dart';
 import '../widgets/tag_picker.dart';
+import '../widgets/voice_recorder.dart';
 import 'conflict_screen.dart';
 import 'graph_screen.dart';
 import 'history_screen.dart';
@@ -1908,9 +1910,16 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     await _attachFiles(picked);
   }
 
-  /// Stores files next to the note and inserts links to them at the cursor;
-  /// returns how many it stored.
-  Future<int> _attachFiles(List<NewFile> files) async {
+  /// Records a voice note into the note at the cursor.
+  Future<void> _recordVoice() async {
+    final voice = await recordVoice(context);
+    if (voice == null || !mounted) return;
+    await _attachFiles([(voice.name, Future.value(voice.data))], label: 'Voice note ${formatAudioTime(voice.length)}');
+  }
+
+  /// Stores files next to the note and inserts links to them at the cursor,
+  /// with [label] as their text when given; returns how many it stored.
+  Future<int> _attachFiles(List<NewFile> files, {String? label}) async {
     if (files.isEmpty) return 0;
     var stored = 0;
     final state = AppScope.read(context);
@@ -1938,7 +1947,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         final before = _text.text.substring(0, _text.selection.start);
         final after = _text.text.substring(_text.selection.end);
         final gap = before.trim().isEmpty || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
-        _text.insert('$gap${res.markdown}\n${after.isEmpty || after.startsWith('\n') ? '' : '\n'}');
+        final markdown = label == null
+            ? res.markdown
+            : res.markdown.replaceFirstMapped(RegExp(r'^(!?)\[[^\]]*\]'), (m) => '${m[1]}[$label]');
+        _text.insert('$gap$markdown\n${after.isEmpty || after.startsWith('\n') ? '' : '\n'}');
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -1958,7 +1970,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   void _showImagePreview(String target, Offset at) {
     final uri = Uri.tryParse(target);
-    if (uri == null || !mounted) return;
+    if (uri == null || !mounted || isAudioName(uri.path)) return;
     _popup.show(
       context,
       key: 'image $target',
@@ -2905,6 +2917,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
               listMarker: _listMarker,
               onImage: _pickImages,
               onNoteLink: _insertNoteLink,
+              onVoice: Device.canRecordAudio ? _recordVoice : null,
             ),
           ),
       ],
@@ -3090,6 +3103,7 @@ class _Toolbar extends StatelessWidget {
     required this.listMarker,
     required this.onImage,
     required this.onNoteLink,
+    this.onVoice,
   });
 
   final MarkdownController controller;
@@ -3098,6 +3112,9 @@ class _Toolbar extends StatelessWidget {
   /// "-", "*" or "+".
   final String listMarker;
   final VoidCallback onImage, onNoteLink;
+
+  /// Records a voice note, where the microphone can be used.
+  final VoidCallback? onVoice;
 
   @override
   Widget build(BuildContext context) {
@@ -3147,6 +3164,7 @@ class _Toolbar extends StatelessWidget {
               button(Icons.arrow_upward, 'Move line up (Alt+Up)', () => controller.moveLines(up: true)),
               button(Icons.arrow_downward, 'Move line down (Alt+Down)', () => controller.moveLines()),
               button(Icons.image_outlined, 'Image', onImage),
+              if (onVoice case final onVoice?) button(Icons.mic_none, 'Voice note', onVoice),
               button(Icons.note_alt_outlined, 'Link to note', onNoteLink),
               button(Icons.link, 'Link', () => controller.wrap('[', '](https://)')),
               button(Icons.format_quote, 'Quote', () => controller.toggleLinePrefix('> ')),

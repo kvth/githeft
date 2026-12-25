@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../backend/backend_native.dart' show dataDirectory;
+import 'audio_files.dart';
 import 'shared_content.dart';
 
+export 'audio_files.dart';
 export 'shared_content.dart';
 
 const _channel = MethodChannel('githeft/platform');
@@ -264,5 +268,138 @@ WantedBy=timers.target
     if (!isAndroid) return false;
     await _channel.invokeMethod('shareText', {'subject': subject, 'text': text});
     return true;
+  }
+
+  /// Whether voice notes can be recorded here: on Android, and on Linux
+  /// with PipeWire's, PulseAudio's or ALSA's recorder.
+  static bool get canRecordAudio => isAndroid || _linuxRecorder != null;
+
+  /// The command that records on Linux, the first one installed.
+  static final String? _linuxRecorder = !Platform.isLinux
+      ? null
+      : const ['pw-record', 'parecord', 'arecord'].where((c) {
+          final path = Platform.environment['PATH'] ?? '/usr/bin:/bin';
+          return path.split(':').any((dir) => dir.isNotEmpty && File(p.join(dir, c)).existsSync());
+        }).firstOrNull;
+
+  static Process? _recorder;
+  static File? _recording;
+
+  /// Starts recording from the microphone, asking for it on Android first;
+  /// false when it may not or cannot be used.
+  static Future<bool> startRecording() async {
+    if (isAndroid) return await _channel.invokeMethod<bool>('recordStart') ?? false;
+    final command = _linuxRecorder;
+    if (command == null) return false;
+    await cancelRecording();
+    final dir = await Directory.systemTemp.createTemp('githeft-voice-');
+    final file = File(p.join(dir.path, 'voice.wav'));
+    // Speech needs no more than 16 kHz mono.
+    final args = switch (command) {
+      'pw-record' => ['--rate', '16000', '--channels', '1', file.path],
+      'parecord' => ['--rate=16000', '--channels=1', '--file-format=wav', file.path],
+      _ => ['-q', '-f', 'S16_LE', '-r', '16000', '-c', '1', '-t', 'wav', file.path],
+    };
+    try {
+      final process = await Process.start(command, args);
+      // Recorders that fail say so at once.
+      final failed = await process.exitCode.timeout(const Duration(milliseconds: 300), onTimeout: () => -1);
+      if (failed != -1) return false;
+      _recorder = process;
+      _recording = file;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// How loud it is while recording, from 0 to 1; null where that is not
+  /// known.
+  static Future<double?> recordingLevel() async {
+    if (isAndroid) return await _channel.invokeMethod<double>('recordLevel');
+    return null;
+  }
+
+  /// Stops recording: the recorded file's name and content, or null when
+  /// nothing was recorded.
+  static Future<(String, Uint8List)?> stopRecording() async {
+    if (isAndroid) {
+      final path = await _channel.invokeMethod<String>('recordStop');
+      if (path == null) return null;
+      final file = File(path);
+      final data = await file.readAsBytes();
+      await file.delete();
+      return ('voice.m4a', data);
+    }
+    final process = _recorder, file = _recording;
+    _recorder = _recording = null;
+    if (process == null || file == null) return null;
+    process.kill(ProcessSignal.sigint);
+    await process.exitCode.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        process.kill();
+        return -1;
+      },
+    );
+    if (!file.existsSync()) return null;
+    final data = await file.readAsBytes();
+    await file.parent.delete(recursive: true);
+    // A WAV header and nothing after it.
+    return data.length <= 44 ? null : ('voice.wav', data);
+  }
+
+  static Future<void> cancelRecording() async {
+    if (isAndroid) {
+      await _channel.invokeMethod('recordCancel');
+      return;
+    }
+    final process = _recorder, file = _recording;
+    _recorder = _recording = null;
+    process?.kill();
+    if (file != null && file.parent.existsSync()) await file.parent.delete(recursive: true);
+  }
+
+  /// Whether audio plays in the app; elsewhere it opens in another app.
+  static bool get canPlayAudio => isAndroid;
+
+  /// Plays a sound file from the start, stopping what played before; false
+  /// when it cannot be played.
+  static Future<bool> playAudio(String name, Uint8List data) async {
+    if (!isAndroid) return false;
+    final dir = Directory(p.join((await getTemporaryDirectory()).path, 'audio'));
+    if (dir.existsSync()) await dir.delete(recursive: true);
+    await dir.create(recursive: true);
+    final file = File(p.join(dir.path, p.basename(name)));
+    await file.writeAsBytes(data);
+    return await _channel.invokeMethod<bool>('audioPlay', {'path': file.path}) ?? false;
+  }
+
+  static Future<void> pauseAudio() async {
+    if (isAndroid) await _channel.invokeMethod('audioPause');
+  }
+
+  static Future<void> resumeAudio() async {
+    if (isAndroid) await _channel.invokeMethod('audioResume');
+  }
+
+  static Future<void> seekAudio(Duration to) async {
+    if (isAndroid) await _channel.invokeMethod('audioSeek', {'ms': to.inMilliseconds});
+  }
+
+  static Future<void> stopAudio() async {
+    if (isAndroid) await _channel.invokeMethod('audioStop');
+  }
+
+  static Future<AudioState> audioState() async {
+    if (!isAndroid) return stoppedAudio;
+    final m = await _channel.invokeMapMethod<String, Object>('audioState');
+    if (m == null) return stoppedAudio;
+    return (
+      position: Duration(milliseconds: m['position'] as int),
+      duration: Duration(milliseconds: m['duration'] as int),
+      playing: m['playing'] as bool,
+      finished: m['finished'] as bool,
+    );
   }
 }

@@ -139,4 +139,15 @@ func TestTextFiles(t *testing.T) {
 	if !strings.HasPrefix(att.Msg.Markdown, "![Image](") {
 		t.Errorf("svg: %s", att.Msg.Markdown)
 	}
+
+	// A recording is embedded too, for the preview to play it.
+	voice, err := c.AddAttachment(ctx, connect.NewRequest(&v1.AddAttachmentRequest{
+		NotebookId: nb.Id, NotePath: from, FileName: "voice.m4a", Data: []byte("not really audio"),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(voice.Msg.Markdown, "![Audio](./voice-") || !strings.HasSuffix(voice.Msg.Markdown, ".m4a)") {
+		t.Errorf("voice note: %s", voice.Msg.Markdown)
+	}
 }

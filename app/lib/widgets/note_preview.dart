@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../markdown/note_markdown.dart';
 import '../markdown/syntax.dart';
+import '../platform/platform.dart' show isAudioName;
 import '../state.dart';
+import 'audio_player.dart';
 import 'bytes_image.dart';
 import 'link_preview.dart';
 import 'note_views.dart' show formatDateTime;
@@ -103,8 +105,18 @@ class _NotePreviewState extends State<NotePreview> {
     Widget markdown = NoteMarkdown(
       key: markdownKey,
       data: body,
-      imageBuilder: (uri, title, alt) =>
-          PreviewImage(notebookId: notebookId, folder: folder, uri: uri, title: title, alt: alt, commit: commit),
+      imageBuilder: (uri, title, alt) => !uri.hasScheme && isAudioName(uri.path)
+          // ![Voice note](voice.m4a) plays.
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: AudioPlayerView(
+                notebookId: notebookId,
+                path: p.posix.normalize(p.posix.join(folder, Uri.decodeComponent(uri.path))),
+                label: alt,
+                commit: commit,
+              ),
+            )
+          : PreviewImage(notebookId: notebookId, folder: folder, uri: uri, title: title, alt: alt, commit: commit),
       onToggleCheckbox: onToggleCheckbox,
       onTapLink: (href) {
         if (href.startsWith('wiki:')) {

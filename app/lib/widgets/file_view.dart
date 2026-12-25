@@ -8,19 +8,23 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../markdown/code_highlight.dart';
+import '../platform/platform.dart' show isAudioName;
+import '../state.dart';
+import 'audio_player.dart';
 import 'bytes_image.dart';
 import 'file_drop.dart' show isImageName;
 import 'notebook_files.dart' show formatSize, fileIcon, showImage;
 
 /// How a file of the notebook is shown: what is no note, by its name and,
 /// once loaded, its content.
-enum FileKind { image, pdf, table, text, other }
+enum FileKind { image, pdf, audio, table, text, other }
 
 /// What a file probably is by its name, before it is loaded: for icons.
 FileKind fileKindOf(String name) {
   final ext = p.extension(name).toLowerCase();
   if (isImageName(name)) return FileKind.image;
   if (ext == '.pdf') return FileKind.pdf;
+  if (isAudioName(name)) return FileKind.audio;
   if (ext == '.csv' || ext == '.tsv') return FileKind.table;
   if (_proseExtensions.contains(ext) || languageOf(name) != null) return FileKind.text;
   return FileKind.other;
@@ -40,7 +44,7 @@ bool looksLikeText(List<int> data) => !data.take(8000).contains(0);
 /// its content for the rest.
 FileKind fileKindOfData(String name, List<int> data, String mimeType) {
   final kind = fileKindOf(name);
-  if (kind == FileKind.image || kind == FileKind.table) return kind;
+  if (kind == FileKind.image || kind == FileKind.table || kind == FileKind.audio) return kind;
   if (kind == FileKind.pdf || mimeType == 'application/pdf' || _startsWith(data, '%PDF-')) return FileKind.pdf;
   return looksLikeText(data) ? FileKind.text : FileKind.other;
 }
@@ -142,6 +146,21 @@ class FileContentView extends StatelessWidget {
         );
       case FileKind.pdf:
         return PdfView(data: bytes, name: name);
+      case FileKind.audio:
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: AudioPlayerView(
+                notebookId: AppScope.read(context).current!.id,
+                path: name,
+                data: bytes,
+                inNotebook: false,
+              ),
+            ),
+          ),
+        );
       case FileKind.table:
         final text = TextContent.decode(data)?.text ?? utf8.decode(data, allowMalformed: true);
         return CsvTableView(text: text, tabs: p.extension(name).toLowerCase() == '.tsv');

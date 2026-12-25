@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
 
+import '../platform/audio_files.dart';
 import 'code_highlight.dart';
 import 'syntax.dart';
 
@@ -90,6 +91,16 @@ Future<String> noteHtml({
             if (parsed.resolve(href.substring(1)) case final id?) node.attributes['href'] = '#$id';
           }
         case 'img':
+          final src = node.attributes['src'] ?? '';
+          if (isAudioName(Uri.tryParse(src)?.path ?? src)) {
+            // A voice note plays in the page.
+            final alt = node.attributes['alt'] ?? '';
+            final audio = md.Element('audio', [md.Text(_escape.convert(alt))])
+              ..attributes.addAll({'controls': '', 'src': src, 'title': alt});
+            images.add(audio);
+            out.add(audio);
+            continue;
+          }
           images.add(node);
       }
       final children = node.children;
@@ -110,8 +121,10 @@ Future<String> noteHtml({
     final uri = Uri.tryParse(src);
     if (uri == null || uri.hasScheme) continue;
     try {
-      final loaded = await loadImage(Uri.decodeComponent(uri.path));
-      if (loaded != null) img.attributes['src'] = 'data:${loaded.$2};base64,${base64Encode(loaded.$1)}';
+      final path = Uri.decodeComponent(uri.path);
+      final loaded = await loadImage(path);
+      final type = img.tag == 'audio' ? audioMimeType(path) : loaded?.$2;
+      if (loaded != null) img.attributes['src'] = 'data:$type;base64,${base64Encode(loaded.$1)}';
     } catch (_) {
       // The link stays as it is.
     }
