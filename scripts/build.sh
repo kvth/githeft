@@ -92,7 +92,7 @@ cmd_go_linux() {
 
 cmd_apk() {
   local mode="${1:-release}"
-  [ -f app/android/app/src/main/jniLibs/arm64-v8a/libgitheft.so ] || cmd_go_android
+  cmd_go_android
   echo "==> Building the $mode APK"
   # Signed with the debug key from the githeft-android volume, so each build
   # installs over the previous one.
