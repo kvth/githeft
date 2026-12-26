@@ -243,6 +243,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return res.paths;
   }
 
+  /// Takes back what the commit [hash] changed, in a new commit. Returns
+  /// the files that changed.
+  Future<List<String>> revert(String hash) async {
+    final res = await api.revertCommit(
+      RevertCommitRequest(notebookId: current!.id, hash: hash),
+      options: long,
+    );
+    await refreshStatus();
+    changed();
+    _settingsMayHaveChanged();
+    return res.paths;
+  }
+
   /// The branch the open notebook shows and syncs.
   String get branch => status?.branch ?? '';
 

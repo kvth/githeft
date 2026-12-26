@@ -43,6 +43,37 @@ Future<void> browseCommit(BuildContext context, Commit commit) async {
   }
 }
 
+/// Takes back what a commit changed, in a new commit.
+Future<void> undoCommit(BuildContext context, Commit commit) async {
+  final state = AppScope.read(context);
+  final yes = await confirm(
+    context,
+    title: 'Undo this commit?',
+    text:
+        'What “${commit.subject}” changed is taken back, in a new commit that syncs like any change. '
+        'What changed since stays. The commit itself stays in the history.'
+        '${state.checkedOut != null ? ' The notebook goes back to its latest version first.' : ''}',
+    action: 'Undo',
+  );
+  if (!yes || !context.mounted) return;
+  try {
+    final changed = await state.revert(commit.hash);
+    if (!context.mounted) return;
+    _backToNotes(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          changed.isEmpty
+              ? 'It was undone already'
+              : 'Undid ${shortHash(commit.hash)}: ${changed.length == 1 ? changed.single : '${changed.length} files'}',
+        ),
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
 /// Makes the whole notebook as it was at a commit again, in a new commit.
 Future<void> restoreNotebook(BuildContext context, Commit commit) async {
   final state = AppScope.read(context);
@@ -794,6 +825,12 @@ class _CommitScreenState extends State<CommitScreen> {
                         icon: const Icon(Icons.restore),
                         label: const Text('Restore this version'),
                       ),
+                      if (c.parents.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () => undoCommit(context, c),
+                          icon: const Icon(Icons.undo),
+                          label: const Text('Undo this commit'),
+                        ),
                     ],
                   ),
                 ),

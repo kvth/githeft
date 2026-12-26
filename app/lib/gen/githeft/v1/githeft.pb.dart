@@ -11700,6 +11700,129 @@ class RestoreResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get paths => $_getList(0);
 }
 
+class RevertCommitRequest extends $pb.GeneratedMessage {
+  factory RevertCommitRequest({
+    $core.String? notebookId,
+    $core.String? hash,
+  }) {
+    final result = RevertCommitRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (hash != null) result.hash = hash;
+    return result;
+  }
+
+  RevertCommitRequest._();
+
+  factory RevertCommitRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertCommitRequest()..mergeFromBuffer(data, registry);
+  factory RevertCommitRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertCommitRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevertCommitRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RevertCommitRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertCommitRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertCommitRequest copyWith(void Function(RevertCommitRequest) updates) =>
+      super.copyWith((message) => updates(message as RevertCommitRequest))
+          as RevertCommitRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RevertCommitRequest() / RevertCommitRequest.new instead')
+  static RevertCommitRequest create() => RevertCommitRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RevertCommitRequest._();
+  @$core.override
+  RevertCommitRequest createEmptyInstance() => RevertCommitRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RevertCommitRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevertCommitRequest>(
+          RevertCommitRequest.$_createMessage);
+  static RevertCommitRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+}
+
+class RevertCommitResponse extends $pb.GeneratedMessage {
+  factory RevertCommitResponse({
+    $core.Iterable<$core.String>? paths,
+  }) {
+    final result = RevertCommitResponse._();
+    if (paths != null) result.paths.addAll(paths);
+    return result;
+  }
+
+  RevertCommitResponse._();
+
+  factory RevertCommitResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertCommitResponse()..mergeFromBuffer(data, registry);
+  factory RevertCommitResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertCommitResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevertCommitResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RevertCommitResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'paths')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertCommitResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertCommitResponse copyWith(void Function(RevertCommitResponse) updates) =>
+      super.copyWith((message) => updates(message as RevertCommitResponse))
+          as RevertCommitResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RevertCommitResponse() / RevertCommitResponse.new instead')
+  static RevertCommitResponse create() => RevertCommitResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RevertCommitResponse._();
+  @$core.override
+  RevertCommitResponse createEmptyInstance() => RevertCommitResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RevertCommitResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevertCommitResponse>(
+          RevertCommitResponse.$_createMessage);
+  static RevertCommitResponse? _defaultInstance;
+
+  /// The files that changed; empty when it was taken back already.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get paths => $_getList(0);
+}
+
 class ListBranchesRequest extends $pb.GeneratedMessage {
   factory ListBranchesRequest({
     $core.String? notebookId,

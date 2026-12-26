@@ -95,3 +95,43 @@ func TestHistoryOverGRPC(t *testing.T) {
 		t.Errorf("log after restore %v", log.Msg.Commits)
 	}
 }
+
+func TestRevertOverGRPC(t *testing.T) {
+	ctx := context.Background()
+	api := client(t, filepath.Join(t.TempDir(), "data"))
+	nb, err := api.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{Name: "n", Source: &v1.CreateNotebookRequest_Empty{Empty: true}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	save := func(path, text string) string {
+		t.Helper()
+		res, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Path: path, Content: text, Raw: true}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Note.Summary.Path
+	}
+	latest := func() string {
+		log, _ := api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id, Limit: 1}))
+		return log.Msg.Commits[0].Hash
+	}
+	path := save("", "# Note\n\none\ntwo\nthree\nfour\n")
+	save(path, "# Note\n\none\nTWO\nthree\nfour\n")
+	edit := latest()
+	save(path, "# Note\n\none\nTWO\nthree\nfour\nfive\n")
+	res, err := api.RevertCommit(ctx, connect.NewRequest(&v1.RevertCommitRequest{NotebookId: id, Hash: edit}))
+	if err != nil || len(res.Msg.Paths) != 1 {
+		t.Fatalf("revert %v %v", res, err)
+	}
+	got, _ := api.GetNote(ctx, connect.NewRequest(&v1.GetNoteRequest{NotebookId: id, Path: path}))
+	if got.Msg.Raw != "# Note\n\none\ntwo\nthree\nfour\nfive\n" {
+		t.Errorf("after undo %q", got.Msg.Raw)
+	}
+	save(path, "# Note\n\none\ntwo\nthree\nFOUR\nfive\n")
+	four := latest()
+	save(path, "# Note\n\none\ntwo\nthree\n4\nfive\n")
+	if _, err := api.RevertCommit(ctx, connect.NewRequest(&v1.RevertCommitRequest{NotebookId: id, Hash: four})); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), path) {
+		t.Errorf("conflict %v", err)
+	}
+}

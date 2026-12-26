@@ -244,9 +244,13 @@ editable with any other tool.
 - **History** — every commit of the notebook or of one note, with the
   files it changed, their changed lines and images before and after. A
   note's history goes on past renames and moves, under the names it had,
-  and an old version comes back under its name now. Any
-  file can be read as it was then and brought back, or the whole notebook
-  restored to an older version, as a new commit. Browsing an older commit
+  and an old version comes back under its name now. Any file can be read
+  as it was then and brought back, or the whole notebook restored to an
+  older version, as a new commit. **Undo this commit** takes back just
+  what one commit changed and keeps everything since: edits line by line,
+  added files go, deleted ones come back, moved ones return; when a file
+  changed again in the same places, it says which and changes nothing.
+  Browsing an older commit
   checks it out: the notebook shows that version read only and stops
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,
   Codeberg/Gitea/Forgejo, Bitbucket or SourceHut link to the repository,

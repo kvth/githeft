@@ -553,6 +553,16 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$restore, request, options: options);
   }
 
+  /// Takes back what one commit changed, in a new commit, keeping what
+  /// changed since elsewhere in the files. FAILED_PRECONDITION when files
+  /// changed again since in the same places; nothing changes then.
+  $grpc.ResponseFuture<$0.RevertCommitResponse> revertCommit(
+    $0.RevertCommitRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$revertCommit, request, options: options);
+  }
+
   /// Branches: a notebook shows one branch at a time and syncs that one.
   /// Switching commits the changes to the current branch first.
   $grpc.ResponseFuture<$0.ListBranchesResponse> listBranches(
@@ -903,6 +913,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/Restore',
           ($0.RestoreRequest value) => value.writeToBuffer(),
           $0.RestoreResponse.fromBuffer);
+  static final _$revertCommit =
+      $grpc.ClientMethod<$0.RevertCommitRequest, $0.RevertCommitResponse>(
+          '/githeft.v1.Githeft/RevertCommit',
+          ($0.RevertCommitRequest value) => value.writeToBuffer(),
+          $0.RevertCommitResponse.fromBuffer);
   static final _$listBranches =
       $grpc.ClientMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
           '/githeft.v1.Githeft/ListBranches',
@@ -1446,6 +1461,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.RestoreRequest.fromBuffer(value),
         ($0.RestoreResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.RevertCommitRequest, $0.RevertCommitResponse>(
+            'RevertCommit',
+            revertCommit_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.RevertCommitRequest.fromBuffer(value),
+            ($0.RevertCommitResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
             'ListBranches',
@@ -2015,6 +2039,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.RestoreResponse> restore(
       $grpc.ServiceCall call, $0.RestoreRequest request);
+
+  $async.Future<$0.RevertCommitResponse> revertCommit_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RevertCommitRequest> $request) async {
+    return revertCommit($call, await $request);
+  }
+
+  $async.Future<$0.RevertCommitResponse> revertCommit(
+      $grpc.ServiceCall call, $0.RevertCommitRequest request);
 
   $async.Future<$0.ListBranchesResponse> listBranches_Pre(
       $grpc.ServiceCall $call,

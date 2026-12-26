@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -173,6 +174,23 @@ func (s *Service) Checkout(ctx context.Context, req *connect.Request[v1.Checkout
 		return nil, historyError(err)
 	}
 	return ok(&v1.CheckoutResponse{Status: b.fill(b.currentStatus(), nb)})
+}
+
+func (s *Service) RevertCommit(ctx context.Context, req *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := b.repo.Revert(req.Msg.Hash, signature(nb))
+	var conflict *gitsync.RevertConflict
+	if errors.As(err, &conflict) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("it cannot be undone: %s changed again since in the same places", strings.Join(conflict.Paths, ", ")))
+	}
+	if err != nil {
+		return nil, historyError(fmt.Errorf("undo: %w", err))
+	}
+	return ok(&v1.RevertCommitResponse{Paths: changed})
 }
 
 func (s *Service) Restore(ctx context.Context, req *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {

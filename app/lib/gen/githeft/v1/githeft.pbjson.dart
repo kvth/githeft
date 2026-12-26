@@ -3229,6 +3229,33 @@ const RestoreResponse$json = {
 final $typed_data.Uint8List restoreResponseDescriptor = $convert
     .base64Decode('Cg9SZXN0b3JlUmVzcG9uc2USFAoFcGF0aHMYASADKAlSBXBhdGhz');
 
+@$core.Deprecated('Use revertCommitRequestDescriptor instead')
+const RevertCommitRequest$json = {
+  '1': 'RevertCommitRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
+  ],
+};
+
+/// Descriptor for `RevertCommitRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revertCommitRequestDescriptor = $convert.base64Decode(
+    'ChNSZXZlcnRDb21taXRSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBGhhc2gYAiABKAlSBGhhc2g=');
+
+@$core.Deprecated('Use revertCommitResponseDescriptor instead')
+const RevertCommitResponse$json = {
+  '1': 'RevertCommitResponse',
+  '2': [
+    {'1': 'paths', '3': 1, '4': 3, '5': 9, '10': 'paths'},
+  ],
+};
+
+/// Descriptor for `RevertCommitResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revertCommitResponseDescriptor =
+    $convert.base64Decode(
+        'ChRSZXZlcnRDb21taXRSZXNwb25zZRIUCgVwYXRocxgBIAMoCVIFcGF0aHM=');
+
 @$core.Deprecated('Use listBranchesRequestDescriptor instead')
 const ListBranchesRequest$json = {
   '1': 'ListBranchesRequest',

@@ -152,6 +152,10 @@ service Githeft {
   // a new commit on top of the latest one. A checked out older commit is
   // left first.
   rpc Restore(RestoreRequest) returns (RestoreResponse);
+  // Takes back what one commit changed, in a new commit, keeping what
+  // changed since elsewhere in the files. FAILED_PRECONDITION when files
+  // changed again since in the same places; nothing changes then.
+  rpc RevertCommit(RevertCommitRequest) returns (RevertCommitResponse);
 
   // Branches: a notebook shows one branch at a time and syncs that one.
   // Switching commits the changes to the current branch first.
@@ -1438,6 +1442,16 @@ message RestoreRequest {
 
 message RestoreResponse {
   // The files that changed; empty when they already were like that.
+  repeated string paths = 1;
+}
+
+message RevertCommitRequest {
+  string notebook_id = 1;
+  string hash = 2;
+}
+
+message RevertCommitResponse {
+  // The files that changed; empty when it was taken back already.
   repeated string paths = 1;
 }
 

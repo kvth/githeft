@@ -166,6 +166,8 @@ const (
 	GitheftCheckoutProcedure = "/githeft.v1.Githeft/Checkout"
 	// GitheftRestoreProcedure is the fully-qualified name of the Githeft's Restore RPC.
 	GitheftRestoreProcedure = "/githeft.v1.Githeft/Restore"
+	// GitheftRevertCommitProcedure is the fully-qualified name of the Githeft's RevertCommit RPC.
+	GitheftRevertCommitProcedure = "/githeft.v1.Githeft/RevertCommit"
 	// GitheftListBranchesProcedure is the fully-qualified name of the Githeft's ListBranches RPC.
 	GitheftListBranchesProcedure = "/githeft.v1.Githeft/ListBranches"
 	// GitheftSwitchBranchProcedure is the fully-qualified name of the Githeft's SwitchBranch RPC.
@@ -311,6 +313,10 @@ type GitheftClient interface {
 	// a new commit on top of the latest one. A checked out older commit is
 	// left first.
 	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
+	// Takes back what one commit changed, in a new commit, keeping what
+	// changed since elsewhere in the files. FAILED_PRECONDITION when files
+	// changed again since in the same places; nothing changes then.
+	RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error)
 	// Branches: a notebook shows one branch at a time and syncs that one.
 	// Switching commits the changes to the current branch first.
 	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
@@ -715,6 +721,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("Restore")),
 			connect.WithClientOptions(opts...),
 		),
+		revertCommit: connect.NewClient[v1.RevertCommitRequest, v1.RevertCommitResponse](
+			httpClient,
+			baseURL+GitheftRevertCommitProcedure,
+			connect.WithSchema(githeftMethods.ByName("RevertCommit")),
+			connect.WithClientOptions(opts...),
+		),
 		listBranches: connect.NewClient[v1.ListBranchesRequest, v1.ListBranchesResponse](
 			httpClient,
 			baseURL+GitheftListBranchesProcedure,
@@ -808,6 +820,7 @@ type githeftClient struct {
 	getFileDiff       *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
 	checkout          *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
 	restore           *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
+	revertCommit      *connect.Client[v1.RevertCommitRequest, v1.RevertCommitResponse]
 	listBranches      *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
 	switchBranch      *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
 	mergeBranch       *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
@@ -1134,6 +1147,11 @@ func (c *githeftClient) Restore(ctx context.Context, req *connect.Request[v1.Res
 	return c.restore.CallUnary(ctx, req)
 }
 
+// RevertCommit calls githeft.v1.Githeft.RevertCommit.
+func (c *githeftClient) RevertCommit(ctx context.Context, req *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error) {
+	return c.revertCommit.CallUnary(ctx, req)
+}
+
 // ListBranches calls githeft.v1.Githeft.ListBranches.
 func (c *githeftClient) ListBranches(ctx context.Context, req *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {
 	return c.listBranches.CallUnary(ctx, req)
@@ -1289,6 +1307,10 @@ type GitheftHandler interface {
 	// a new commit on top of the latest one. A checked out older commit is
 	// left first.
 	Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error)
+	// Takes back what one commit changed, in a new commit, keeping what
+	// changed since elsewhere in the files. FAILED_PRECONDITION when files
+	// changed again since in the same places; nothing changes then.
+	RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error)
 	// Branches: a notebook shows one branch at a time and syncs that one.
 	// Switching commits the changes to the current branch first.
 	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
@@ -1689,6 +1711,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("Restore")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftRevertCommitHandler := connect.NewUnaryHandler(
+		GitheftRevertCommitProcedure,
+		svc.RevertCommit,
+		connect.WithSchema(githeftMethods.ByName("RevertCommit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftListBranchesHandler := connect.NewUnaryHandler(
 		GitheftListBranchesProcedure,
 		svc.ListBranches,
@@ -1843,6 +1871,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftCheckoutHandler.ServeHTTP(w, r)
 		case GitheftRestoreProcedure:
 			githeftRestoreHandler.ServeHTTP(w, r)
+		case GitheftRevertCommitProcedure:
+			githeftRevertCommitHandler.ServeHTTP(w, r)
 		case GitheftListBranchesProcedure:
 			githeftListBranchesHandler.ServeHTTP(w, r)
 		case GitheftSwitchBranchProcedure:
@@ -2114,6 +2144,10 @@ func (UnimplementedGitheftHandler) Checkout(context.Context, *connect.Request[v1
 
 func (UnimplementedGitheftHandler) Restore(context.Context, *connect.Request[v1.RestoreRequest]) (*connect.Response[v1.RestoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.Restore is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RevertCommit is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {
