@@ -11162,12 +11162,16 @@ class GetFileDiffRequest extends $pb.GeneratedMessage {
     $core.String? hash,
     $core.String? path,
     $core.bool? wholeFile,
+    $core.String? from,
+    $core.String? oldPath,
   }) {
     final result = GetFileDiffRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (hash != null) result.hash = hash;
     if (path != null) result.path = path;
     if (wholeFile != null) result.wholeFile = wholeFile;
+    if (from != null) result.from = from;
+    if (oldPath != null) result.oldPath = oldPath;
     return result;
   }
 
@@ -11188,6 +11192,8 @@ class GetFileDiffRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'hash')
     ..aOS(3, _omitFieldNames ? '' : 'path')
     ..aOB(4, _omitFieldNames ? '' : 'wholeFile')
+    ..aOS(5, _omitFieldNames ? '' : 'from')
+    ..aOS(6, _omitFieldNames ? '' : 'oldPath')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11249,6 +11255,28 @@ class GetFileDiffRequest extends $pb.GeneratedMessage {
   $core.bool hasWholeFile() => $_has(3);
   @$pb.TagNumber(4)
   void clearWholeFile() => $_clearField(4);
+
+  /// Compares with this version instead of the commit's first parent, as
+  /// in CompareVersions; hash may be empty then for the latest version.
+  @$pb.TagNumber(5)
+  $core.String get from => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set from($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFrom() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFrom() => $_clearField(5);
+
+  /// With from, the file's path in that version when it was renamed or
+  /// moved since, as in FileChange.
+  @$pb.TagNumber(6)
+  $core.String get oldPath => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set oldPath($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasOldPath() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearOldPath() => $_clearField(6);
 }
 
 class DiffLine extends $pb.GeneratedMessage {
@@ -11698,6 +11726,176 @@ class RestoreResponse extends $pb.GeneratedMessage {
   /// The files that changed; empty when they already were like that.
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get paths => $_getList(0);
+}
+
+class CompareVersionsRequest extends $pb.GeneratedMessage {
+  factory CompareVersionsRequest({
+    $core.String? notebookId,
+    $core.String? from,
+    $core.String? to,
+  }) {
+    final result = CompareVersionsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (from != null) result.from = from;
+    if (to != null) result.to = to;
+    return result;
+  }
+
+  CompareVersionsRequest._();
+
+  factory CompareVersionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompareVersionsRequest()..mergeFromBuffer(data, registry);
+  factory CompareVersionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompareVersionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CompareVersionsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CompareVersionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'from')
+    ..aOS(3, _omitFieldNames ? '' : 'to')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompareVersionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompareVersionsRequest copyWith(
+          void Function(CompareVersionsRequest) updates) =>
+      super.copyWith((message) => updates(message as CompareVersionsRequest))
+          as CompareVersionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CompareVersionsRequest() / CompareVersionsRequest.new instead')
+  static CompareVersionsRequest create() => CompareVersionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CompareVersionsRequest._();
+  @$core.override
+  CompareVersionsRequest createEmptyInstance() => CompareVersionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CompareVersionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CompareVersionsRequest>(
+          CompareVersionsRequest.$_createMessage);
+  static CompareVersionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Each a commit's hash (also shortened), a branch here or on the remote,
+  /// or empty for the latest version of the branch.
+  @$pb.TagNumber(2)
+  $core.String get from => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set from($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFrom() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFrom() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get to => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set to($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTo() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTo() => $_clearField(3);
+}
+
+class CompareVersionsResponse extends $pb.GeneratedMessage {
+  factory CompareVersionsResponse({
+    Commit? from,
+    Commit? to,
+    $core.Iterable<FileChange>? files,
+  }) {
+    final result = CompareVersionsResponse._();
+    if (from != null) result.from = from;
+    if (to != null) result.to = to;
+    if (files != null) result.files.addAll(files);
+    return result;
+  }
+
+  CompareVersionsResponse._();
+
+  factory CompareVersionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompareVersionsResponse()..mergeFromBuffer(data, registry);
+  factory CompareVersionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompareVersionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CompareVersionsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CompareVersionsResponse.$_createMessage)
+    ..aOM<Commit>(1, _omitFieldNames ? '' : 'from',
+        subBuilder: Commit.$_createMessage)
+    ..aOM<Commit>(2, _omitFieldNames ? '' : 'to',
+        subBuilder: Commit.$_createMessage)
+    ..pPM<FileChange>(3, _omitFieldNames ? '' : 'files',
+        subBuilder: FileChange.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompareVersionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompareVersionsResponse copyWith(
+          void Function(CompareVersionsResponse) updates) =>
+      super.copyWith((message) => updates(message as CompareVersionsResponse))
+          as CompareVersionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CompareVersionsResponse() / CompareVersionsResponse.new instead')
+  static CompareVersionsResponse create() => CompareVersionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CompareVersionsResponse._();
+  @$core.override
+  CompareVersionsResponse createEmptyInstance() => CompareVersionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CompareVersionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CompareVersionsResponse>(
+          CompareVersionsResponse.$_createMessage);
+  static CompareVersionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Commit get from => $_getN(0);
+  @$pb.TagNumber(1)
+  set from(Commit value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFrom() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFrom() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Commit ensureFrom() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  Commit get to => $_getN(1);
+  @$pb.TagNumber(2)
+  set to(Commit value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTo() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTo() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Commit ensureTo() => $_ensure(1);
+
+  /// What changed from one to the other, sorted by path, with renames.
+  @$pb.TagNumber(3)
+  $pb.PbList<FileChange> get files => $_getList(2);
 }
 
 class SearchHistoryRequest extends $pb.GeneratedMessage {

@@ -135,3 +135,34 @@ func TestRevertOverGRPC(t *testing.T) {
 		t.Errorf("conflict %v", err)
 	}
 }
+
+func TestCompareOverGRPC(t *testing.T) {
+	ctx := context.Background()
+	api := client(t, filepath.Join(t.TempDir(), "data"))
+	nb, err := api.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{Name: "n", Source: &v1.CreateNotebookRequest_Empty{Empty: true}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	res, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Content: "# Note\n\none\n", Raw: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := res.Msg.Note.Summary.Path
+	log, _ := api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id, Limit: 1}))
+	then := log.Msg.Commits[0].Hash
+	if _, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Path: path, Content: "# Note\n\none\ntwo\n", Raw: true})); err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := api.CompareVersions(ctx, connect.NewRequest(&v1.CompareVersionsRequest{NotebookId: id, From: then}))
+	if err != nil || len(cmp.Msg.Files) != 1 || cmp.Msg.Files[0].Additions != 1 || cmp.Msg.From.Hash != then {
+		t.Fatalf("compare %v %v", cmp, err)
+	}
+	diff, err := api.GetFileDiff(ctx, connect.NewRequest(&v1.GetFileDiffRequest{NotebookId: id, From: then, Path: path}))
+	if err != nil || diff.Msg.Change.Additions != 1 || len(diff.Msg.Lines) == 0 {
+		t.Errorf("file %v %v", diff, err)
+	}
+	if _, err := api.CompareVersions(ctx, connect.NewRequest(&v1.CompareVersionsRequest{NotebookId: id, From: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("unknown version %v", err)
+	}
+}

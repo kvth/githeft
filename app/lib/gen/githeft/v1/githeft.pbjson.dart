@@ -3103,6 +3103,8 @@ const GetFileDiffRequest$json = {
     {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
     {'1': 'path', '3': 3, '4': 1, '5': 9, '10': 'path'},
     {'1': 'whole_file', '3': 4, '4': 1, '5': 8, '10': 'wholeFile'},
+    {'1': 'from', '3': 5, '4': 1, '5': 9, '10': 'from'},
+    {'1': 'old_path', '3': 6, '4': 1, '5': 9, '10': 'oldPath'},
   ],
 };
 
@@ -3110,7 +3112,8 @@ const GetFileDiffRequest$json = {
 final $typed_data.Uint8List getFileDiffRequestDescriptor = $convert.base64Decode(
     'ChJHZXRGaWxlRGlmZlJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEg'
     'oEaGFzaBgCIAEoCVIEaGFzaBISCgRwYXRoGAMgASgJUgRwYXRoEh0KCndob2xlX2ZpbGUYBCAB'
-    'KAhSCXdob2xlRmlsZQ==');
+    'KAhSCXdob2xlRmlsZRISCgRmcm9tGAUgASgJUgRmcm9tEhkKCG9sZF9wYXRoGAYgASgJUgdvbG'
+    'RQYXRo');
 
 @$core.Deprecated('Use diffLineDescriptor instead')
 const DiffLine$json = {
@@ -3228,6 +3231,52 @@ const RestoreResponse$json = {
 /// Descriptor for `RestoreResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List restoreResponseDescriptor = $convert
     .base64Decode('Cg9SZXN0b3JlUmVzcG9uc2USFAoFcGF0aHMYASADKAlSBXBhdGhz');
+
+@$core.Deprecated('Use compareVersionsRequestDescriptor instead')
+const CompareVersionsRequest$json = {
+  '1': 'CompareVersionsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'from', '3': 2, '4': 1, '5': 9, '10': 'from'},
+    {'1': 'to', '3': 3, '4': 1, '5': 9, '10': 'to'},
+  ],
+};
+
+/// Descriptor for `CompareVersionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List compareVersionsRequestDescriptor =
+    $convert.base64Decode(
+        'ChZDb21wYXJlVmVyc2lvbnNSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0'
+        'lkEhIKBGZyb20YAiABKAlSBGZyb20SDgoCdG8YAyABKAlSAnRv');
+
+@$core.Deprecated('Use compareVersionsResponseDescriptor instead')
+const CompareVersionsResponse$json = {
+  '1': 'CompareVersionsResponse',
+  '2': [
+    {
+      '1': 'from',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'from'
+    },
+    {'1': 'to', '3': 2, '4': 1, '5': 11, '6': '.githeft.v1.Commit', '10': 'to'},
+    {
+      '1': 'files',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.FileChange',
+      '10': 'files'
+    },
+  ],
+};
+
+/// Descriptor for `CompareVersionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List compareVersionsResponseDescriptor = $convert.base64Decode(
+    'ChdDb21wYXJlVmVyc2lvbnNSZXNwb25zZRImCgRmcm9tGAEgASgLMhIuZ2l0aGVmdC52MS5Db2'
+    '1taXRSBGZyb20SIgoCdG8YAiABKAsyEi5naXRoZWZ0LnYxLkNvbW1pdFICdG8SLAoFZmlsZXMY'
+    'AyADKAsyFi5naXRoZWZ0LnYxLkZpbGVDaGFuZ2VSBWZpbGVz');
 
 @$core.Deprecated('Use searchHistoryRequestDescriptor instead')
 const SearchHistoryRequest$json = {

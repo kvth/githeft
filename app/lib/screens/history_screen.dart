@@ -14,6 +14,7 @@ import '../widgets/note_actions.dart';
 import '../widgets/note_preview.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
 import '../markdown/code_highlight.dart' show monoFont, monoFallback;
+import 'compare_screen.dart';
 
 /// The first seven characters of a commit hash, as git shows them.
 String shortHash(String hash) => hash.length > 7 ? hash.substring(0, 7) : hash;
@@ -151,6 +152,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// The commits unfolded to show their changes, and the changes loaded.
   final _expanded = <String>{};
   final _changes = <String, Future<List<FileDiff>>>{};
+
+  /// The version picked to compare with the next one tapped.
+  Commit? _compareFrom;
 
   /// Finding a text in the history: the field shows while [_searching];
   /// [_found] is null until a search ran.
@@ -308,6 +312,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  /// Compares the picked version with [c], or with null the latest.
+  void _compareWith(Commit? c) {
+    final picked = _compareFrom!;
+    setState(() => _compareFrom = null);
+    if (c?.hash == picked.hash) return;
+    // The older one first.
+    final pickedOlder = c == null || _commits.indexOf(picked) > _commits.indexOf(c);
+    final (from, to) = pickedOlder ? (picked, c) : (c, picked);
+    final path = widget.path;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => path == null
+            ? CompareScreen(from: from.hash, to: to?.hash ?? '')
+            : FileCompareScreen(
+                from: from.hash,
+                to: to?.hash ?? '',
+                path: to == null ? path : _pathAt(to)!,
+                oldPath: _pathAt(from)!,
+              ),
+      ),
+    );
+  }
+
   /// The file's path at the commit, which differs before a rename.
   String? _pathAt(Commit c) => widget.path == null || c.path.isEmpty ? widget.path : c.path;
 
@@ -394,6 +422,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
               : null,
         ),
+        bottomNavigationBar: _compareFrom == null
+            ? null
+            : Material(
+                color: theme.colorScheme.secondaryContainer,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('Compare ${shortHash(_compareFrom!.hash)} with the version you tap, or')),
+                        TextButton(onPressed: () => _compareWith(null), child: const Text('Now')),
+                        IconButton(
+                          tooltip: 'Cancel',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _compareFrom = null),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
         body: _found != null
             ? _searchResults(theme)
             : RefreshIndicator(
@@ -435,7 +485,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       shown: c.hash == shown,
                       wholeNotebook: path == null,
                       expanded: expanded,
-                      onTap: () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
+                      picked: c.hash == _compareFrom?.hash,
+                      onTap: _compareFrom != null
+                          ? () => _compareWith(c)
+                          : () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
+                      onLongPress: () => setState(() => _compareFrom = c),
                     );
                     void unfold() => setState(() => _expanded.add(c.hash));
                     if (!expanded) {
@@ -483,13 +537,19 @@ class CommitTile extends StatelessWidget {
     super.key,
     required this.commit,
     required this.onTap,
+    this.onLongPress,
     this.shown = false,
     this.wholeNotebook = true,
     this.expanded,
+    this.picked = false,
   });
 
   final Commit commit;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  /// Picked to compare with another version.
+  final bool picked;
 
   /// The notebook shows this commit right now.
   final bool shown;
@@ -535,8 +595,9 @@ class CommitTile extends StatelessWidget {
           if (expanded != null) ...[const SizedBox(width: 4), Icon(expanded ? Icons.expand_less : Icons.expand_more)],
         ],
       ),
-      selected: shown,
+      selected: shown || picked,
       onTap: onTap,
+      onLongPress: onLongPress,
     );
   }
 }
@@ -982,6 +1043,12 @@ class _CommitScreenState extends State<CommitScreen> {
                           icon: const Icon(Icons.undo),
                           label: const Text('Undo this commit'),
                         ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => CompareScreen(from: c.hash))),
+                        icon: const Icon(Icons.compare_arrows),
+                        label: const Text('Compare with now'),
+                      ),
                     ],
                   ),
                 ),
@@ -1178,6 +1245,13 @@ class _FileChangeScreenState extends State<FileChangeScreen> {
                     context,
                     MaterialPageRoute(builder: (_) => HistoryScreen(path: widget.currentPath ?? widget.path)),
                   );
+                case 'compare':
+                  await compareWithNow(
+                    context,
+                    widget.commit,
+                    widget.currentPath ?? widget.path,
+                    pathThen: widget.path,
+                  );
                 case 'commit':
                   Navigator.push(context, MaterialPageRoute(builder: (_) => CommitScreen(hash: widget.commit.hash)));
                 case 'web':
@@ -1198,6 +1272,7 @@ class _FileChangeScreenState extends State<FileChangeScreen> {
                   child: MenuEntry(Icons.settings_backup_restore_outlined, 'Restore the version before'),
                 ),
               const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History of this file')),
+              const PopupMenuItem(value: 'compare', child: MenuEntry(Icons.compare_arrows, 'Compare with now')),
               const PopupMenuItem(value: 'commit', child: MenuEntry(Icons.commit, 'Whole commit')),
               if (change != null && change.webUrl.isNotEmpty)
                 PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context))),
@@ -1517,6 +1592,8 @@ class _FileVersionScreenState extends State<FileVersionScreen> {
               switch (v) {
                 case 'history':
                   Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: widget.path)));
+                case 'compare':
+                  await compareWithNow(context, c, widget.path);
                 case 'restore':
                   if (await restoreFile(context, c.hash, widget.path, when: 'as of $when') && context.mounted) {
                     Navigator.pop(context);
@@ -1527,6 +1604,7 @@ class _FileVersionScreenState extends State<FileVersionScreen> {
             },
             itemBuilder: (context) => [
               const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History of this file')),
+              const PopupMenuItem(value: 'compare', child: MenuEntry(Icons.compare_arrows, 'Compare with now')),
               const PopupMenuItem(value: 'restore', child: MenuEntry(Icons.restore, 'Restore this version')),
               if (c.webUrl.isNotEmpty)
                 PopupMenuItem(value: 'web', child: MenuEntry(Icons.public, openOnLabel(context, 'the commit'))),

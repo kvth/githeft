@@ -146,6 +146,9 @@ service Githeft {
   // The commits where a text came into files or went out of them, newest
   // first, a batch at a time.
   rpc SearchHistory(SearchHistoryRequest) returns (SearchHistoryResponse);
+  // The files that differ between two versions: commits, branches or the
+  // latest version. GetFileDiff with from compares one of them.
+  rpc CompareVersions(CompareVersionsRequest) returns (CompareVersionsResponse);
   // Shows the whole notebook as it was at an older commit: its files become
   // that commit's (a detached HEAD), and it is read only and does not sync
   // until the latest version is checked out again. Uncommitted changes are
@@ -1394,6 +1397,12 @@ message GetFileDiffRequest {
   string path = 3;
   // All lines instead of the changes with three lines around them.
   bool whole_file = 4;
+  // Compares with this version instead of the commit's first parent, as
+  // in CompareVersions; hash may be empty then for the latest version.
+  string from = 5;
+  // With from, the file's path in that version when it was renamed or
+  // moved since, as in FileChange.
+  string old_path = 6;
 }
 
 enum DiffLineKind {
@@ -1446,6 +1455,21 @@ message RestoreRequest {
 message RestoreResponse {
   // The files that changed; empty when they already were like that.
   repeated string paths = 1;
+}
+
+message CompareVersionsRequest {
+  string notebook_id = 1;
+  // Each a commit's hash (also shortened), a branch here or on the remote,
+  // or empty for the latest version of the branch.
+  string from = 2;
+  string to = 3;
+}
+
+message CompareVersionsResponse {
+  Commit from = 1;
+  Commit to = 2;
+  // What changed from one to the other, sorted by path, with renames.
+  repeated FileChange files = 3;
 }
 
 message SearchHistoryRequest {

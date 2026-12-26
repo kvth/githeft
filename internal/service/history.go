@@ -144,11 +144,28 @@ func (s *Service) GetFileDiff(ctx context.Context, req *connect.Request[v1.GetFi
 	if err != nil {
 		return nil, err
 	}
-	info, _, err := b.repo.Show(m.Hash)
-	if err != nil {
-		return nil, historyError(err)
+	var (
+		info  gitsync.CommitInfo
+		ch    gitsync.Change
+		lines []gitsync.Line
+	)
+	if m.From != "" {
+		oldPath := ""
+		if m.OldPath != "" {
+			if oldPath, err = cleanPath(m.OldPath, false); err != nil {
+				return nil, err
+			}
+		}
+		if info, err = b.repo.Version(m.Hash); err != nil {
+			return nil, historyError(err)
+		}
+		ch, lines, err = b.repo.CompareFile(m.From, m.Hash, file, oldPath, m.WholeFile)
+	} else {
+		if info, _, err = b.repo.Show(m.Hash); err != nil {
+			return nil, historyError(err)
+		}
+		ch, lines, err = b.repo.FileDiff(m.Hash, file, m.WholeFile)
 	}
-	ch, lines, err := b.repo.FileDiff(m.Hash, file, m.WholeFile)
 	if err != nil {
 		return nil, historyError(err)
 	}
@@ -174,6 +191,22 @@ func (s *Service) Checkout(ctx context.Context, req *connect.Request[v1.Checkout
 		return nil, historyError(err)
 	}
 	return ok(&v1.CheckoutResponse{Status: b.fill(b.currentStatus(), nb)})
+}
+
+func (s *Service) CompareVersions(ctx context.Context, req *connect.Request[v1.CompareVersionsRequest]) (*connect.Response[v1.CompareVersionsResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	from, to, changes, err := b.repo.Compare(req.Msg.From, req.Msg.To)
+	if err != nil {
+		return nil, historyError(err)
+	}
+	res := &v1.CompareVersionsResponse{From: commitToProto(from, nb), To: commitToProto(to, nb)}
+	for _, ch := range changes {
+		res.Files = append(res.Files, changeToProto(ch, res.To, nb))
+	}
+	return ok(res)
 }
 
 func (s *Service) SearchHistory(ctx context.Context, req *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error) {

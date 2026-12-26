@@ -253,6 +253,10 @@ editable with any other tool.
   **Find** (the search button) lists the commits where a text came into a
   file or went out of it, with the line, in the notebook or in one note
   (also before its renames): the way to find text that was deleted.
+  **Compare** any two versions: hold a commit in the history and tap
+  another (or Now), or Compare with now on a commit, a file's change or
+  an old version, or Compare with current on a branch. It lists the files
+  that differ, renames and moves found, each line by line.
   Browsing an older commit
   checks it out: the notebook shows that version read only and stops
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,

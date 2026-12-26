@@ -5,6 +5,7 @@ import '../state.dart';
 import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_views.dart' show formatDateTime, fromUnix;
+import 'compare_screen.dart';
 
 /// The branches of the open notebook, here and on the remote. The notebook
 /// shows one at a time and syncs that one; switching keeps every change,
@@ -219,6 +220,12 @@ class _BranchesScreenState extends State<BranchesScreen> {
                 onTap: () => b.current ? Navigator.pop(context) : _switch(b.name),
                 onMerge: () => _merge(b),
                 onDelete: () => _delete(b),
+                onCompare: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CompareScreen(from: state.branch, to: b.name),
+                  ),
+                ),
               ),
             if (!nb.hasRemote() && _branches.isNotEmpty)
               Padding(
@@ -243,11 +250,12 @@ class _BranchTile extends StatelessWidget {
     required this.onTap,
     required this.onMerge,
     required this.onDelete,
+    required this.onCompare,
   });
 
   final Branch branch;
   final bool enabled, canMerge;
-  final VoidCallback onTap, onMerge, onDelete;
+  final VoidCallback onTap, onMerge, onDelete, onCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -290,8 +298,14 @@ class _BranchTile extends StatelessWidget {
           : PopupMenuButton<String>(
               enabled: enabled,
               tooltip: 'More',
-              onSelected: (v) => v == 'merge' ? onMerge() : onDelete(),
+              onSelected: (v) => switch (v) {
+                'merge' => onMerge(),
+                'compare' => onCompare(),
+                _ => onDelete(),
+              },
               itemBuilder: (_) => [
+                if (tip != null)
+                  const PopupMenuItem(value: 'compare', child: MenuEntry(Icons.compare_arrows, 'Compare with current')),
                 if (canMerge)
                   const PopupMenuItem(value: 'merge', child: MenuEntry(Icons.call_merge, 'Merge into current')),
                 const PopupMenuItem(
