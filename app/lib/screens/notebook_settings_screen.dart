@@ -38,6 +38,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
   final _tagsKey = TextEditingController();
   final _extraFrontMatter = TextEditingController();
   late bool _autoSync;
+  late bool _squash;
   late bool _onDevice;
   late NewNoteName _newNoteName;
   late TitleFrom _titleFrom;
@@ -64,6 +65,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
     _authorName.text = _nb.author.name;
     _authorEmail.text = _nb.author.email;
     _autoSync = _nb.autoSync;
+    _squash = _nb.squashCommits;
     _loadNoteSettings(_nb);
     _loadStorage();
   }
@@ -191,6 +193,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
     mirrors: _mirrors,
     author: Author(name: _authorName.text.trim(), email: _authorEmail.text.trim()),
     autoSync: _autoSync,
+    squashCommits: _squash,
     settingsOnDevice: _onDevice,
     newNoteName: _newNoteName,
     defaultFolder: _defaultFolder.text.trim(),
@@ -393,6 +396,16 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
               subtitle: const Text('After changes, when the app opens and every 10 minutes'),
               value: _autoSync,
               onChanged: (v) => setState(() => _autoSync = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('One commit per sync'),
+              subtitle: const Text(
+                'Before pushing, the commits saved here since the last sync become one, so the history '
+                'shows a change per sync rather than one per save. Merges and what was pushed stay as they are.',
+              ),
+              value: _squash,
+              onChanged: (v) => setState(() => _squash = v),
             ),
             if (_remote.url.text.trim().isNotEmpty)
               Wrap(

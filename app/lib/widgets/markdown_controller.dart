@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../markdown/folding.dart';
 import '../markdown/pandoc.dart' show headingAttributes;
 import '../markdown/syntax.dart' show slugify, taskItems;
 import '../markdown/table_editing.dart';
@@ -46,6 +47,338 @@ class MarkdownController extends TextEditingController {
     notifyListeners();
   }
 
+  /// Links that find nothing, marked with a wavy line, and why.
+  List<({TextRange range, String reason})> _broken = const [];
+
+  List<({TextRange range, String reason})> get brokenLinks => _broken;
+
+  void setBrokenLinks(List<({TextRange range, String reason})> broken) {
+    _broken = broken;
+    notifyListeners();
+  }
+
+  /// Why the link around [offset] finds nothing, or null.
+  String? brokenAt(int offset) {
+    for (final b in _broken) {
+      if (offset >= b.range.start && offset <= b.range.end) return b.reason;
+    }
+    return null;
+  }
+
+  /// The search matches marked, for the document map.
+  List<TextRange> get highlights => _highlights;
+
+  // Folding: regions of lines that hide behind their first line, as in
+  // code editors. A folded region keeps the lines it had when folded, as
+  // offsets that edits before it move: where its first line starts, and
+  // where the line after it starts (or the end of the text). Text typed
+  // after a folded heading's lines stays out of them.
+
+  final _folds = <int, int>{};
+  (String, List<FoldRegion>, List<int>)? _regions;
+
+  /// The lines of the text and where each starts.
+  List<int> get lineStarts => _layoutOf().$3;
+
+  /// The regions that fold, by their first line.
+  List<FoldRegion> get foldRegions => _layoutOf().$2;
+
+  (String, List<FoldRegion>, List<int>) _layoutOf() {
+    final t = text;
+    if (_regions case final r? when identical(r.$1, t) || r.$1 == t) return r;
+    return _regions = _layout(t);
+  }
+
+  static (String, List<FoldRegion>, List<int>) _layout(String t) {
+    final lines = t.split('\n');
+    final starts = <int>[];
+    var at = 0;
+    for (final l in lines) {
+      starts.add(at);
+      at += l.length + 1;
+    }
+    return (t, findFoldRegions(lines), starts);
+  }
+
+  bool isFolded(FoldRegion r) => _folds.containsKey(lineStarts[r.header]);
+
+  bool get anyFolded => _folds.isNotEmpty;
+
+  /// Where the line after [r] starts, or the end of the text.
+  int _endOf(FoldRegion r) {
+    final starts = lineStarts;
+    return r.last + 1 < starts.length ? starts[r.last + 1] : text.length;
+  }
+
+  /// The folded lines, by the first line (that shows) and the last one
+  /// that hides; those inside others left out.
+  List<(int header, int last)> _foldedLines() {
+    final starts = lineStarts;
+    final out = <(int, int)>[];
+    for (final e in (_folds.entries.toList()..sort((a, b) => a.key - b.key))) {
+      final header = _lineOf(starts, e.key);
+      final last = e.value >= text.length ? starts.length - 1 : _lineOf(starts, e.value) - 1;
+      if (last <= header || (out.isNotEmpty && header <= out.last.$2)) continue;
+      out.add((header, last));
+    }
+    return out;
+  }
+
+  /// Which lines hide, null when none do.
+  List<bool>? hiddenLines() {
+    if (_folds.isEmpty) return null;
+    final hidden = List<bool>.filled(lineStarts.length, false);
+    for (final (header, last) in _foldedLines()) {
+      for (var i = header + 1; i <= last && i < hidden.length; i++) {
+        hidden[i] = true;
+      }
+    }
+    return hidden;
+  }
+
+  /// The ranges of text that hide: from the start of a folded region's
+  /// first hidden line to the start of the line after it (or the end).
+  List<TextRange> hiddenRanges() {
+    final starts = lineStarts;
+    return [
+      for (final (header, last) in _foldedLines())
+        TextRange(start: starts[header + 1], end: last + 1 < starts.length ? starts[last + 1] : text.length),
+    ];
+  }
+
+  /// The region whose first line is the one at [offset], else the
+  /// innermost one around it.
+  FoldRegion? regionAt(int offset) {
+    final starts = lineStarts;
+    var line = _lineOf(starts, offset);
+    FoldRegion? around;
+    for (final r in foldRegions) {
+      if (r.header == line) return r;
+      if (r.header < line && r.last >= line) around = r;
+    }
+    return around;
+  }
+
+  static int _lineOf(List<int> starts, int offset) {
+    var lo = 0, hi = starts.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= offset) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return lo;
+  }
+
+  /// The line (from 0) the offset is in.
+  int lineOf(int offset) => _lineOf(lineStarts, offset);
+
+  /// Folds [r], with [recursive] the regions inside it too. The cursor
+  /// leaves what hides.
+  void fold(FoldRegion r, {bool recursive = false}) {
+    final starts = lineStarts;
+    _folds[starts[r.header]] = _endOf(r);
+    if (recursive) {
+      for (final inner in foldRegions) {
+        if (inner.inside(r)) _folds[starts[inner.header]] = _endOf(inner);
+      }
+    }
+    _foldsChanged();
+  }
+
+  /// Unfolds [r], with [recursive] the regions inside it too.
+  void unfold(FoldRegion r, {bool recursive = false}) {
+    final starts = lineStarts;
+    _folds.remove(starts[r.header]);
+    if (recursive) {
+      for (final inner in foldRegions) {
+        if (inner.inside(r)) _folds.remove(starts[inner.header]);
+      }
+    }
+    _foldsChanged();
+  }
+
+  void toggleFold(FoldRegion r, {bool recursive = false}) =>
+      isFolded(r) ? unfold(r, recursive: recursive) : fold(r, recursive: recursive);
+
+  /// Folds every region, or with [kinds] those of these kinds.
+  void foldAll([Set<FoldKind>? kinds]) {
+    final starts = lineStarts;
+    for (final r in foldRegions) {
+      if (kinds == null || kinds.contains(r.kind)) _folds[starts[r.header]] = _endOf(r);
+    }
+    _foldsChanged();
+  }
+
+  /// Folds the sections without subheadings, leaving every heading in
+  /// sight, like an outline.
+  void foldSections() {
+    final starts = lineStarts;
+    final headings = [
+      for (final r in foldRegions)
+        if (r.kind == FoldKind.heading) r,
+    ];
+    for (final r in headings) {
+      if (!headings.any((o) => o.inside(r))) _folds[starts[r.header]] = _endOf(r);
+    }
+    _foldsChanged();
+  }
+
+  void unfoldAll() {
+    if (_folds.isEmpty) return;
+    _folds.clear();
+    _foldsChanged();
+  }
+
+  /// Unfolds what hides [offset].
+  void reveal(int offset) {
+    final starts = lineStarts;
+    final before = _folds.length;
+    _folds.removeWhere((header, end) {
+      final first = _lineOf(starts, header) + 1;
+      if (first >= starts.length) return false;
+      return offset >= starts[first] && (offset < end || end >= text.length);
+    });
+    if (_folds.length != before) _foldsChanged();
+  }
+
+  /// The first lines of the folded regions, to fold them again next time.
+  List<int> get foldedLines {
+    final starts = lineStarts;
+    return [for (final h in _folds.keys.toList()..sort()) _lineOf(starts, h)];
+  }
+
+  /// Folds the regions starting at these lines, where there still are.
+  void restoreFolds(Iterable<int> lines) {
+    final starts = lineStarts;
+    final at = {for (final r in foldRegions) r.header: r};
+    _folds.clear();
+    for (final l in lines) {
+      if (at[l] case final r?) _folds[starts[l]] = _endOf(r);
+    }
+    _foldsChanged();
+  }
+
+  void _foldsChanged() {
+    final sel = selection;
+    if (sel.isValid) {
+      final moved = _outOfHidden(sel, null);
+      if (moved != sel) {
+        super.value = value.copyWith(selection: moved);
+        return;
+      }
+    }
+    notifyListeners();
+  }
+
+  /// [sel] with its ends out of what hides: past it when the cursor came
+  /// from the line before ([from]), before it (at the end of the folded
+  /// region's first line) otherwise.
+  TextSelection _outOfHidden(TextSelection sel, TextSelection? from) {
+    final hidden = hiddenRanges();
+    if (hidden.isEmpty) return sel;
+    int place(int offset, int? was) {
+      for (final r in hidden) {
+        final inside = offset >= r.start && (offset < r.end || (r.end == text.length && offset <= r.end));
+        if (!inside) continue;
+        final after = r.end == text.length ? null : r.end;
+        if (was != null && was < r.start && after != null) return after;
+        return r.start - 1;
+      }
+      return offset;
+    }
+
+    final extent = place(sel.extentOffset, from?.extentOffset);
+    final base = sel.isCollapsed ? extent : place(sel.baseOffset, from?.baseOffset);
+    if (extent == sel.extentOffset && base == sel.baseOffset) return sel;
+    return TextSelection(baseOffset: base, extentOffset: extent);
+  }
+
+  @override
+  set value(TextEditingValue newValue) {
+    if (_folds.isEmpty) {
+      super.value = newValue;
+      return;
+    }
+    final old = value;
+    if (newValue.text != old.text) {
+      _moveFolds(old.text, newValue.text);
+      super.value = newValue;
+      return;
+    }
+    if (newValue.selection != old.selection && newValue.selection.isValid) {
+      final sel = newValue.selection;
+      // Moving onto hidden lines from the line next to them steps over
+      // them; getting there otherwise (a search, a jump) unfolds them.
+      final hidden = hiddenRanges();
+      bool adjacent(int was, TextRange r) {
+        final starts = lineStarts;
+        final line = _lineOf(starts, was);
+        final before = _lineOf(starts, r.start) - 1, after = r.end >= text.length ? -1 : _lineOf(starts, r.end);
+        return line == before || line == after;
+      }
+
+      final ext = sel.extentOffset;
+      final inHidden = hidden
+          .where((r) => ext >= r.start && (ext < r.end || (r.end == text.length && ext <= r.end)))
+          .firstOrNull;
+      if (inHidden != null && old.selection.isValid && !adjacent(old.selection.extentOffset, inHidden)) {
+        super.value = newValue;
+        reveal(ext);
+        return;
+      }
+      super.value = newValue.copyWith(selection: _outOfHidden(sel, old.selection.isValid ? old.selection : null));
+      return;
+    }
+    super.value = newValue;
+  }
+
+  /// Keeps the folded regions where they are after the text changed from
+  /// [old] to [now]: edits before one move it, edits after it and in its
+  /// first line leave its lines as they are; edits of what it hides, or of
+  /// the end of its first line, unfold it.
+  void _moveFolds(String old, String now) {
+    final n = min(old.length, now.length);
+    var p = 0;
+    while (p < n && old.codeUnitAt(p) == now.codeUnitAt(p)) {
+      p++;
+    }
+    var s = 0;
+    while (s < n - p && old.codeUnitAt(old.length - 1 - s) == now.codeUnitAt(now.length - 1 - s)) {
+      s++;
+    }
+    final oldEnd = old.length - s;
+    final inserted = now.substring(p, now.length - s);
+    final delta = now.length - old.length;
+    final starts = lineStarts; // still the old text's
+    final kept = <int, int>{};
+    for (final MapEntry(key: h, value: end) in _folds.entries) {
+      final headerLine = _lineOf(starts, h);
+      if (headerLine + 1 >= starts.length) continue;
+      final headerEnd = starts[headerLine + 1] - 1;
+      if (p >= end && end < old.length) {
+        kept[h] = end; // after it
+      } else if (oldEnd <= h) {
+        kept[h + delta] = end + delta; // before it
+      } else if (p >= h && oldEnd <= headerEnd && !inserted.contains('\n')) {
+        kept[h] = end + delta; // in its first line
+      }
+    }
+    // Only where regions still start, and lines start.
+    final layout = _regions = _layout(now);
+    final newStarts = layout.$3.toSet();
+    final headers = {for (final r in layout.$2) layout.$3[r.header]};
+    _folds
+      ..clear()
+      ..addEntries(
+        kept.entries.where(
+          (e) => headers.contains(e.key) && (e.value >= now.length || newStarts.contains(e.value)) && e.value > e.key,
+        ),
+      );
+  }
+
   /// The width the text is laid out in. Tables wider than it are laid out
   /// small and invisible, one line a row, and the editor shows them over
   /// that at their size, in strips that scroll sideways ([wideTables]).
@@ -61,14 +394,19 @@ class MarkdownController extends TextEditingController {
   final _widths = <String, double>{};
   (TextStyle, TextScaler)? _measured;
 
-  /// The style of tables, which are in monospace so that lined up pipes
-  /// look lined up; with a fixed line height, which wide tables keep.
-  static TextStyle tableStyle(TextStyle base) => base.copyWith(
-    fontFamily: monoFont,
-    fontFamilyFallback: monoFallback,
-    fontSize: (base.fontSize ?? 16) * 0.92,
-    height: base.height ?? 1.4,
-  );
+  /// The style of tables and code, which are in monospace so that lined up
+  /// pipes look lined up; with a fixed line height, which wide tables
+  /// keep: the text's, as the lines' heights are their own (the editor
+  /// has no strut, so folded lines can take no room).
+  static TextStyle tableStyle(TextStyle base) {
+    final size = (base.fontSize ?? 16) * 0.92;
+    return base.copyWith(
+      fontFamily: monoFont,
+      fontFamilyFallback: monoFallback,
+      fontSize: size,
+      height: base.height == null ? 1.4 : base.height! * (base.fontSize ?? 16) / size,
+    );
+  }
 
   /// The spans of a table row in [style], coloured as in the text.
   List<InlineSpan> rowSpans(String row, TextStyle style, ColorScheme colors) {
@@ -77,12 +415,33 @@ class MarkdownController extends TextEditingController {
     return spans;
   }
 
+  /// How folded lines are laid out: too small to see or to take room.
+  static const hiddenStyle = TextStyle(
+    fontSize: 0.1,
+    height: 0.1,
+    color: Color(0x00000000),
+    letterSpacing: 0,
+    wordSpacing: 0,
+    decoration: TextDecoration.none,
+    backgroundColor: Color(0x00000000),
+  );
+
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
     final base = style ?? const TextStyle();
+    final hidden = hiddenLines();
     if (text.length > _limit) {
       wideTables = const [];
-      return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+      if (hidden == null) return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+      // Unhighlighted, the folded lines hidden.
+      final lines = text.split('\n');
+      return TextSpan(
+        style: base,
+        children: [
+          for (var i = 0; i < lines.length; i++)
+            TextSpan(text: i < lines.length - 1 ? '${lines[i]}\n' : lines[i], style: hidden[i] ? hiddenStyle : null),
+        ],
+      );
     }
     final colors = Theme.of(context).colorScheme;
     final muted = base.copyWith(color: colors.onSurfaceVariant);
@@ -91,12 +450,22 @@ class MarkdownController extends TextEditingController {
 
     final lines = text.split('\n');
     final tables = _tableLines(lines);
-    final small = _wideTables(lines, tables, mono, MediaQuery.textScalerOf(context));
+    final small = _wideTables(lines, tables, mono, MediaQuery.textScalerOf(context), hidden);
     var inFence = false;
     var inFront = lines.isNotEmpty && lines.first.trimRight() == '---';
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       final nl = i < lines.length - 1 ? '\n' : '';
+      if (hidden != null && hidden[i]) {
+        // Still followed, for where code blocks and the front matter end.
+        if (inFront && i > 0 && (line.trimRight() == '---' || line.trimRight() == '...')) {
+          inFront = false;
+        } else if (!inFront && (line.trimLeft().startsWith('```') || line.trimLeft().startsWith('~~~'))) {
+          inFence = !inFence;
+        }
+        spans.add(TextSpan(text: line + nl, style: hiddenStyle));
+        continue;
+      }
       if (inFront) {
         spans.add(TextSpan(text: line + nl, style: muted));
         if (i > 0 && (line.trimRight() == '---' || line.trimRight() == '...')) inFront = false;
@@ -155,12 +524,61 @@ class MarkdownController extends TextEditingController {
       _inlineSpans(rest, lineStyle, mono, colors, spans);
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
-    return TextSpan(style: base, children: _highlights.isEmpty ? spans : _marked(spans, base));
+    var marked = _highlights.isEmpty ? spans : _marked(spans, base);
+    if (_broken.isNotEmpty) marked = _wavy(marked, base, colors.error);
+    return TextSpan(style: base, children: marked);
+  }
+
+  /// Splits [spans] (flat, with text only) at the broken links and
+  /// underlines those with a wavy line.
+  List<InlineSpan> _wavy(List<InlineSpan> spans, TextStyle base, Color color) {
+    final ranges = [for (final b in _broken) b.range]..sort((a, b) => a.start - b.start);
+    final out = <InlineSpan>[];
+    var pos = 0, r = 0;
+    for (final span in spans.cast<TextSpan>()) {
+      final t = span.text ?? '';
+      final start = pos, end = pos + t.length;
+      pos = end;
+      while (r < ranges.length && ranges[r].end <= start) {
+        r++;
+      }
+      if (r >= ranges.length || ranges[r].start >= end || identical(span.style, hiddenStyle)) {
+        out.add(span);
+        continue;
+      }
+      TextSpan part(int from, int to, bool wavy) => TextSpan(
+        text: t.substring(from - start, to - start),
+        style: wavy
+            ? (span.style ?? base).copyWith(
+                decoration: TextDecoration.underline,
+                decorationStyle: TextDecorationStyle.wavy,
+                decorationColor: color,
+              )
+            : span.style,
+        onEnter: span.onEnter,
+        onExit: span.onExit,
+      );
+      var cut = start;
+      for (var k = r; k < ranges.length && ranges[k].start < end; k++) {
+        final a = max(ranges[k].start, cut), b = min(ranges[k].end, end);
+        if (a > cut) out.add(part(cut, a, false));
+        if (b > a) out.add(part(a, b, true));
+        cut = max(cut, b);
+      }
+      if (cut < end) out.add(part(cut, end, false));
+    }
+    return out;
   }
 
   /// Finds the tables wider than [wrapWidth] for [wideTables], and returns
   /// the styles their lines are laid out in, by line.
-  Map<int, TextStyle> _wideTables(List<String> lines, Set<int> tables, TextStyle mono, TextScaler scaler) {
+  Map<int, TextStyle> _wideTables(
+    List<String> lines,
+    Set<int> tables,
+    TextStyle mono,
+    TextScaler scaler,
+    List<bool>? hidden,
+  ) {
     final width = wrapWidth;
     final found = <WideTable>[];
     final styles = <int, TextStyle>{};
@@ -186,13 +604,14 @@ class MarkdownController extends TextEditingController {
       starts.add(offset);
       offset += l.length + 1;
     }
+    bool shown(int i) => tables.contains(i) && (hidden == null || !hidden[i]);
     while (i < lines.length) {
-      if (!tables.contains(i)) {
+      if (!shown(i)) {
         i++;
         continue;
       }
       var last = i;
-      while (tables.contains(last + 1)) {
+      while (shown(last + 1)) {
         last++;
       }
       var widest = 0.0;
@@ -281,7 +700,8 @@ class MarkdownController extends TextEditingController {
       final t = m.group(0)!;
       final TextStyle st;
       if (m.group(1) != null) {
-        st = mono.copyWith(backgroundColor: colors.surfaceContainerHighest);
+        // As high as before the lines kept their own heights.
+        st = mono.copyWith(height: style.height ?? mono.height, backgroundColor: colors.surfaceContainerHighest);
       } else if (m.group(2) != null) {
         st = style.copyWith(fontWeight: FontWeight.bold);
       } else if (m.group(3) != null) {

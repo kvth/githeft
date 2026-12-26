@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 import '../state.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/folder_note.dart';
@@ -15,6 +16,7 @@ import '../widgets/note_views.dart';
 import '../widgets/sync_button.dart';
 import 'app_settings_screen.dart';
 import 'branches_screen.dart';
+import 'broken_links_screen.dart';
 import 'conflict_screen.dart';
 import 'editor_screen.dart';
 import 'folder_settings_screen.dart';
@@ -529,7 +531,15 @@ class _NotesScreenState extends State<NotesScreen> {
                     ? TextField(
                         controller: _search,
                         autofocus: true,
-                        decoration: const InputDecoration(hintText: 'Search notes', border: InputBorder.none),
+                        decoration: InputDecoration(
+                          hintText: 'Search notes',
+                          border: InputBorder.none,
+                          suffixIcon: IconButton(
+                            tooltip: 'How to search',
+                            icon: const Icon(Icons.help_outline),
+                            onPressed: () => showSearchHelp(context, _search, _reload),
+                          ),
+                        ),
                         onChanged: (_) => _reload(),
                       )
                     : Text(_title),
@@ -1012,6 +1022,12 @@ class _Drawer extends StatelessWidget {
         ),
         ListTile(
           contentPadding: padding,
+          leading: const Icon(Icons.link_off),
+          title: const Text('Broken links'),
+          onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BrokenLinksScreen()))),
+        ),
+        ListTile(
+          contentPadding: padding,
           leading: const Icon(Icons.history),
           title: const Text('History'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
@@ -1172,4 +1188,62 @@ class _CheckedOutBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a search can ask for, with examples that go into the search when
+/// tapped.
+void showSearchHelp(BuildContext context, TextEditingController search, VoidCallback onChanged) {
+  const examples = [
+    ('seeds beds', 'Notes with both words, in the text, the title or the path; any case'),
+    ('"dig the beds"', 'The words as they are written, one after the other'),
+    ('milk OR bread', 'Either of them'),
+    ('seeds -milk', 'Without milk'),
+    ('tag:garden', 'Tagged garden, or garden/…'),
+    ('path:journal', 'In the folder or the file path'),
+    ('file:plan', 'In the file name'),
+    ('title:ideas', 'In the title'),
+    ('content:anna', 'In the text only'),
+    (
+      r'/\d{3}-\d{4}/',
+      'A regular expression, any case; start it with (?-i) to match the case, (?m) for ^ and \$ at line ends',
+    ),
+    ('tag:/^pro/', 'Fields take phrases and regular expressions too'),
+    ('garden -(seeds OR tools)', 'Brackets group words, OR and -'),
+  ];
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (context, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('Searching notes', style: theme.textTheme.titleMedium),
+            ),
+            for (final (example, what) in examples)
+              ListTile(
+                title: Text(
+                  example,
+                  style: TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback),
+                ),
+                subtitle: Text(what),
+                onTap: () {
+                  search.text = example;
+                  search.selection = TextSelection.collapsed(offset: example.length);
+                  Navigator.pop(context);
+                  onChanged();
+                },
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

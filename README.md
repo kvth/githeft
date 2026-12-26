@@ -27,7 +27,10 @@ editable with any other tool.
   to and why it failed, and the sync button turns red when one failed.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
-  or by hand.
+  or by hand. With **One commit per sync** (Notebook settings), a sync
+  makes the commits saved since the last one a single commit before
+  pushing, its message listing what they were; merges and what was pushed
+  already stay as they are.
 - **Sync at a glance** — the drawer shows under each notebook how many
   files changed here, and how many commits there are to send and to
   receive (as of the last fetch), or that the last sync failed. **Changes
@@ -57,6 +60,33 @@ editable with any other tool.
   matter. Undo and redo, find in note, an outline to jump to headings, zen
   mode, discard changes, renaming, moving and sharing the note. Saving only
   touches the lines it changes, so diffs stay small.
+- **Folding** — an arrow left of a heading folds everything below it down
+  to the next heading as high (its subheadings too), and code blocks, math
+  blocks, fenced divs, `<details>`, quotes, list items with sub-items and
+  the front matter fold the same way; a ⋯ marks what is folded. Shift+click
+  (or a long press) folds or unfolds what is inside too. Ctrl+Shift+[ and ]
+  fold and unfold at the cursor, with Alt everything; the menu has Fold all,
+  Unfold all and Fold sections, which leaves every heading in sight. The
+  cursor steps over folded lines, finding or jumping to something in them
+  unfolds them, and each note keeps its folds for next time on the device.
+- **Document map** (Settings → Editing) — in place of the scroll bar, the
+  whole note in small beside the text as code editors show it: headings
+  and code in their colours, folded parts left out, search matches and
+  broken links marked. Tap it to go there, drag the slider to scroll.
+- **Word count** — the editor's menu counts words, characters with and
+  without spaces, paragraphs and lines of the note and of the selection,
+  and the time to read it; switched on, the count shows below the text
+  while writing.
+- **Completing links** — typing a link's destination, `[text](…`, offers
+  the notebook's notes and files that match what was typed (images first
+  after `![`), as paths from the note's folder; after a `#` it offers the
+  headings of that note, or of this one. Arrows and Enter or Tab pick one,
+  Escape closes them.
+- **Broken links** — links to notes and files that are not there, and to
+  headings or `^blocks` a note does not have, get a red wavy line in the
+  editor, and the bar of the link at the cursor says what is wrong.
+  **Broken links** in the drawer lists them for the whole notebook; a tap
+  opens the note with the link selected.
 - **Notes in tabs** — select notes in the list and Open puts each in a tab;
   a note link or backlink opens in a new tab (a note open already is
   switched to), + opens another one. The tabs along the top switch between
@@ -141,6 +171,12 @@ editable with any other tool.
   `.githeft/` move them into the root's `.githeft.yaml` when this version
   opens them; older versions of the app no longer see them. Every setting
   is described in [docs/settings.md](docs/settings.md).
+- **Search** — words are found anywhere in a note (text, title, path) in
+  any case, all of them; `"a phrase"` as written, `/a regex/`, `-word` for
+  notes without it, `OR` and brackets: `garden -(seeds OR tools)`.
+  `tag:`, `path:`, `file:`, `title:` and `content:` look only there, also
+  with a phrase or a regex (`tag:/^pro/`). The ? in the search field lists
+  them with examples.
 - **Browsing** — all notes, folders, tags, the archive and search; sort by
   modified, created, title or file name, either way round. Select several
   notes to pin, archive, colour, move or delete them at once; rename, move
@@ -258,6 +294,11 @@ editable with any other tool.
   what one commit changed and keeps everything since: edits line by line,
   added files go, deleted ones come back, moved ones return; when a file
   changed again in the same places, it says which and changes nothing.
+  **Line history** (in the editor's menu) shows which commit last changed
+  each line of the note, as git blame does, following the note through
+  renames and into merged changes from other devices: the lines in runs
+  under their commit, newer ones in a stronger colour, those not
+  committed yet marked; a tap shows what the commit changed.
   **Find** (the search button) lists the commits where a text came into a
   file or went out of it, with the line, in the notebook or in one note
   (also before its renames): the way to find text that was deleted.

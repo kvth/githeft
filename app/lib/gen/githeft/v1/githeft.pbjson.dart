@@ -373,6 +373,7 @@ const Notebook$json = {
       '5': 8,
       '10': 'hasSharedSettings'
     },
+    {'1': 'squash_commits', '3': 17, '4': 1, '5': 8, '10': 'squashCommits'},
   ],
 };
 
@@ -389,7 +390,8 @@ final $typed_data.Uint8List notebookDescriptor = $convert.base64Decode(
     'KAsyFy5naXRoZWZ0LnYxLkZyb250TWF0dGVyUgtmcm9udE1hdHRlchIXCgd3ZWJfdXJsGAwgAS'
     'gJUgZ3ZWJVcmwSGQoId2ViX25hbWUYDSABKAlSB3dlYk5hbWUSLAoSc2V0dGluZ3Nfb25fZGV2'
     'aWNlGA4gASgIUhBzZXR0aW5nc09uRGV2aWNlEi4KE2hhc19zaGFyZWRfc2V0dGluZ3MYDyABKA'
-    'hSEWhhc1NoYXJlZFNldHRpbmdz');
+    'hSEWhhc1NoYXJlZFNldHRpbmdzEiUKDnNxdWFzaF9jb21taXRzGBEgASgIUg1zcXVhc2hDb21t'
+    'aXRz');
 
 @$core.Deprecated('Use frontMatterDescriptor instead')
 const FrontMatter$json = {
@@ -1691,6 +1693,116 @@ const GetBacklinksResponse$json = {
 final $typed_data.Uint8List getBacklinksResponseDescriptor = $convert.base64Decode(
     'ChRHZXRCYWNrbGlua3NSZXNwb25zZRItCgVub3RlcxgBIAMoCzIXLmdpdGhlZnQudjEuTm90ZV'
     'N1bW1hcnlSBW5vdGVz');
+
+@$core.Deprecated('Use getBrokenLinksRequestDescriptor instead')
+const GetBrokenLinksRequest$json = {
+  '1': 'GetBrokenLinksRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'text', '17': true},
+  ],
+  '8': [
+    {'1': '_text'},
+  ],
+};
+
+/// Descriptor for `GetBrokenLinksRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBrokenLinksRequestDescriptor = $convert.base64Decode(
+    'ChVHZXRCcm9rZW5MaW5rc1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSW'
+    'QSEgoEcGF0aBgCIAEoCVIEcGF0aBIXCgR0ZXh0GAMgASgJSABSBHRleHSIAQFCBwoFX3RleHQ=');
+
+@$core.Deprecated('Use brokenLinkDescriptor instead')
+const BrokenLink$json = {
+  '1': 'BrokenLink',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'line', '3': 2, '4': 1, '5': 5, '10': 'line'},
+    {'1': 'start', '3': 3, '4': 1, '5': 5, '10': 'start'},
+    {'1': 'end', '3': 4, '4': 1, '5': 5, '10': 'end'},
+    {'1': 'target', '3': 5, '4': 1, '5': 9, '10': 'target'},
+    {'1': 'reason', '3': 6, '4': 1, '5': 9, '10': 'reason'},
+    {'1': 'line_text', '3': 7, '4': 1, '5': 9, '10': 'lineText'},
+  ],
+};
+
+/// Descriptor for `BrokenLink`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List brokenLinkDescriptor = $convert.base64Decode(
+    'CgpCcm9rZW5MaW5rEhIKBHBhdGgYASABKAlSBHBhdGgSEgoEbGluZRgCIAEoBVIEbGluZRIUCg'
+    'VzdGFydBgDIAEoBVIFc3RhcnQSEAoDZW5kGAQgASgFUgNlbmQSFgoGdGFyZ2V0GAUgASgJUgZ0'
+    'YXJnZXQSFgoGcmVhc29uGAYgASgJUgZyZWFzb24SGwoJbGluZV90ZXh0GAcgASgJUghsaW5lVG'
+    'V4dA==');
+
+@$core.Deprecated('Use getBrokenLinksResponseDescriptor instead')
+const GetBrokenLinksResponse$json = {
+  '1': 'GetBrokenLinksResponse',
+  '2': [
+    {
+      '1': 'links',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.BrokenLink',
+      '10': 'links'
+    },
+  ],
+};
+
+/// Descriptor for `GetBrokenLinksResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBrokenLinksResponseDescriptor =
+    $convert.base64Decode(
+        'ChZHZXRCcm9rZW5MaW5rc1Jlc3BvbnNlEiwKBWxpbmtzGAEgAygLMhYuZ2l0aGVmdC52MS5Ccm'
+        '9rZW5MaW5rUgVsaW5rcw==');
+
+@$core.Deprecated('Use listLinkTargetsRequestDescriptor instead')
+const ListLinkTargetsRequest$json = {
+  '1': 'ListLinkTargetsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `ListLinkTargetsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listLinkTargetsRequestDescriptor =
+    $convert.base64Decode(
+        'ChZMaXN0TGlua1RhcmdldHNSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0'
+        'lk');
+
+@$core.Deprecated('Use linkTargetDescriptor instead')
+const LinkTarget$json = {
+  '1': 'LinkTarget',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'note', '3': 3, '4': 1, '5': 8, '10': 'note'},
+  ],
+};
+
+/// Descriptor for `LinkTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkTargetDescriptor = $convert.base64Decode(
+    'CgpMaW5rVGFyZ2V0EhIKBHBhdGgYASABKAlSBHBhdGgSFAoFdGl0bGUYAiABKAlSBXRpdGxlEh'
+    'IKBG5vdGUYAyABKAhSBG5vdGU=');
+
+@$core.Deprecated('Use listLinkTargetsResponseDescriptor instead')
+const ListLinkTargetsResponse$json = {
+  '1': 'ListLinkTargetsResponse',
+  '2': [
+    {
+      '1': 'targets',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.LinkTarget',
+      '10': 'targets'
+    },
+  ],
+};
+
+/// Descriptor for `ListLinkTargetsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listLinkTargetsResponseDescriptor =
+    $convert.base64Decode(
+        'ChdMaXN0TGlua1RhcmdldHNSZXNwb25zZRIwCgd0YXJnZXRzGAEgAygLMhYuZ2l0aGVmdC52MS'
+        '5MaW5rVGFyZ2V0Ugd0YXJnZXRz');
 
 @$core.Deprecated('Use getLinkGraphRequestDescriptor instead')
 const GetLinkGraphRequest$json = {
@@ -3067,6 +3179,67 @@ final $typed_data.Uint8List commitDescriptor = $convert.base64Decode(
     'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybBIcCglhZGRpdGlv'
     'bnMYCSABKAVSCWFkZGl0aW9ucxIcCglkZWxldGlvbnMYCiABKAVSCWRlbGV0aW9ucxIUCgVmaW'
     'xlcxgLIAEoBVIFZmlsZXMSEgoEcGF0aBgMIAEoCVIEcGF0aA==');
+
+@$core.Deprecated('Use blameRequestDescriptor instead')
+const BlameRequest$json = {
+  '1': 'BlameRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+  ],
+};
+
+/// Descriptor for `BlameRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List blameRequestDescriptor = $convert.base64Decode(
+    'CgxCbGFtZVJlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEgoEcGF0aB'
+    'gCIAEoCVIEcGF0aA==');
+
+@$core.Deprecated('Use blameResponseDescriptor instead')
+const BlameResponse$json = {
+  '1': 'BlameResponse',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+    {
+      '1': 'runs',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.BlameRun',
+      '10': 'runs'
+    },
+    {
+      '1': 'commits',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'commits'
+    },
+    {'1': 'cut_off', '3': 4, '4': 1, '5': 8, '10': 'cutOff'},
+  ],
+};
+
+/// Descriptor for `BlameResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List blameResponseDescriptor = $convert.base64Decode(
+    'Cg1CbGFtZVJlc3BvbnNlEhIKBHRleHQYASABKAlSBHRleHQSKAoEcnVucxgCIAMoCzIULmdpdG'
+    'hlZnQudjEuQmxhbWVSdW5SBHJ1bnMSLAoHY29tbWl0cxgDIAMoCzISLmdpdGhlZnQudjEuQ29t'
+    'bWl0Ugdjb21taXRzEhcKB2N1dF9vZmYYBCABKAhSBmN1dE9mZg==');
+
+@$core.Deprecated('Use blameRunDescriptor instead')
+const BlameRun$json = {
+  '1': 'BlameRun',
+  '2': [
+    {'1': 'line', '3': 1, '4': 1, '5': 5, '10': 'line'},
+    {'1': 'count', '3': 2, '4': 1, '5': 5, '10': 'count'},
+    {'1': 'commit', '3': 3, '4': 1, '5': 5, '10': 'commit'},
+    {'1': 'path', '3': 4, '4': 1, '5': 9, '10': 'path'},
+  ],
+};
+
+/// Descriptor for `BlameRun`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List blameRunDescriptor = $convert.base64Decode(
+    'CghCbGFtZVJ1bhISCgRsaW5lGAEgASgFUgRsaW5lEhQKBWNvdW50GAIgASgFUgVjb3VudBIWCg'
+    'Zjb21taXQYAyABKAVSBmNvbW1pdBISCgRwYXRoGAQgASgJUgRwYXRo');
 
 @$core.Deprecated('Use listCommitsRequestDescriptor instead')
 const ListCommitsRequest$json = {

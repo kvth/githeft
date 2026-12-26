@@ -270,7 +270,11 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 	if err != nil {
 		return nil, err
 	}
-	query := strings.ToLower(strings.TrimSpace(m.Query))
+	query := strings.TrimSpace(m.Query)
+	find, err := parseSearch(query)
+	if err != nil {
+		return nil, err
+	}
 	tag := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(m.Tag), "#"))
 
 	res := &v1.ListNotesResponse{}
@@ -313,7 +317,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 				return
 			}
 		}
-		if query != "" && !matches(rel, full, info, query) {
+		if find != nil && !find.match(&searchDoc{rel: rel, full: full, info: info}) {
 			return
 		}
 		s := summary(rel, info)
@@ -390,14 +394,6 @@ func hasTag(tags []string, tag string) bool {
 		}
 	}
 	return false
-}
-
-func matches(rel, full string, info notes.Info, query string) bool {
-	if strings.Contains(strings.ToLower(rel), query) || strings.Contains(strings.ToLower(info.Title), query) {
-		return true
-	}
-	data, err := os.ReadFile(full)
-	return err == nil && strings.Contains(strings.ToLower(string(data)), query)
 }
 
 func sortNotes(list []*v1.NoteSummary, order v1.SortOrder, reverse bool) {

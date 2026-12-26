@@ -367,8 +367,20 @@ type SyncResult struct {
 	Conflicts []string
 }
 
+// SyncOptions change what a sync does.
+type SyncOptions struct {
+	// Squash makes the commits not on the remote yet one before pushing
+	// them, back to the last merge.
+	Squash bool
+}
+
 // Sync commits local changes, fetches the remote, merges and pushes.
 func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncResult, error) {
+	return r.SyncWith(ctx, remote, author, SyncOptions{})
+}
+
+// SyncWith syncs as Sync does, with options.
+func (r *Repo) SyncWith(ctx context.Context, remote Remote, author Signature, opts SyncOptions) (SyncResult, error) {
 	defer r.lock()()
 	var res SyncResult
 	if _, detached := r.detached(); detached {
@@ -384,7 +396,7 @@ func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncR
 	branch := r.Branch()
 	// A push races with other devices: on rejection fetch and merge again.
 	for attempt := 0; ; attempt++ {
-		err := r.syncOnce(ctx, auth, remote.Auth, branch, author, &res)
+		err := r.syncOnce(ctx, auth, remote.Auth, branch, author, opts, &res)
 		if attempt < 2 && errors.Is(err, errPushRejected) {
 			continue
 		}
@@ -394,9 +406,14 @@ func (r *Repo) Sync(ctx context.Context, remote Remote, author Signature) (SyncR
 
 var errPushRejected = errors.New("the remote changed during the sync")
 
-func (r *Repo) syncOnce(ctx context.Context, auth transport.AuthMethod, creds *Auth, branch string, author Signature, res *SyncResult) error {
+func (r *Repo) syncOnce(ctx context.Context, auth transport.AuthMethod, creds *Auth, branch string, author Signature, sync SyncOptions, res *SyncResult) error {
 	if err := r.fetch(ctx, auth, creds); err != nil {
 		return err
+	}
+	if sync.Squash {
+		if err := r.squash(); err != nil {
+			return fmt.Errorf("squash: %w", err)
+		}
 	}
 	localRef := plumbing.NewBranchReferenceName(branch)
 	remoteRef := plumbing.NewRemoteReferenceName(remoteName, branch)

@@ -53,6 +53,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
     splitView = _prefs.getBool('splitView') ?? true;
+    documentMap = _prefs.getBool('documentMap') ?? false;
+    wordCount = _prefs.getBool('wordCount') ?? false;
     scrollTogether = _prefs.getBool('scrollTogether') ?? true;
     notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
@@ -84,6 +86,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wide screens show the editor and the preview side by side.
   late bool splitView;
+
+  /// The editor shows the whole note in small beside the text, in place of
+  /// the scroll bar.
+  late bool documentMap;
+
+  /// The editor counts the words of the note while it is written.
+  late bool wordCount;
 
   /// The text and its preview scroll together: the preview beside the
   /// text follows it, and the other way round, and switching between them
@@ -406,6 +415,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setDocumentMap(bool v) async {
+    documentMap = v;
+    await _prefs.setBool('documentMap', v);
+    notifyListeners();
+  }
+
+  Future<void> setWordCount(bool v) async {
+    wordCount = v;
+    await _prefs.setBool('wordCount', v);
+    notifyListeners();
+  }
+
   Future<void> setScrollTogether(bool v) async {
     scrollTogether = v;
     await _prefs.setBool('scrollTogether', v);
@@ -470,6 +491,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     _setRecent(id, [for (final n in recentNotes(id)) (path: moved(n.path), title: n.title)]);
     _setPositions(id, {for (final MapEntry(:key, :value) in _positions(id).entries) moved(key): value});
+    _setFolds(id, {for (final MapEntry(:key, :value) in _folds(id).entries) moved(key): value});
   }
 
   /// Notes of the notebook [id] are gone; a path ending in / is a folder.
@@ -480,6 +502,37 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (!gone(n.path)) n,
     ]);
     _setPositions(id, Map.of(_positions(id))..removeWhere((path, _) => gone(path)));
+    _setFolds(id, Map.of(_folds(id))..removeWhere((path, _) => gone(path)));
+  }
+
+  /// The first lines (from 0) of the regions folded in the note at [path]
+  /// of the notebook [id] when it was last left.
+  List<int> noteFolds(String id, String path) {
+    try {
+      final all = (jsonDecode(_prefs.getString('folds.$id') ?? '{}') as Map).cast<String, Object?>();
+      return [for (final l in (all[path] as List? ?? const [])) l as int];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void setNoteFolds(String id, String path, List<int> lines) {
+    final all = _folds(id)..remove(path);
+    if (lines.isNotEmpty) all[path] = lines;
+    _setFolds(id, all);
+  }
+
+  Map<String, Object?> _folds(String id) {
+    try {
+      return (jsonDecode(_prefs.getString('folds.$id') ?? '{}') as Map).cast();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _setFolds(String id, Map<String, Object?> folds) {
+    final kept = folds.entries.skip(max(0, folds.length - positionCount));
+    unawaited(_prefs.setString('folds.$id', jsonEncode(Map.fromEntries(kept))));
   }
 
   /// How many notes per notebook [notePosition] remembers.
@@ -539,6 +592,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'checkedToBottom': '$checkedToBottom',
     'autoPair': '$autoPair',
     'splitView': '$splitView',
+    'documentMap': '$documentMap',
+    'wordCount': '$wordCount',
     'scrollTogether': '$scrollTogether',
     'showHidden': '$showHidden',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
@@ -555,6 +610,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);
     if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
+    if (bool.tryParse(app['documentMap'] ?? '') case final v?) await setDocumentMap(v);
+    if (bool.tryParse(app['wordCount'] ?? '') case final v?) await setWordCount(v);
     if (bool.tryParse(app['scrollTogether'] ?? '') case final v?) await setScrollTogether(v);
     if (bool.tryParse(app['showHidden'] ?? '') case final v?) await setShowHidden(v);
     for (final k in ['authorName', 'authorEmail']) {

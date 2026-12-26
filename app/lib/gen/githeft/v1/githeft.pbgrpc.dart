@@ -395,6 +395,23 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getLinkGraph, request, options: options);
   }
 
+  /// Links that find nothing: no note or file of that name, or no such
+  /// heading in the note they point to.
+  $grpc.ResponseFuture<$0.GetBrokenLinksResponse> getBrokenLinks(
+    $0.GetBrokenLinksRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getBrokenLinks, request, options: options);
+  }
+
+  /// Every note and file a link can point to, to complete links.
+  $grpc.ResponseFuture<$0.ListLinkTargetsResponse> listLinkTargets(
+    $0.ListLinkTargetsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listLinkTargets, request, options: options);
+  }
+
   /// Title, description and image of a web page, for a preview of a link in
   /// a note. Only public http(s) addresses are fetched.
   $grpc.ResponseFuture<$0.LinkPreview> getLinkPreview(
@@ -603,6 +620,15 @@ class GitheftClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$revertCommit, request, options: options);
+  }
+
+  /// Which commit last changed each line of a file, following it through
+  /// renames and merges.
+  $grpc.ResponseFuture<$0.BlameResponse> blame(
+    $0.BlameRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$blame, request, options: options);
   }
 
   /// Branches: a notebook shows one branch at a time and syncs that one.
@@ -861,6 +887,16 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetLinkGraph',
           ($0.GetLinkGraphRequest value) => value.writeToBuffer(),
           $0.LinkGraph.fromBuffer);
+  static final _$getBrokenLinks =
+      $grpc.ClientMethod<$0.GetBrokenLinksRequest, $0.GetBrokenLinksResponse>(
+          '/githeft.v1.Githeft/GetBrokenLinks',
+          ($0.GetBrokenLinksRequest value) => value.writeToBuffer(),
+          $0.GetBrokenLinksResponse.fromBuffer);
+  static final _$listLinkTargets =
+      $grpc.ClientMethod<$0.ListLinkTargetsRequest, $0.ListLinkTargetsResponse>(
+          '/githeft.v1.Githeft/ListLinkTargets',
+          ($0.ListLinkTargetsRequest value) => value.writeToBuffer(),
+          $0.ListLinkTargetsResponse.fromBuffer);
   static final _$getLinkPreview =
       $grpc.ClientMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
           '/githeft.v1.Githeft/GetLinkPreview',
@@ -985,6 +1021,10 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/RevertCommit',
           ($0.RevertCommitRequest value) => value.writeToBuffer(),
           $0.RevertCommitResponse.fromBuffer);
+  static final _$blame = $grpc.ClientMethod<$0.BlameRequest, $0.BlameResponse>(
+      '/githeft.v1.Githeft/Blame',
+      ($0.BlameRequest value) => value.writeToBuffer(),
+      $0.BlameResponse.fromBuffer);
   static final _$listBranches =
       $grpc.ClientMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
           '/githeft.v1.Githeft/ListBranches',
@@ -1375,6 +1415,24 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.GetLinkGraphRequest.fromBuffer(value),
         ($0.LinkGraph value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetBrokenLinksRequest,
+            $0.GetBrokenLinksResponse>(
+        'GetBrokenLinks',
+        getBrokenLinks_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetBrokenLinksRequest.fromBuffer(value),
+        ($0.GetBrokenLinksResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListLinkTargetsRequest,
+            $0.ListLinkTargetsResponse>(
+        'ListLinkTargets',
+        listLinkTargets_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListLinkTargetsRequest.fromBuffer(value),
+        ($0.ListLinkTargetsResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
         'GetLinkPreview',
         getLinkPreview_Pre,
@@ -1580,6 +1638,13 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.RevertCommitRequest.fromBuffer(value),
             ($0.RevertCommitResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.BlameRequest, $0.BlameResponse>(
+        'Blame',
+        blame_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.BlameRequest.fromBuffer(value),
+        ($0.BlameResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.ListBranchesRequest, $0.ListBranchesResponse>(
             'ListBranches',
@@ -1992,6 +2057,24 @@ abstract class GitheftServiceBase extends $grpc.Service {
   $async.Future<$0.LinkGraph> getLinkGraph(
       $grpc.ServiceCall call, $0.GetLinkGraphRequest request);
 
+  $async.Future<$0.GetBrokenLinksResponse> getBrokenLinks_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetBrokenLinksRequest> $request) async {
+    return getBrokenLinks($call, await $request);
+  }
+
+  $async.Future<$0.GetBrokenLinksResponse> getBrokenLinks(
+      $grpc.ServiceCall call, $0.GetBrokenLinksRequest request);
+
+  $async.Future<$0.ListLinkTargetsResponse> listLinkTargets_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListLinkTargetsRequest> $request) async {
+    return listLinkTargets($call, await $request);
+  }
+
+  $async.Future<$0.ListLinkTargetsResponse> listLinkTargets(
+      $grpc.ServiceCall call, $0.ListLinkTargetsRequest request);
+
   $async.Future<$0.LinkPreview> getLinkPreview_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetLinkPreviewRequest> $request) async {
     return getLinkPreview($call, await $request);
@@ -2201,6 +2284,14 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.RevertCommitResponse> revertCommit(
       $grpc.ServiceCall call, $0.RevertCommitRequest request);
+
+  $async.Future<$0.BlameResponse> blame_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.BlameRequest> $request) async {
+    return blame($call, await $request);
+  }
+
+  $async.Future<$0.BlameResponse> blame(
+      $grpc.ServiceCall call, $0.BlameRequest request);
 
   $async.Future<$0.ListBranchesResponse> listBranches_Pre(
       $grpc.ServiceCall $call,

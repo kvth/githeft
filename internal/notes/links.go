@@ -29,6 +29,21 @@ var (
 func ReplaceLinks(text string, fn func(Link) (string, bool)) (string, bool) {
 	lines := strings.SplitAfter(text, "\n")
 	changed := false
+	forLines(lines, func(i int, line string) {
+		if l, ok := replaceInLine(line, fn); ok {
+			lines[i] = l
+			changed = true
+		}
+	})
+	if !changed {
+		return text, false
+	}
+	return strings.Join(lines, ""), true
+}
+
+// forLines calls fn for the lines (with or without their line ends) that
+// are outside fenced code blocks.
+func forLines(lines []string, fn func(i int, line string)) {
 	fence := ""
 	for i, line := range lines {
 		trimmed := strings.TrimLeft(line, " ")
@@ -47,15 +62,104 @@ func ReplaceLinks(text string, fn func(Link) (string, bool)) (string, bool) {
 		if fence != "" {
 			continue
 		}
-		if l, ok := replaceInLine(line, fn); ok {
-			lines[i] = l
-			changed = true
+		fn(i, line)
+	}
+}
+
+// LinkAt is a link found in a note, where it is.
+type LinkAt struct {
+	Link
+	// Line counts from 0; Start and End are the byte offsets in the line of
+	// the destination: the target and its #fragment, without |alias.
+	Line, Start, End int
+	// Fragment is what follows the #, as written; Target is empty for a
+	// link to a heading of the note itself ([[#Heading]], [x](#heading)).
+	Fragment string
+	// Embed is true for ![[target]] and images.
+	Embed bool
+}
+
+// FindLinks lists the links in text outside code blocks and code spans:
+// [[wiki links]] and ![[embeds]], Markdown links and images and reference
+// definitions, web links too.
+func FindLinks(text string) []LinkAt {
+	var out []LinkAt
+	forLines(strings.Split(text, "\n"), func(i int, line string) {
+		found := linksInLine(line)
+		slices.SortStableFunc(found, func(a, b LinkAt) int { return a.Start - b.Start })
+		for _, f := range found {
+			f.Line = i
+			out = append(out, f)
 		}
+	})
+	return out
+}
+
+// linksInLine finds the links of one line, the wiki links first. For
+// Markdown links Target is the whole href, its #fragment included.
+func linksInLine(line string) []LinkAt {
+	masked := maskCode(line)
+	var found []LinkAt
+
+	for _, m := range wikiAny.FindAllStringSubmatchIndex(masked, -1) {
+		inner := line[m[2]:m[3]]
+		// The target ends at the alias (| or \| in tables) or the heading.
+		end := len(inner)
+		if i := strings.IndexByte(inner, '|'); i >= 0 {
+			end = i
+			if i > 0 && inner[i-1] == '\\' {
+				end = i - 1
+			}
+		}
+		dest := inner[:end]
+		target, fragment := dest, ""
+		if i := strings.IndexByte(dest, '#'); i >= 0 {
+			target, fragment = dest[:i], strings.TrimSpace(dest[i+1:])
+		}
+		lead := len(target) - len(strings.TrimLeft(target, " "))
+		target = strings.TrimSpace(target)
+		start := m[2] + lead
+		destEnd := m[2] + len(strings.TrimRight(dest, " "))
+		if target == "" && fragment == "" {
+			continue
+		}
+		found = append(found, LinkAt{
+			Link:     Link{Wiki: true, Target: target},
+			Start:    start,
+			End:      max(destEnd, start+len(target)),
+			Fragment: fragment,
+			Embed:    m[0] > 0 && masked[m[0]-1] == '!',
+		})
 	}
-	if !changed {
-		return text, false
+
+	href := func(at int, embed bool) {
+		start, end, angle := hrefAt(masked, at)
+		if start < 0 || end <= start {
+			return
+		}
+		target, fragment := line[start:end], ""
+		if i := strings.IndexByte(target, '#'); i >= 0 {
+			fragment = target[i+1:]
+		}
+		found = append(found, LinkAt{Link: Link{Target: target, Angle: angle}, Start: start, End: end, Fragment: fragment, Embed: embed})
 	}
-	return strings.Join(lines, ""), true
+	if m := refDef.FindStringIndex(masked); m != nil {
+		href(m[1], false)
+	}
+	for i := 0; ; {
+		j := strings.Index(masked[i:], "](")
+		if j < 0 {
+			break
+		}
+		// An image when the [ that opens it follows a !.
+		embed := false
+		if open := strings.LastIndexByte(masked[:i+j], '['); open > 0 && masked[open-1] == '!' {
+			embed = true
+		}
+		href(i+j+2, embed)
+		i += j + 2
+	}
+	return found
 }
 
 // fenceOf returns the ``` or ~~~ (or longer) that opens or closes a code
@@ -80,56 +184,22 @@ type span struct {
 }
 
 func replaceInLine(line string, fn func(Link) (string, bool)) (string, bool) {
-	masked := maskCode(line)
 	var spans []span
-
-	for _, m := range wikiAny.FindAllStringSubmatchIndex(masked, -1) {
-		inner := line[m[2]:m[3]]
-		// The target ends at the alias (| or \| in tables) or the heading.
-		end := len(inner)
-		if i := strings.IndexByte(inner, '|'); i >= 0 {
-			end = i
-			if i > 0 && inner[i-1] == '\\' {
-				end = i - 1
+	for _, f := range linksInLine(line) {
+		if f.Wiki {
+			if f.Target == "" {
+				continue
 			}
-		}
-		if i := strings.IndexByte(inner[:end], '#'); i >= 0 {
-			end = i
-		}
-		target := inner[:end]
-		lead := len(target) - len(strings.TrimLeft(target, " "))
-		target = strings.TrimSpace(target)
-		if target == "" {
+			if repl, ok := fn(f.Link); ok && repl != f.Target {
+				spans = append(spans, span{f.Start, f.Start + len(f.Target), repl})
+			}
 			continue
 		}
-		if repl, ok := fn(Link{Wiki: true, Target: target}); ok && repl != target {
-			start := m[2] + lead
-			spans = append(spans, span{start, start + len(target), repl})
+		target := line[f.Start:f.End]
+		if repl, ok := fn(f.Link); ok && repl != target {
+			spans = append(spans, span{f.Start, f.End, repl})
 		}
 	}
-
-	href := func(at int) {
-		start, end, angle := hrefAt(masked, at)
-		if start < 0 || end <= start {
-			return
-		}
-		target := line[start:end]
-		if repl, ok := fn(Link{Target: target, Angle: angle}); ok && repl != target {
-			spans = append(spans, span{start, end, repl})
-		}
-	}
-	if m := refDef.FindStringIndex(masked); m != nil {
-		href(m[1])
-	}
-	for i := 0; ; {
-		j := strings.Index(masked[i:], "](")
-		if j < 0 {
-			break
-		}
-		href(i + j + 2)
-		i += j + 2
-	}
-
 	if len(spans) == 0 {
 		return line, false
 	}

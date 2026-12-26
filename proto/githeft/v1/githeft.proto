@@ -103,6 +103,11 @@ service Githeft {
   rpc GetBacklinks(GetBacklinksRequest) returns (GetBacklinksResponse);
   // Every note and the links between them, for a graph of the notebook.
   rpc GetLinkGraph(GetLinkGraphRequest) returns (LinkGraph);
+  // Links that find nothing: no note or file of that name, or no such
+  // heading in the note they point to.
+  rpc GetBrokenLinks(GetBrokenLinksRequest) returns (GetBrokenLinksResponse);
+  // Every note and file a link can point to, to complete links.
+  rpc ListLinkTargets(ListLinkTargetsRequest) returns (ListLinkTargetsResponse);
   // Title, description and image of a web page, for a preview of a link in
   // a note. Only public http(s) addresses are fetched.
   rpc GetLinkPreview(GetLinkPreviewRequest) returns (LinkPreview);
@@ -169,6 +174,9 @@ service Githeft {
   // changed since elsewhere in the files. FAILED_PRECONDITION when files
   // changed again since in the same places; nothing changes then.
   rpc RevertCommit(RevertCommitRequest) returns (RevertCommitResponse);
+  // Which commit last changed each line of a file, following it through
+  // renames and merges.
+  rpc Blame(BlameRequest) returns (BlameResponse);
 
   // Branches: a notebook shows one branch at a time and syncs that one.
   // Switching commits the changes to the current branch first.
@@ -245,6 +253,10 @@ message Notebook {
   bool settings_on_device = 14;
   // Responses: the notebook has a .githeft.yaml in its root.
   bool has_shared_settings = 15;
+  // Before pushing, a sync makes the commits saved here since the last
+  // sync one commit (up to the last merge), so the history shows one
+  // change per sync rather than one per save.
+  bool squash_commits = 17;
 }
 
 enum TitleFrom {
@@ -817,6 +829,50 @@ message GetBacklinksResponse {
   repeated NoteSummary notes = 1;
 }
 
+message GetBrokenLinksRequest {
+  string notebook_id = 1;
+  // Only the links of this note; empty for every note.
+  string path = 2;
+  // The note's text as it is being edited, checked in place of its file.
+  optional string text = 3;
+}
+
+message BrokenLink {
+  // The note the link is in.
+  string path = 1;
+  // The line (from 0) and where the link's destination is in it, in UTF-16
+  // code units: the target and its #heading, without |alias.
+  int32 line = 2;
+  int32 start = 3;
+  int32 end = 4;
+  // The destination as written, and what is wrong with it.
+  string target = 5;
+  string reason = 6;
+  // The line, to show the link in its place.
+  string line_text = 7;
+}
+
+message GetBrokenLinksResponse {
+  // In the order of the notes' paths and the links in them.
+  repeated BrokenLink links = 1;
+}
+
+message ListLinkTargetsRequest {
+  string notebook_id = 1;
+}
+
+message LinkTarget {
+  string path = 1;
+  // Notes have a title; other files do not.
+  string title = 2;
+  bool note = 3;
+}
+
+message ListLinkTargetsResponse {
+  // Sorted by path.
+  repeated LinkTarget targets = 1;
+}
+
 message GetLinkGraphRequest {
   string notebook_id = 1;
 }
@@ -1383,6 +1439,33 @@ message Commit {
   // In the history of one file, its path at this commit, which differs
   // from the one asked for before it was renamed or moved.
   string path = 12;
+}
+
+message BlameRequest {
+  string notebook_id = 1;
+  string path = 2;
+}
+
+message BlameResponse {
+  // The file as it is now, the lines the runs count.
+  string text = 1;
+  // The lines in runs that one commit last changed, in order.
+  repeated BlameRun runs = 2;
+  // The commits the runs name, newest first.
+  repeated Commit commits = 3;
+  // The history on this device was cut off (a clone of only the recent
+  // commits): lines of the oldest commits may be older than them.
+  bool cut_off = 4;
+}
+
+message BlameRun {
+  // The first line, from 0, and how many lines.
+  int32 line = 1;
+  int32 count = 2;
+  // Index into commits; -1 for lines not committed yet.
+  int32 commit = 3;
+  // The file's path in that commit, where it was another one.
+  string path = 4;
 }
 
 message ListCommitsRequest {

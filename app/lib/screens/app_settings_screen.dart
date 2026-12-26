@@ -229,6 +229,19 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             state.setSplitView,
           ),
           toggle(
+            'Document map',
+            'The whole note in small beside the text in place of the scroll bar, as code editors show it: '
+                'drag it or tap it to get somewhere',
+            state.documentMap,
+            state.setDocumentMap,
+          ),
+          toggle(
+            'Word count',
+            'The number of words below the text while writing; the editor\'s menu has more counts',
+            state.wordCount,
+            state.setWordCount,
+          ),
+          toggle(
             'Scroll the preview with the text',
             'The preview beside the editor follows the text, and the text the preview; '
                 'switching between the text and the preview keeps the place',

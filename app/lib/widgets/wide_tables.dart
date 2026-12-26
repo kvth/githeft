@@ -104,7 +104,11 @@ class _WideTablesState extends State<WideTables> {
     }
     // Also when only the text in a table changed.
     setState(() {
-      _area = layer.globalToLocal(render.localToGlobal(Offset.zero)) & render.size;
+      // Down to the bottom of the editor: the text's box is only as high
+      // as the text, which the front matter above it may push down.
+      _area = switch (layer.globalToLocal(render.localToGlobal(Offset.zero))) {
+        final o => Rect.fromLTRB(o.dx, o.dy, o.dx + render.size.width, max(o.dy, layer.size.height)),
+      };
       _tables = found;
     });
   }

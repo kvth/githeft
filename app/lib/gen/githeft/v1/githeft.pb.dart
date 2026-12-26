@@ -242,6 +242,7 @@ class Notebook extends $pb.GeneratedMessage {
     $core.bool? settingsOnDevice,
     $core.bool? hasSharedSettings,
     $core.Iterable<Remote>? mirrors,
+    $core.bool? squashCommits,
   }) {
     final result = Notebook._();
     if (id != null) result.id = id;
@@ -260,6 +261,7 @@ class Notebook extends $pb.GeneratedMessage {
     if (settingsOnDevice != null) result.settingsOnDevice = settingsOnDevice;
     if (hasSharedSettings != null) result.hasSharedSettings = hasSharedSettings;
     if (mirrors != null) result.mirrors.addAll(mirrors);
+    if (squashCommits != null) result.squashCommits = squashCommits;
     return result;
   }
 
@@ -298,6 +300,7 @@ class Notebook extends $pb.GeneratedMessage {
     ..aOB(15, _omitFieldNames ? '' : 'hasSharedSettings')
     ..pPM<Remote>(16, _omitFieldNames ? '' : 'mirrors',
         subBuilder: Remote.$_createMessage)
+    ..aOB(17, _omitFieldNames ? '' : 'squashCommits')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -476,6 +479,18 @@ class Notebook extends $pb.GeneratedMessage {
   /// notebook it does not fetch from. Their branch is unused.
   @$pb.TagNumber(16)
   $pb.PbList<Remote> get mirrors => $_getList(15);
+
+  /// Before pushing, a sync makes the commits saved here since the last
+  /// sync one commit (up to the last merge), so the history shows one
+  /// change per sync rather than one per save.
+  @$pb.TagNumber(17)
+  $core.bool get squashCommits => $_getBF(16);
+  @$pb.TagNumber(17)
+  set squashCommits($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasSquashCommits() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearSquashCommits() => $_clearField(17);
 }
 
 class FrontMatter extends $pb.GeneratedMessage {
@@ -5400,6 +5415,472 @@ class GetBacklinksResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<NoteSummary> get notes => $_getList(0);
+}
+
+class GetBrokenLinksRequest extends $pb.GeneratedMessage {
+  factory GetBrokenLinksRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? text,
+  }) {
+    final result = GetBrokenLinksRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  GetBrokenLinksRequest._();
+
+  factory GetBrokenLinksRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBrokenLinksRequest()..mergeFromBuffer(data, registry);
+  factory GetBrokenLinksRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBrokenLinksRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetBrokenLinksRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetBrokenLinksRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBrokenLinksRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBrokenLinksRequest copyWith(
+          void Function(GetBrokenLinksRequest) updates) =>
+      super.copyWith((message) => updates(message as GetBrokenLinksRequest))
+          as GetBrokenLinksRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetBrokenLinksRequest() / GetBrokenLinksRequest.new instead')
+  static GetBrokenLinksRequest create() => GetBrokenLinksRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetBrokenLinksRequest._();
+  @$core.override
+  GetBrokenLinksRequest createEmptyInstance() => GetBrokenLinksRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetBrokenLinksRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBrokenLinksRequest>(
+          GetBrokenLinksRequest.$_createMessage);
+  static GetBrokenLinksRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Only the links of this note; empty for every note.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// The note's text as it is being edited, checked in place of its file.
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class BrokenLink extends $pb.GeneratedMessage {
+  factory BrokenLink({
+    $core.String? path,
+    $core.int? line,
+    $core.int? start,
+    $core.int? end,
+    $core.String? target,
+    $core.String? reason,
+    $core.String? lineText,
+  }) {
+    final result = BrokenLink._();
+    if (path != null) result.path = path;
+    if (line != null) result.line = line;
+    if (start != null) result.start = start;
+    if (end != null) result.end = end;
+    if (target != null) result.target = target;
+    if (reason != null) result.reason = reason;
+    if (lineText != null) result.lineText = lineText;
+    return result;
+  }
+
+  BrokenLink._();
+
+  factory BrokenLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BrokenLink()..mergeFromBuffer(data, registry);
+  factory BrokenLink.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BrokenLink()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BrokenLink',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: BrokenLink.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aI(2, _omitFieldNames ? '' : 'line')
+    ..aI(3, _omitFieldNames ? '' : 'start')
+    ..aI(4, _omitFieldNames ? '' : 'end')
+    ..aOS(5, _omitFieldNames ? '' : 'target')
+    ..aOS(6, _omitFieldNames ? '' : 'reason')
+    ..aOS(7, _omitFieldNames ? '' : 'lineText')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BrokenLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BrokenLink copyWith(void Function(BrokenLink) updates) =>
+      super.copyWith((message) => updates(message as BrokenLink)) as BrokenLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BrokenLink() / BrokenLink.new instead')
+  static BrokenLink create() => BrokenLink._();
+  static $pb.GeneratedMessage $_createMessage() => BrokenLink._();
+  @$core.override
+  BrokenLink createEmptyInstance() => BrokenLink._();
+  @$core.pragma('dart2js:noInline')
+  static BrokenLink getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BrokenLink>(BrokenLink.$_createMessage);
+  static BrokenLink? _defaultInstance;
+
+  /// The note the link is in.
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// The line (from 0) and where the link's destination is in it, in UTF-16
+  /// code units: the target and its #heading, without |alias.
+  @$pb.TagNumber(2)
+  $core.int get line => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set line($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLine() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLine() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get start => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set start($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStart() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStart() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get end => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set end($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEnd() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEnd() => $_clearField(4);
+
+  /// The destination as written, and what is wrong with it.
+  @$pb.TagNumber(5)
+  $core.String get target => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set target($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTarget() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTarget() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get reason => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set reason($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReason() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReason() => $_clearField(6);
+
+  /// The line, to show the link in its place.
+  @$pb.TagNumber(7)
+  $core.String get lineText => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set lineText($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLineText() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLineText() => $_clearField(7);
+}
+
+class GetBrokenLinksResponse extends $pb.GeneratedMessage {
+  factory GetBrokenLinksResponse({
+    $core.Iterable<BrokenLink>? links,
+  }) {
+    final result = GetBrokenLinksResponse._();
+    if (links != null) result.links.addAll(links);
+    return result;
+  }
+
+  GetBrokenLinksResponse._();
+
+  factory GetBrokenLinksResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBrokenLinksResponse()..mergeFromBuffer(data, registry);
+  factory GetBrokenLinksResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBrokenLinksResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetBrokenLinksResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetBrokenLinksResponse.$_createMessage)
+    ..pPM<BrokenLink>(1, _omitFieldNames ? '' : 'links',
+        subBuilder: BrokenLink.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBrokenLinksResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBrokenLinksResponse copyWith(
+          void Function(GetBrokenLinksResponse) updates) =>
+      super.copyWith((message) => updates(message as GetBrokenLinksResponse))
+          as GetBrokenLinksResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetBrokenLinksResponse() / GetBrokenLinksResponse.new instead')
+  static GetBrokenLinksResponse create() => GetBrokenLinksResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetBrokenLinksResponse._();
+  @$core.override
+  GetBrokenLinksResponse createEmptyInstance() => GetBrokenLinksResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetBrokenLinksResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBrokenLinksResponse>(
+          GetBrokenLinksResponse.$_createMessage);
+  static GetBrokenLinksResponse? _defaultInstance;
+
+  /// In the order of the notes' paths and the links in them.
+  @$pb.TagNumber(1)
+  $pb.PbList<BrokenLink> get links => $_getList(0);
+}
+
+class ListLinkTargetsRequest extends $pb.GeneratedMessage {
+  factory ListLinkTargetsRequest({
+    $core.String? notebookId,
+  }) {
+    final result = ListLinkTargetsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  ListLinkTargetsRequest._();
+
+  factory ListLinkTargetsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListLinkTargetsRequest()..mergeFromBuffer(data, registry);
+  factory ListLinkTargetsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListLinkTargetsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListLinkTargetsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListLinkTargetsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListLinkTargetsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListLinkTargetsRequest copyWith(
+          void Function(ListLinkTargetsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListLinkTargetsRequest))
+          as ListLinkTargetsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListLinkTargetsRequest() / ListLinkTargetsRequest.new instead')
+  static ListLinkTargetsRequest create() => ListLinkTargetsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListLinkTargetsRequest._();
+  @$core.override
+  ListLinkTargetsRequest createEmptyInstance() => ListLinkTargetsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListLinkTargetsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListLinkTargetsRequest>(
+          ListLinkTargetsRequest.$_createMessage);
+  static ListLinkTargetsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+class LinkTarget extends $pb.GeneratedMessage {
+  factory LinkTarget({
+    $core.String? path,
+    $core.String? title,
+    $core.bool? note,
+  }) {
+    final result = LinkTarget._();
+    if (path != null) result.path = path;
+    if (title != null) result.title = title;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  LinkTarget._();
+
+  factory LinkTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkTarget()..mergeFromBuffer(data, registry);
+  factory LinkTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: LinkTarget.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOB(3, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkTarget copyWith(void Function(LinkTarget) updates) =>
+      super.copyWith((message) => updates(message as LinkTarget)) as LinkTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkTarget() / LinkTarget.new instead')
+  static LinkTarget create() => LinkTarget._();
+  static $pb.GeneratedMessage $_createMessage() => LinkTarget._();
+  @$core.override
+  LinkTarget createEmptyInstance() => LinkTarget._();
+  @$core.pragma('dart2js:noInline')
+  static LinkTarget getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LinkTarget>(LinkTarget.$_createMessage);
+  static LinkTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// Notes have a title; other files do not.
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get note => $_getBF(2);
+  @$pb.TagNumber(3)
+  set note($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNote() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNote() => $_clearField(3);
+}
+
+class ListLinkTargetsResponse extends $pb.GeneratedMessage {
+  factory ListLinkTargetsResponse({
+    $core.Iterable<LinkTarget>? targets,
+  }) {
+    final result = ListLinkTargetsResponse._();
+    if (targets != null) result.targets.addAll(targets);
+    return result;
+  }
+
+  ListLinkTargetsResponse._();
+
+  factory ListLinkTargetsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListLinkTargetsResponse()..mergeFromBuffer(data, registry);
+  factory ListLinkTargetsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListLinkTargetsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListLinkTargetsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListLinkTargetsResponse.$_createMessage)
+    ..pPM<LinkTarget>(1, _omitFieldNames ? '' : 'targets',
+        subBuilder: LinkTarget.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListLinkTargetsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListLinkTargetsResponse copyWith(
+          void Function(ListLinkTargetsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListLinkTargetsResponse))
+          as ListLinkTargetsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListLinkTargetsResponse() / ListLinkTargetsResponse.new instead')
+  static ListLinkTargetsResponse create() => ListLinkTargetsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListLinkTargetsResponse._();
+  @$core.override
+  ListLinkTargetsResponse createEmptyInstance() => ListLinkTargetsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListLinkTargetsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListLinkTargetsResponse>(
+          ListLinkTargetsResponse.$_createMessage);
+  static ListLinkTargetsResponse? _defaultInstance;
+
+  /// Sorted by path.
+  @$pb.TagNumber(1)
+  $pb.PbList<LinkTarget> get targets => $_getList(0);
 }
 
 class GetLinkGraphRequest extends $pb.GeneratedMessage {
@@ -11085,6 +11566,257 @@ class Commit extends $pb.GeneratedMessage {
   $core.bool hasPath() => $_has(11);
   @$pb.TagNumber(12)
   void clearPath() => $_clearField(12);
+}
+
+class BlameRequest extends $pb.GeneratedMessage {
+  factory BlameRequest({
+    $core.String? notebookId,
+    $core.String? path,
+  }) {
+    final result = BlameRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    return result;
+  }
+
+  BlameRequest._();
+
+  factory BlameRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameRequest()..mergeFromBuffer(data, registry);
+  factory BlameRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BlameRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: BlameRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameRequest copyWith(void Function(BlameRequest) updates) =>
+      super.copyWith((message) => updates(message as BlameRequest))
+          as BlameRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BlameRequest() / BlameRequest.new instead')
+  static BlameRequest create() => BlameRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BlameRequest._();
+  @$core.override
+  BlameRequest createEmptyInstance() => BlameRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BlameRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BlameRequest>(
+          BlameRequest.$_createMessage);
+  static BlameRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+}
+
+class BlameResponse extends $pb.GeneratedMessage {
+  factory BlameResponse({
+    $core.String? text,
+    $core.Iterable<BlameRun>? runs,
+    $core.Iterable<Commit>? commits,
+    $core.bool? cutOff,
+  }) {
+    final result = BlameResponse._();
+    if (text != null) result.text = text;
+    if (runs != null) result.runs.addAll(runs);
+    if (commits != null) result.commits.addAll(commits);
+    if (cutOff != null) result.cutOff = cutOff;
+    return result;
+  }
+
+  BlameResponse._();
+
+  factory BlameResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameResponse()..mergeFromBuffer(data, registry);
+  factory BlameResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BlameResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: BlameResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..pPM<BlameRun>(2, _omitFieldNames ? '' : 'runs',
+        subBuilder: BlameRun.$_createMessage)
+    ..pPM<Commit>(3, _omitFieldNames ? '' : 'commits',
+        subBuilder: Commit.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'cutOff')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameResponse copyWith(void Function(BlameResponse) updates) =>
+      super.copyWith((message) => updates(message as BlameResponse))
+          as BlameResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BlameResponse() / BlameResponse.new instead')
+  static BlameResponse create() => BlameResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BlameResponse._();
+  @$core.override
+  BlameResponse createEmptyInstance() => BlameResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BlameResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BlameResponse>(
+          BlameResponse.$_createMessage);
+  static BlameResponse? _defaultInstance;
+
+  /// The file as it is now, the lines the runs count.
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+
+  /// The lines in runs that one commit last changed, in order.
+  @$pb.TagNumber(2)
+  $pb.PbList<BlameRun> get runs => $_getList(1);
+
+  /// The commits the runs name, newest first.
+  @$pb.TagNumber(3)
+  $pb.PbList<Commit> get commits => $_getList(2);
+
+  /// The history on this device was cut off (a clone of only the recent
+  /// commits): lines of the oldest commits may be older than them.
+  @$pb.TagNumber(4)
+  $core.bool get cutOff => $_getBF(3);
+  @$pb.TagNumber(4)
+  set cutOff($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCutOff() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCutOff() => $_clearField(4);
+}
+
+class BlameRun extends $pb.GeneratedMessage {
+  factory BlameRun({
+    $core.int? line,
+    $core.int? count,
+    $core.int? commit,
+    $core.String? path,
+  }) {
+    final result = BlameRun._();
+    if (line != null) result.line = line;
+    if (count != null) result.count = count;
+    if (commit != null) result.commit = commit;
+    if (path != null) result.path = path;
+    return result;
+  }
+
+  BlameRun._();
+
+  factory BlameRun.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameRun()..mergeFromBuffer(data, registry);
+  factory BlameRun.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlameRun()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BlameRun',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: BlameRun.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'line')
+    ..aI(2, _omitFieldNames ? '' : 'count')
+    ..aI(3, _omitFieldNames ? '' : 'commit')
+    ..aOS(4, _omitFieldNames ? '' : 'path')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameRun clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlameRun copyWith(void Function(BlameRun) updates) =>
+      super.copyWith((message) => updates(message as BlameRun)) as BlameRun;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BlameRun() / BlameRun.new instead')
+  static BlameRun create() => BlameRun._();
+  static $pb.GeneratedMessage $_createMessage() => BlameRun._();
+  @$core.override
+  BlameRun createEmptyInstance() => BlameRun._();
+  @$core.pragma('dart2js:noInline')
+  static BlameRun getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BlameRun>(BlameRun.$_createMessage);
+  static BlameRun? _defaultInstance;
+
+  /// The first line, from 0, and how many lines.
+  @$pb.TagNumber(1)
+  $core.int get line => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set line($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLine() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLine() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get count => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set count($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCount() => $_clearField(2);
+
+  /// Index into commits; -1 for lines not committed yet.
+  @$pb.TagNumber(3)
+  $core.int get commit => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set commit($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCommit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCommit() => $_clearField(3);
+
+  /// The file's path in that commit, where it was another one.
+  @$pb.TagNumber(4)
+  $core.String get path => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set path($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPath() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPath() => $_clearField(4);
 }
 
 class ListCommitsRequest extends $pb.GeneratedMessage {

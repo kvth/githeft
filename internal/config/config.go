@@ -24,9 +24,12 @@ type Notebook struct {
 	Remote  *Remote `json:"remote,omitempty"`
 	// Mirrors are other remotes every sync also pushes to, as backups.
 	Mirrors []Remote `json:"mirrors,omitempty"`
-	Author  Author  `json:"author"`
+	Author  Author   `json:"author"`
 	// AutoSync syncs after changes and when the app starts.
 	AutoSync bool `json:"autoSync"`
+	// SquashCommits makes the commits saved since the last sync one before
+	// a sync pushes them.
+	SquashCommits bool `json:"squashCommits,omitempty"`
 	// SettingsOnDevice keeps the note settings below here. Otherwise the
 	// .githeft.yaml in the notebook's root has them, and these only apply while
 	// it has none, as they did before notebooks kept their settings.

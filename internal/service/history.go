@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -302,4 +303,36 @@ func (s *Service) Restore(ctx context.Context, req *connect.Request[v1.RestoreRe
 		return nil, historyError(fmt.Errorf("restore: %w", err))
 	}
 	return ok(&v1.RestoreResponse{Paths: changed})
+}
+
+func (s *Service) Blame(ctx context.Context, req *connect.Request[v1.BlameRequest]) (*connect.Response[v1.BlameResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := cleanPath(req.Msg.Path, false)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(nb.Path, filepath.FromSlash(rel)))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no file %s", rel))
+	} else if err != nil {
+		return nil, err
+	}
+	if !gitsync.IsText(data) {
+		return nil, invalid("%s is no text file", rel)
+	}
+	blame, err := b.repo.Blame(rel, string(data))
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.BlameResponse{Text: string(data), CutOff: blame.CutOff}
+	for _, c := range blame.Commits {
+		res.Commits = append(res.Commits, commitToProto(c, nb))
+	}
+	for _, r := range blame.Runs {
+		res.Runs = append(res.Runs, &v1.BlameRun{Line: int32(r.Line), Count: int32(r.Count), Commit: int32(r.Commit), Path: r.Path})
+	}
+	return ok(res)
 }

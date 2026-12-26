@@ -164,6 +164,7 @@ func toProto(nb config.Notebook) *v1.Notebook {
 		Path:              nb.Path,
 		Author:            &v1.Author{Name: nb.Author.Name, Email: nb.Author.Email},
 		AutoSync:          nb.AutoSync,
+		SquashCommits:     nb.SquashCommits,
 		NewNoteName:       v1.NewNoteName_NEW_NOTE_NAME_TITLE,
 		DefaultFolder:     nb.DefaultFolder,
 		SettingsOnDevice:  nb.SettingsOnDevice,
@@ -533,6 +534,7 @@ func (s *Service) updateNotebook(p *v1.Notebook, ns noteSettingsChange) (*connec
 	}
 	nb.Author = author
 	nb.AutoSync = p.AutoSync
+	nb.SquashCommits = p.SquashCommits
 	nb.SettingsOnDevice = p.SettingsOnDevice
 	if p.SettingsOnDevice || ns.fallback {
 		nb.NewNoteName, nb.DefaultFolder, nb.NoteSettings = want.NewNoteName, want.DefaultFolder, want.NoteSettings

@@ -127,6 +127,10 @@ const (
 	GitheftGetBacklinksProcedure = "/githeft.v1.Githeft/GetBacklinks"
 	// GitheftGetLinkGraphProcedure is the fully-qualified name of the Githeft's GetLinkGraph RPC.
 	GitheftGetLinkGraphProcedure = "/githeft.v1.Githeft/GetLinkGraph"
+	// GitheftGetBrokenLinksProcedure is the fully-qualified name of the Githeft's GetBrokenLinks RPC.
+	GitheftGetBrokenLinksProcedure = "/githeft.v1.Githeft/GetBrokenLinks"
+	// GitheftListLinkTargetsProcedure is the fully-qualified name of the Githeft's ListLinkTargets RPC.
+	GitheftListLinkTargetsProcedure = "/githeft.v1.Githeft/ListLinkTargets"
 	// GitheftGetLinkPreviewProcedure is the fully-qualified name of the Githeft's GetLinkPreview RPC.
 	GitheftGetLinkPreviewProcedure = "/githeft.v1.Githeft/GetLinkPreview"
 	// GitheftTakeShareProcedure is the fully-qualified name of the Githeft's TakeShare RPC.
@@ -178,6 +182,8 @@ const (
 	GitheftRestoreProcedure = "/githeft.v1.Githeft/Restore"
 	// GitheftRevertCommitProcedure is the fully-qualified name of the Githeft's RevertCommit RPC.
 	GitheftRevertCommitProcedure = "/githeft.v1.Githeft/RevertCommit"
+	// GitheftBlameProcedure is the fully-qualified name of the Githeft's Blame RPC.
+	GitheftBlameProcedure = "/githeft.v1.Githeft/Blame"
 	// GitheftListBranchesProcedure is the fully-qualified name of the Githeft's ListBranches RPC.
 	GitheftListBranchesProcedure = "/githeft.v1.Githeft/ListBranches"
 	// GitheftSwitchBranchProcedure is the fully-qualified name of the Githeft's SwitchBranch RPC.
@@ -279,6 +285,11 @@ type GitheftClient interface {
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
 	// Every note and the links between them, for a graph of the notebook.
 	GetLinkGraph(context.Context, *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error)
+	// Links that find nothing: no note or file of that name, or no such
+	// heading in the note they point to.
+	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
+	// Every note and file a link can point to, to complete links.
+	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -339,6 +350,9 @@ type GitheftClient interface {
 	// changed since elsewhere in the files. FAILED_PRECONDITION when files
 	// changed again since in the same places; nothing changes then.
 	RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error)
+	// Which commit last changed each line of a file, following it through
+	// renames and merges.
+	Blame(context.Context, *connect.Request[v1.BlameRequest]) (*connect.Response[v1.BlameResponse], error)
 	// Branches: a notebook shows one branch at a time and syncs that one.
 	// Switching commits the changes to the current branch first.
 	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
@@ -629,6 +643,18 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("GetLinkGraph")),
 			connect.WithClientOptions(opts...),
 		),
+		getBrokenLinks: connect.NewClient[v1.GetBrokenLinksRequest, v1.GetBrokenLinksResponse](
+			httpClient,
+			baseURL+GitheftGetBrokenLinksProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetBrokenLinks")),
+			connect.WithClientOptions(opts...),
+		),
+		listLinkTargets: connect.NewClient[v1.ListLinkTargetsRequest, v1.ListLinkTargetsResponse](
+			httpClient,
+			baseURL+GitheftListLinkTargetsProcedure,
+			connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
+			connect.WithClientOptions(opts...),
+		),
 		getLinkPreview: connect.NewClient[v1.GetLinkPreviewRequest, v1.LinkPreview](
 			httpClient,
 			baseURL+GitheftGetLinkPreviewProcedure,
@@ -779,6 +805,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("RevertCommit")),
 			connect.WithClientOptions(opts...),
 		),
+		blame: connect.NewClient[v1.BlameRequest, v1.BlameResponse](
+			httpClient,
+			baseURL+GitheftBlameProcedure,
+			connect.WithSchema(githeftMethods.ByName("Blame")),
+			connect.WithClientOptions(opts...),
+		),
 		listBranches: connect.NewClient[v1.ListBranchesRequest, v1.ListBranchesResponse](
 			httpClient,
 			baseURL+GitheftListBranchesProcedure,
@@ -853,6 +885,8 @@ type githeftClient struct {
 	resolveLink       *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
 	getBacklinks      *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
 	getLinkGraph      *connect.Client[v1.GetLinkGraphRequest, v1.LinkGraph]
+	getBrokenLinks    *connect.Client[v1.GetBrokenLinksRequest, v1.GetBrokenLinksResponse]
+	listLinkTargets   *connect.Client[v1.ListLinkTargetsRequest, v1.ListLinkTargetsResponse]
 	getLinkPreview    *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
 	takeShare         *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
 	hostInfo          *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
@@ -878,6 +912,7 @@ type githeftClient struct {
 	checkout          *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
 	restore           *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
 	revertCommit      *connect.Client[v1.RevertCommitRequest, v1.RevertCommitResponse]
+	blame             *connect.Client[v1.BlameRequest, v1.BlameResponse]
 	listBranches      *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
 	switchBranch      *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
 	mergeBranch       *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
@@ -1109,6 +1144,16 @@ func (c *githeftClient) GetLinkGraph(ctx context.Context, req *connect.Request[v
 	return c.getLinkGraph.CallUnary(ctx, req)
 }
 
+// GetBrokenLinks calls githeft.v1.Githeft.GetBrokenLinks.
+func (c *githeftClient) GetBrokenLinks(ctx context.Context, req *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error) {
+	return c.getBrokenLinks.CallUnary(ctx, req)
+}
+
+// ListLinkTargets calls githeft.v1.Githeft.ListLinkTargets.
+func (c *githeftClient) ListLinkTargets(ctx context.Context, req *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error) {
+	return c.listLinkTargets.CallUnary(ctx, req)
+}
+
 // GetLinkPreview calls githeft.v1.Githeft.GetLinkPreview.
 func (c *githeftClient) GetLinkPreview(ctx context.Context, req *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
 	return c.getLinkPreview.CallUnary(ctx, req)
@@ -1234,6 +1279,11 @@ func (c *githeftClient) RevertCommit(ctx context.Context, req *connect.Request[v
 	return c.revertCommit.CallUnary(ctx, req)
 }
 
+// Blame calls githeft.v1.Githeft.Blame.
+func (c *githeftClient) Blame(ctx context.Context, req *connect.Request[v1.BlameRequest]) (*connect.Response[v1.BlameResponse], error) {
+	return c.blame.CallUnary(ctx, req)
+}
+
 // ListBranches calls githeft.v1.Githeft.ListBranches.
 func (c *githeftClient) ListBranches(ctx context.Context, req *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {
 	return c.listBranches.CallUnary(ctx, req)
@@ -1345,6 +1395,11 @@ type GitheftHandler interface {
 	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
 	// Every note and the links between them, for a graph of the notebook.
 	GetLinkGraph(context.Context, *connect.Request[v1.GetLinkGraphRequest]) (*connect.Response[v1.LinkGraph], error)
+	// Links that find nothing: no note or file of that name, or no such
+	// heading in the note they point to.
+	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
+	// Every note and file a link can point to, to complete links.
+	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -1405,6 +1460,9 @@ type GitheftHandler interface {
 	// changed since elsewhere in the files. FAILED_PRECONDITION when files
 	// changed again since in the same places; nothing changes then.
 	RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error)
+	// Which commit last changed each line of a file, following it through
+	// renames and merges.
+	Blame(context.Context, *connect.Request[v1.BlameRequest]) (*connect.Response[v1.BlameResponse], error)
 	// Branches: a notebook shows one branch at a time and syncs that one.
 	// Switching commits the changes to the current branch first.
 	ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error)
@@ -1691,6 +1749,18 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("GetLinkGraph")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftGetBrokenLinksHandler := connect.NewUnaryHandler(
+		GitheftGetBrokenLinksProcedure,
+		svc.GetBrokenLinks,
+		connect.WithSchema(githeftMethods.ByName("GetBrokenLinks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftListLinkTargetsHandler := connect.NewUnaryHandler(
+		GitheftListLinkTargetsProcedure,
+		svc.ListLinkTargets,
+		connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftGetLinkPreviewHandler := connect.NewUnaryHandler(
 		GitheftGetLinkPreviewProcedure,
 		svc.GetLinkPreview,
@@ -1841,6 +1911,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("RevertCommit")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftBlameHandler := connect.NewUnaryHandler(
+		GitheftBlameProcedure,
+		svc.Blame,
+		connect.WithSchema(githeftMethods.ByName("Blame")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftListBranchesHandler := connect.NewUnaryHandler(
 		GitheftListBranchesProcedure,
 		svc.ListBranches,
@@ -1957,6 +2033,10 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetBacklinksHandler.ServeHTTP(w, r)
 		case GitheftGetLinkGraphProcedure:
 			githeftGetLinkGraphHandler.ServeHTTP(w, r)
+		case GitheftGetBrokenLinksProcedure:
+			githeftGetBrokenLinksHandler.ServeHTTP(w, r)
+		case GitheftListLinkTargetsProcedure:
+			githeftListLinkTargetsHandler.ServeHTTP(w, r)
 		case GitheftGetLinkPreviewProcedure:
 			githeftGetLinkPreviewHandler.ServeHTTP(w, r)
 		case GitheftTakeShareProcedure:
@@ -2007,6 +2087,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftRestoreHandler.ServeHTTP(w, r)
 		case GitheftRevertCommitProcedure:
 			githeftRevertCommitHandler.ServeHTTP(w, r)
+		case GitheftBlameProcedure:
+			githeftBlameHandler.ServeHTTP(w, r)
 		case GitheftListBranchesProcedure:
 			githeftListBranchesHandler.ServeHTTP(w, r)
 		case GitheftSwitchBranchProcedure:
@@ -2204,6 +2286,14 @@ func (UnimplementedGitheftHandler) GetLinkGraph(context.Context, *connect.Reques
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetLinkGraph is not implemented"))
 }
 
+func (UnimplementedGitheftHandler) GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetBrokenLinks is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListLinkTargets is not implemented"))
+}
+
 func (UnimplementedGitheftHandler) GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetLinkPreview is not implemented"))
 }
@@ -2302,6 +2392,10 @@ func (UnimplementedGitheftHandler) Restore(context.Context, *connect.Request[v1.
 
 func (UnimplementedGitheftHandler) RevertCommit(context.Context, *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RevertCommit is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) Blame(context.Context, *connect.Request[v1.BlameRequest]) (*connect.Response[v1.BlameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.Blame is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ListBranches(context.Context, *connect.Request[v1.ListBranchesRequest]) (*connect.Response[v1.ListBranchesResponse], error) {

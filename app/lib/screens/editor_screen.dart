@@ -13,15 +13,20 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
+import '../markdown/folding.dart' show FoldKind;
 import '../markdown/formatting.dart';
 import '../markdown/note_markdown.dart';
 import '../markdown/syntax.dart' show FrontMatterEntry, splitFrontMatter;
 import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
+import '../markdown/word_count.dart';
 import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/audio_player.dart' show formatAudioTime;
 import '../widgets/checklist_editor.dart';
+import '../widgets/document_map.dart';
 import '../widgets/file_drop.dart';
+import '../widgets/fold_gutter.dart';
+import '../widgets/link_completion.dart';
 import '../widgets/link_preview.dart';
 import '../widgets/menu_entry.dart';
 import '../widgets/wide_tables.dart';
@@ -38,6 +43,7 @@ import '../widgets/pointer_popup.dart';
 import '../widgets/paragraph_clicks.dart';
 import '../widgets/tag_picker.dart';
 import '../widgets/voice_recorder.dart';
+import 'blame_screen.dart';
 import 'conflict_screen.dart';
 import 'graph_screen.dart';
 import 'history_screen.dart';
@@ -58,6 +64,7 @@ class EditorScreen extends StatefulWidget {
     this.raw = false,
     this.others = const [],
     this.recordVoice = false,
+    this.select,
   });
 
   /// The note it opens with, as for [NoteEditor].
@@ -76,6 +83,9 @@ class EditorScreen extends StatefulWidget {
   /// The new note starts with recording a voice note into it.
   final bool recordVoice;
 
+  /// What to select in the note once it shows, as for [NoteEditor].
+  final TextSpot? select;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -91,6 +101,7 @@ class _Pane {
     this.initialFiles = const [],
     this.raw = false,
     this.recordVoice = false,
+    this.select,
   });
 
   final String? path;
@@ -101,6 +112,7 @@ class _Pane {
   final List<NewFile> initialFiles;
   final bool raw;
   final bool recordVoice;
+  final TextSpot? select;
 
   final key = GlobalKey<NoteEditorState>();
   NoteEditorState? get editor => key.currentState;
@@ -132,6 +144,7 @@ class _EditorScreenState extends State<EditorScreen> {
       initialFiles: widget.initialFiles,
       raw: widget.raw,
       recordVoice: widget.recordVoice,
+      select: widget.select,
     ),
     for (final path in widget.others)
       if (path != widget.path) _Pane(path: path),
@@ -420,6 +433,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                 initialText: pane.initialText,
                                 initialFiles: pane.initialFiles,
                                 recordVoice: pane.recordVoice,
+                                select: pane.select,
                                 raw: pane.raw,
                                 inSplit: _panes.length > 1,
                                 reference: reference,
@@ -754,6 +768,7 @@ class NoteEditor extends StatefulWidget {
     this.initialFiles = const [],
     this.raw = false,
     this.recordVoice = false,
+    this.select,
     required this.onClose,
     this.onSaved,
     this.onOpenBeside,
@@ -783,6 +798,10 @@ class NoteEditor extends StatefulWidget {
 
   /// A new note starts with recording a voice note into it.
   final bool recordVoice;
+
+  /// What to select once the note shows: a line of its file and a range in
+  /// it, like a broken link.
+  final TextSpot? select;
 
   /// The editor is done, with whether it saved anything.
   final ValueChanged<bool> onClose;
@@ -816,6 +835,9 @@ class NoteEditor extends StatefulWidget {
   State<NoteEditor> createState() => NoteEditorState();
 }
 
+/// A place in a note's file: the line (from 0) and a range in it.
+typedef TextSpot = ({int line, int start, int end});
+
 /// How a note shows as the reference below another one: under the
 /// [header], which gets its title, its preview while [open]. Its links open
 /// in its place.
@@ -827,6 +849,9 @@ class NoteReference {
 }
 
 class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+  /// The room left of the text, for the fold arrows.
+  static const _gutter = 20.0;
+
   final _text = MarkdownController();
   final _focus = FocusNode();
   final _undo = UndoHistoryController();
@@ -867,6 +892,28 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// The preview, to scroll to headings.
   final _markdownKey = GlobalKey<NoteMarkdownState>();
+
+  /// The mouse is over the text, which shows all the fold arrows.
+  final _hovering = ValueNotifier(false);
+
+  /// Looks for broken links in the note a moment after typing.
+  Timer? _linksTimer;
+  int _linksCheck = 0;
+
+  /// The notes and files links can point to, to complete links with, and
+  /// when they were loaded; the headings of notes, by path.
+  List<LinkTarget>? _targets;
+  DateTime? _targetsAt;
+  final _outlines = <String, List<({int level, String text, String id, int offset})>>{};
+
+  /// The suggestions for the link destination being typed, and where they
+  /// show; the destination where Escape closed them, or a suggestion was
+  /// taken (as long as it stays as taken).
+  ({LinkSpot spot, List<LinkSuggestion> items, int selected})? _completion;
+  Offset? _completionAt;
+  bool _completionAbove = false;
+  ({int start, String? typed})? _completionClosed;
+  final _fieldKey = GlobalKey();
 
   /// The link around the cursor, offered to open, and whether the cursor
   /// is in a table, which shows the table's toolbar.
@@ -1015,6 +1062,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _hidePopup();
     _stopPaste?.call();
     _previewTimer?.cancel();
+    _linksTimer?.cancel();
+    _hovering.dispose();
     _previewText.dispose();
     if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _text.dispose();
@@ -1064,6 +1113,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final position = scroll.position;
     if (!position.hasContentDimensions) return;
     final max = position.maxScrollExtent;
+    if (view == 'text' || view == 'preview') {
+      AppScope.read(context).setNoteFolds(widget.notebook.id, path, _text.foldedLines);
+    }
     AppScope.read(context).setNotePosition(widget.notebook.id, path, (
       view: view,
       pixels: position.pixels,
@@ -1229,16 +1281,157 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _last = _text.value;
     }
     if (changed && _finding) _updateMatches(keep: true);
+    if (changed) _checkLinksSoon();
     _updateCursorInfo();
+    _updateCompletion();
+  }
+
+  /// Looks for broken links a moment after the typing stopped.
+  void _checkLinksSoon() {
+    _linksTimer?.cancel();
+    _linksTimer = Timer(const Duration(milliseconds: 800), _checkLinks);
+  }
+
+  /// Marks the links of the text that find nothing.
+  Future<void> _checkLinks() async {
+    if (!mounted || _loading || _error != null) return;
+    final text = _text.text;
+    final check = ++_linksCheck;
+    try {
+      final res = await AppScope.read(context).api.getBrokenLinks(
+        GetBrokenLinksRequest(
+          notebookId: widget.notebook.id,
+          // A new note is checked where it will be.
+          path: _path ?? p.posix.join(_folder, 'untitled.md'),
+          text: text,
+        ),
+      );
+      if (!mounted || check != _linksCheck || _text.text != text) return;
+      final starts = _text.lineStarts;
+      _text.setBrokenLinks([
+        for (final l in res.links)
+          if (l.line < starts.length)
+            (range: TextRange(start: starts[l.line] + l.start, end: starts[l.line] + l.end), reason: l.reason),
+      ]);
+      _updateCursorInfo(always: true);
+    } catch (_) {
+      // Then nothing is marked.
+    }
+  }
+
+  /// Offers notes, files and headings for the link destination the cursor
+  /// is in.
+  void _updateCompletion() {
+    final sel = _text.selection;
+    final spot = !_loading && _error == null && !_preview && _focus.hasFocus && sel.isValid && sel.isCollapsed
+        ? linkSpotAt(_text.text, sel.baseOffset)
+        : null;
+    final closed = _completionClosed;
+    if (spot == null ||
+        (closed != null && spot.start == closed.start && (closed.typed == null || closed.typed == spot.typed))) {
+      if (spot == null) _completionClosed = null;
+      if (_completion != null) setState(() => _completion = null);
+      return;
+    }
+    final hash = spot.typed.indexOf('#');
+    List<LinkSuggestion> items;
+    if (hash >= 0) {
+      final target = spot.typed.substring(0, hash);
+      final outline = target.isEmpty ? _text.outline() : _outlineOf(target);
+      if (outline == null) return; // loading
+      items = headingSuggestions(outline, target, spot.typed.substring(hash + 1));
+    } else {
+      final targets = _linkTargets();
+      if (targets == null) return; // loading
+      items = pathSuggestions(targets, _folder, spot.typed, image: spot.image, self: _path);
+    }
+    // Nothing to offer, or only what is there already.
+    if (items.isEmpty || (items.length == 1 && items.single.insert == spot.typed)) {
+      if (_completion != null) setState(() => _completion = null);
+      return;
+    }
+    final keep = _completion?.spot.start == spot.start ? _completion!.selected : 0;
+    setState(() => _completion = (spot: spot, items: items, selected: min(keep, items.length - 1)));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompletion());
+  }
+
+  /// Puts the suggestions below the cursor, or above it near the bottom.
+  void _placeCompletion() {
+    final render = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    final field = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+    final sel = _text.selection;
+    if (!mounted || _completion == null || render == null || field == null || !render.attached || !sel.isValid) return;
+    final caret = render.getLocalRectForCaret(TextPosition(offset: sel.extentOffset));
+    final below = field.globalToLocal(render.localToGlobal(caret.bottomLeft));
+    final above = field.globalToLocal(render.localToGlobal(caret.topLeft));
+    final up = below.dy + 240 > field.size.height && above.dy > field.size.height - below.dy;
+    final at = Offset(below.dx.clamp(8.0, max(8.0, field.size.width - 228)), up ? above.dy : below.dy);
+    if (at != _completionAt || up != _completionAbove) {
+      setState(() {
+        _completionAt = at;
+        _completionAbove = up;
+      });
+    }
+  }
+
+  /// The notebook's notes and files, loaded once and again after a while.
+  List<LinkTarget>? _linkTargets() {
+    final at = _targetsAt;
+    if (at == null || DateTime.now().difference(at) > const Duration(seconds: 30)) {
+      _targetsAt = DateTime.now();
+      AppScope.read(context).api.listLinkTargets(ListLinkTargetsRequest(notebookId: widget.notebook.id)).then((res) {
+        if (!mounted) return;
+        final first = _targets == null;
+        _targets = res.targets;
+        if (first) _updateCompletion();
+      }, onError: (_) {});
+    }
+    return _targets;
+  }
+
+  /// The headings of the note a link destination points to, loaded once.
+  List<({int level, String text, String id, int offset})>? _outlineOf(String target) {
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(target);
+    } catch (_) {
+      decoded = target;
+    }
+    final path = p.posix.normalize(decoded.startsWith('/') ? decoded.substring(1) : p.posix.join(_folder, decoded));
+    if (_outlines[path] case final o?) return o;
+    _outlines[path] = const [];
+    AppScope.read(context).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: path)).then((note) {
+      if (!mounted) return;
+      _outlines[path] = MarkdownController(text: note.body).outline();
+      _updateCompletion();
+    }, onError: (_) {});
+    return null;
+  }
+
+  /// Puts the suggestion [index] in place of what was typed.
+  void _pickCompletion(int index) {
+    final c = _completion;
+    if (c == null || index >= c.items.length) return;
+    final insert = c.items[index].insert;
+    final end = _text.selection.baseOffset;
+    final text = _text.text;
+    final next = text.substring(c.spot.start, end) == c.spot.typed ? end : c.spot.start + c.spot.typed.length;
+    _text.value = TextEditingValue(
+      text: text.replaceRange(c.spot.start, next, insert),
+      selection: TextSelection.collapsed(offset: c.spot.start + insert.length),
+    );
+    // Until more is typed, like # for the headings.
+    _completionClosed = (start: c.spot.start, typed: insert);
+    setState(() => _completion = null);
   }
 
   /// The link and the table around the cursor.
-  void _updateCursorInfo() {
+  void _updateCursorInfo({bool always = false}) {
     final sel = _text.selection;
     final editing = sel.isValid && !_preview && _type != NoteType.NOTE_TYPE_CHECKLIST;
     final link = editing && sel.isCollapsed ? _text.linkAt(sel.baseOffset) : null;
     final inTable = editing && _text.table != null;
-    if (link != _cursorLink || inTable != _inTable) {
+    if (always || link != _cursorLink || inTable != _inTable) {
       setState(() {
         _cursorLink = link;
         _inTable = inTable;
@@ -1279,6 +1472,22 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     _besideLeads = false;
     final keys = HardwareKeyboard.instance;
+    // The link suggestions take the arrows, Enter, Tab and Escape.
+    if (_completion case final c? when !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
+      switch (e.logicalKey) {
+        case LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowUp:
+          final step = e.logicalKey == LogicalKeyboardKey.arrowDown ? 1 : -1;
+          setState(() => _completion = (spot: c.spot, items: c.items, selected: (c.selected + step) % c.items.length));
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter || LogicalKeyboardKey.tab:
+          _pickCompletion(c.selected);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.escape:
+          _completionClosed = (start: c.spot.start, typed: null);
+          setState(() => _completion = null);
+          return KeyEventResult.handled;
+      }
+    }
     if (e.logicalKey == LogicalKeyboardKey.tab && !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed) {
       final back = keys.isShiftPressed;
       // Elsewhere Tab indents as code does; the focus stays in the text.
@@ -1337,6 +1546,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (_preview) return;
     final at = _text.headingOffset(fragment);
     if (at == null) return;
+    _text.reveal(at);
     _text.selection = TextSelection.collapsed(offset: at);
     _focus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1370,6 +1580,112 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       },
     );
     if (id != null && mounted) _jumpTo(id);
+  }
+
+  /// Folds or unfolds the region at the cursor: the one whose first line it
+  /// is on, else the innermost one around it.
+  void _foldAtCursor(bool fold) {
+    if (_preview || _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw) return;
+    final sel = _text.selection;
+    final at = sel.isValid ? sel.extentOffset : 0;
+    if (fold) {
+      // Already folded: the one around it next.
+      var r = _text.regionAt(at);
+      while (r != null && _text.isFolded(r)) {
+        final starts = _text.lineStarts;
+        r = r.header > 0 ? _text.regionAt(starts[r.header] - 1) : null;
+      }
+      if (r != null) _text.fold(r);
+    } else {
+      final r = _text.regionAt(at);
+      if (r != null && _text.isFolded(r)) _text.unfold(r);
+    }
+    setState(() {});
+  }
+
+  void _foldAll(bool fold) {
+    if (_preview || _type == NoteType.NOTE_TYPE_CHECKLIST && !_raw) return;
+    fold ? _text.foldAll() : _text.unfoldAll();
+    setState(() {});
+  }
+
+  /// The words and characters of the note, and of the selection.
+  Future<void> _showCount() async {
+    final text = _text.text;
+    final sel = _text.selection;
+    final all = TextCount.of(text);
+    final part = sel.isValid && !sel.isCollapsed ? TextCount.of(sel.textInside(text)) : null;
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        TableRow row(String label, int whole, int? selected) => TableRow(
+          children: [
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(label)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('$whole', textAlign: TextAlign.end, style: theme.textTheme.titleSmall),
+            ),
+            if (part != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text('${selected ?? ''}', textAlign: TextAlign.end, style: theme.textTheme.titleSmall),
+              ),
+          ],
+        );
+        return AlertDialog(
+          title: const Text('Word count'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Table(
+                columnWidths: {
+                  0: const FlexColumnWidth(),
+                  1: const IntrinsicColumnWidth(),
+                  if (part != null) 2: const IntrinsicColumnWidth(),
+                },
+                children: [
+                  if (part != null)
+                    TableRow(
+                      children: [
+                        const SizedBox.shrink(),
+                        Text('Note', textAlign: TextAlign.end, style: theme.textTheme.labelSmall),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Text('Selection', textAlign: TextAlign.end, style: theme.textTheme.labelSmall),
+                        ),
+                      ],
+                    ),
+                  row('Words', all.words, part?.words),
+                  row('Characters', all.characters, part?.characters),
+                  row('Without spaces', all.charactersNoSpaces, part?.charactersNoSpaces),
+                  row('Paragraphs', all.paragraphs, part?.paragraphs),
+                  row('Lines', all.lines, part?.lines),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                all.readingMinutes == 0
+                    ? 'Nothing to read yet'
+                    : 'About ${plural(all.readingMinutes, 'minute')} to read',
+                style: theme.textTheme.bodySmall,
+              ),
+              ListenableBuilder(
+                listenable: AppScope.read(context),
+                builder: (context, _) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Show while writing'),
+                  value: AppScope.read(context).wordCount,
+                  onChanged: AppScope.read(context).setWordCount,
+                ),
+              ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        );
+      },
+    );
   }
 
   Future<void> _loadTags() async {
@@ -1443,6 +1759,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void _revealMatch() {
     if (_match < 0) return;
     final offset = _matches[_match].start;
+    _text.reveal(offset);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focus.context?.findAncestorStateOfType<EditableTextState>()?.bringIntoView(TextPosition(offset: offset));
     });
@@ -1477,12 +1794,19 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
     try {
       final note = await AppScope.read(context).api.getNote(GetNoteRequest(notebookId: widget.notebook.id, path: path));
+      if (!mounted) return;
       _setNote(note);
+      _text.restoreFolds(AppScope.read(context).noteFolds(widget.notebook.id, path));
       setState(() {
         _loading = false;
       });
-      _restorePosition();
+      if (widget.select case final spot?) {
+        _selectSpot(note, spot);
+      } else {
+        _restorePosition();
+      }
       unawaited(_loadBacklinks());
+      unawaited(_checkLinks());
     } catch (e) {
       if (mounted && e is GrpcError && e.code == StatusCode.notFound) {
         AppScope.read(context).notesGone(widget.notebook.id, [path]);
@@ -1492,6 +1816,26 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         _error = errorText(e);
       });
     }
+  }
+
+  /// Selects [spot] of the note's file in the text, which may be the body
+  /// without the front matter.
+  void _selectSpot(Note note, TextSpot spot) {
+    var line = spot.line;
+    if (!_raw) {
+      final at = note.raw.lastIndexOf(note.body);
+      if (at > 0) line -= '\n'.allMatches(note.raw.substring(0, at)).length;
+    }
+    final starts = _text.lineStarts;
+    if (line < 0 || line >= starts.length) return;
+    final lineEnd = line + 1 < starts.length ? starts[line + 1] - 1 : _text.text.length;
+    final start = min(starts[line] + spot.start, lineEnd), end = min(starts[line] + spot.end, lineEnd);
+    _text.reveal(start);
+    _text.selection = TextSelection(baseOffset: start, extentOffset: end);
+    _focus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focus.context?.findAncestorStateOfType<EditableTextState>()?.bringIntoView(TextPosition(offset: start));
+    });
   }
 
   /// For a new note: the editor settings of the folder it goes into.
@@ -1817,6 +2161,31 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         await Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: _path)));
         // A restore may have changed the note.
         if (mounted && !_dirty) await _reloadIfChanged();
+      case 'blame':
+        if (_path == null || !await _save() || !mounted) return;
+        final sel = _text.selection;
+        // The line of the cursor, in the file.
+        var line = sel.isValid ? _text.lineOf(sel.baseOffset) : 0;
+        if (!_raw && _note != null) {
+          final at = _note!.raw.lastIndexOf(_note!.body);
+          if (at > 0) line += '\n'.allMatches(_note!.raw.substring(0, at)).length;
+        }
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BlameScreen(path: _path!, line: line),
+          ),
+        );
+        if (mounted && !_dirty) await _reloadIfChanged();
+      case 'fold':
+        _foldAll(true);
+      case 'unfold':
+        _foldAll(false);
+      case 'foldSections':
+        _text.unfoldAll();
+        _text.foldSections();
+      case 'count':
+        await _showCount();
       case 'graph':
         if (_path == null || !await _save() || !mounted) return;
         await Navigator.push(context, MaterialPageRoute(builder: (_) => GraphScreen(focus: _path)));
@@ -2222,6 +2591,16 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
             const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => _setPreview(!_preview),
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
+            // Folding, as in code editors: Ctrl+Shift+[ and ], with Alt
+            // too for everything.
+            for (final key in [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.braceLeft])
+              SingleActivator(key, control: true, shift: true): () => _foldAtCursor(true),
+            for (final key in [LogicalKeyboardKey.bracketRight, LogicalKeyboardKey.braceRight])
+              SingleActivator(key, control: true, shift: true): () => _foldAtCursor(false),
+            for (final key in [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.braceLeft])
+              SingleActivator(key, control: true, shift: true, alt: true): () => _foldAll(true),
+            for (final key in [LogicalKeyboardKey.bracketRight, LogicalKeyboardKey.braceRight])
+              SingleActivator(key, control: true, shift: true, alt: true): () => _foldAll(false),
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
               if (!checklist && !_loading && _error == null) _openFind();
             },
@@ -2345,6 +2724,22 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                                 const PopupMenuItem(value: 'find', child: MenuEntry(Icons.search, 'Find in note')),
                               if (!checklist)
                                 const PopupMenuItem(value: 'outline', child: MenuEntry(Icons.toc, 'Outline')),
+                              if (!checklist && !_preview)
+                                _text.anyFolded
+                                    ? const PopupMenuItem(
+                                        value: 'unfold',
+                                        child: MenuEntry(Icons.unfold_more, 'Unfold all'),
+                                      )
+                                    : const PopupMenuItem(
+                                        value: 'fold',
+                                        child: MenuEntry(Icons.unfold_less, 'Fold all'),
+                                      ),
+                              if (!checklist && !_preview && _text.foldRegions.any((r) => r.kind == FoldKind.heading))
+                                const PopupMenuItem(
+                                  value: 'foldSections',
+                                  child: MenuEntry(Icons.format_list_bulleted, 'Fold sections'),
+                                ),
+                              const PopupMenuItem(value: 'count', child: MenuEntry(Icons.numbers, 'Word count')),
                               if (!checklist)
                                 const PopupMenuItem(value: 'zen', child: MenuEntry(Icons.open_in_full, 'Zen mode')),
                               if (widget.onOpenBeside != null)
@@ -2425,6 +2820,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                                 ),
                               if (_path != null)
                                 const PopupMenuItem(value: 'history', child: MenuEntry(Icons.history, 'History')),
+                              if (_path != null)
+                                const PopupMenuItem(
+                                  value: 'blame',
+                                  child: MenuEntry(Icons.manage_history, 'Line history'),
+                                ),
                               if (_path != null)
                                 const PopupMenuItem(
                                   value: 'graph',
@@ -2807,6 +3207,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
     final theme = Theme.of(context);
     final android = Device.isAndroid;
+    final app = AppScope.of(context);
     Widget field = Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: _onPointerUp,
@@ -2828,6 +3229,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             textCapitalization: TextCapitalization.sentences,
             textAlignVertical: TextAlignVertical.top,
             style: theme.textTheme.bodyLarge,
+            // The text's box is only as high as the text, which the room for
+            // the front matter above it pushes down: the editor clips it
+            // instead, where it ends.
+            clipBehavior: Clip.none,
+            // Each line as high as its text, so folded lines take no room:
+            // a strut too small to count (StrutStyle.disabled would take
+            // the text's size, and its height, as the least).
+            strutStyle: const StrutStyle(fontSize: 0.1, height: 1, leading: 0),
             inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
             // Images the keyboard inserts, like screenshots from its
             // clipboard.
@@ -2843,7 +3252,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 : null,
             decoration: InputDecoration(
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              // On the left, room for the fold arrows.
+              contentPadding: const EdgeInsets.fromLTRB(_gutter, 12, 16, 16),
               hintText: _path != null
                   ? null
                   : _type == NoteType.NOTE_TYPE_JOURNAL
@@ -2854,28 +3264,71 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (app.documentMap) {
+      // The map is the scroll bar.
+      field = ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false), child: field);
+    }
     final textField = field;
     field = LayoutBuilder(
       builder: (context, constraints) {
         // Within the padding, less the room for the cursor at the end.
-        _text.wrapWidth = constraints.maxWidth - 32 - 3;
-        return Stack(
-          children: [
-            Positioned.fill(child: textField),
-            Positioned.fill(
-              child: WideTables(
-                controller: _text,
-                focus: _focus,
-                scroll: _textScroll,
-                background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
+        _text.wrapWidth = constraints.maxWidth - _gutter - 16 - 3;
+        return MouseRegion(
+          onEnter: (_) => _hovering.value = true,
+          onExit: (_) => _hovering.value = false,
+          child: Stack(
+            key: _fieldKey,
+            children: [
+              Positioned.fill(child: ClipRect(child: textField)),
+              Positioned.fill(
+                child: WideTables(
+                  controller: _text,
+                  focus: _focus,
+                  scroll: _textScroll,
+                  background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
+                ),
               ),
-            ),
-            // Where the text starts, below the field's padding.
-            _overText(_frontMatterPanel(), top: 12),
-          ],
+              Positioned.fill(
+                child: FoldGutter(
+                  controller: _text,
+                  focus: _focus,
+                  scroll: _textScroll,
+                  hovering: _hovering,
+                  width: _gutter,
+                ),
+              ),
+              // Where the text starts, below the field's padding.
+              _overText(_frontMatterPanel(), top: 12),
+              if (app.wordCount && !_zen)
+                Positioned(
+                  right: 12,
+                  bottom: 4,
+                  child: IgnorePointer(child: _WordCount(controller: _text)),
+                ),
+              if ((_completion, _completionAt) case (final c?, final at?))
+                Positioned(
+                  left: at.dx,
+                  top: _completionAbove ? null : at.dy + 2,
+                  bottom: _completionAbove ? constraints.maxHeight - at.dy + 2 : null,
+                  child: LinkCompletionList(items: c.items, selected: c.selected, onPick: _pickCompletion),
+                ),
+            ],
+          ),
         );
       },
     );
+    if (app.documentMap) {
+      field = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: field),
+          SizedBox(
+            width: _width >= 600 ? 72 : 40,
+            child: DocumentMap(controller: _text, focus: _focus, scroll: _textScroll),
+          ),
+        ],
+      );
+    }
     // Lines of a readable length on wide screens in zen mode; always in the
     // same place, so the text stays scrolled where it was.
     field = Center(
@@ -2904,7 +3357,24 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Wrap(
                   spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    if (_text.selection.isValid ? _text.brokenAt(_text.selection.baseOffset) : null case final why?)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.link_off, size: 16, color: theme.colorScheme.error),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: Text(
+                              why,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                            ),
+                          ),
+                        ],
+                      ),
                     ActionChip(
                       avatar: const Icon(Icons.open_in_new, size: 16),
                       label: ConstrainedBox(
@@ -3295,6 +3765,78 @@ class _TableBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The words of the note, or of the selection, small in a corner.
+class _WordCount extends StatefulWidget {
+  const _WordCount({required this.controller});
+
+  final MarkdownController controller;
+
+  @override
+  State<_WordCount> createState() => _WordCountState();
+}
+
+class _WordCountState extends State<_WordCount> {
+  String _counted = '';
+  TextSelection _selection = const TextSelection.collapsed(offset: -1);
+  String _label = '';
+  Timer? _later;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+    _count();
+  }
+
+  @override
+  void dispose() {
+    _later?.cancel();
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final c = widget.controller;
+    if (c.text == _counted && c.selection == _selection) return;
+    // Long notes are counted a moment after the typing.
+    if (c.text.length > 20000) {
+      _later?.cancel();
+      _later = Timer(const Duration(milliseconds: 300), _count);
+    } else {
+      _count();
+    }
+  }
+
+  void _count() {
+    if (!mounted) return;
+    final c = widget.controller;
+    final sel = c.selection;
+    final all = TextCount.of(c.text);
+    var label = plural(all.words, 'word');
+    if (sel.isValid && !sel.isCollapsed) {
+      label = '${TextCount.of(sel.textInside(c.text)).words} of $label';
+    } else {
+      label = '$label · ${plural(all.characters, 'character')}';
+    }
+    _counted = c.text;
+    _selection = sel;
+    if (label != _label) setState(() => _label = label);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(_label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
     );
   }
 }
