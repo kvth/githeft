@@ -708,6 +708,7 @@ class CreateNotebookRequest extends $pb.GeneratedMessage {
     Author? author,
     Remote? remote,
     $core.String? targetPath,
+    $core.int? cloneDepth,
   }) {
     final result = CreateNotebookRequest._();
     if (name != null) result.name = name;
@@ -717,6 +718,7 @@ class CreateNotebookRequest extends $pb.GeneratedMessage {
     if (author != null) result.author = author;
     if (remote != null) result.remote = remote;
     if (targetPath != null) result.targetPath = targetPath;
+    if (cloneDepth != null) result.cloneDepth = cloneDepth;
     return result;
   }
 
@@ -751,6 +753,7 @@ class CreateNotebookRequest extends $pb.GeneratedMessage {
     ..aOM<Remote>(6, _omitFieldNames ? '' : 'remote',
         subBuilder: Remote.$_createMessage)
     ..aOS(7, _omitFieldNames ? '' : 'targetPath')
+    ..aI(8, _omitFieldNames ? '' : 'cloneDepth')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -864,6 +867,17 @@ class CreateNotebookRequest extends $pb.GeneratedMessage {
   $core.bool hasTargetPath() => $_has(6);
   @$pb.TagNumber(7)
   void clearTargetPath() => $_clearField(7);
+
+  /// For cloned notebooks: only this many of the latest commits, for big
+  /// repositories; 0 for the whole history. FetchHistory brings older ones.
+  @$pb.TagNumber(8)
+  $core.int get cloneDepth => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set cloneDepth($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCloneDepth() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCloneDepth() => $_clearField(8);
 }
 
 class UpdateNotebookRequest extends $pb.GeneratedMessage {
@@ -11173,10 +11187,12 @@ class ListCommitsResponse extends $pb.GeneratedMessage {
   factory ListCommitsResponse({
     $core.Iterable<Commit>? commits,
     $core.bool? more,
+    $core.bool? shallow,
   }) {
     final result = ListCommitsResponse._();
     if (commits != null) result.commits.addAll(commits);
     if (more != null) result.more = more;
+    if (shallow != null) result.shallow = shallow;
     return result;
   }
 
@@ -11196,6 +11212,7 @@ class ListCommitsResponse extends $pb.GeneratedMessage {
     ..pPM<Commit>(1, _omitFieldNames ? '' : 'commits',
         subBuilder: Commit.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'more')
+    ..aOB(3, _omitFieldNames ? '' : 'shallow')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11234,6 +11251,147 @@ class ListCommitsResponse extends $pb.GeneratedMessage {
   $core.bool hasMore() => $_has(1);
   @$pb.TagNumber(2)
   void clearMore() => $_clearField(2);
+
+  /// The history on this device starts later than the remote's: it was
+  /// cloned with only the latest commits. FetchHistory brings older ones.
+  @$pb.TagNumber(3)
+  $core.bool get shallow => $_getBF(2);
+  @$pb.TagNumber(3)
+  set shallow($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasShallow() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearShallow() => $_clearField(3);
+}
+
+class FetchHistoryRequest extends $pb.GeneratedMessage {
+  factory FetchHistoryRequest({
+    $core.String? notebookId,
+    $core.int? commits,
+  }) {
+    final result = FetchHistoryRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (commits != null) result.commits = commits;
+    return result;
+  }
+
+  FetchHistoryRequest._();
+
+  factory FetchHistoryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FetchHistoryRequest()..mergeFromBuffer(data, registry);
+  factory FetchHistoryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FetchHistoryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FetchHistoryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FetchHistoryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aI(2, _omitFieldNames ? '' : 'commits')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FetchHistoryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FetchHistoryRequest copyWith(void Function(FetchHistoryRequest) updates) =>
+      super.copyWith((message) => updates(message as FetchHistoryRequest))
+          as FetchHistoryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use FetchHistoryRequest() / FetchHistoryRequest.new instead')
+  static FetchHistoryRequest create() => FetchHistoryRequest._();
+  static $pb.GeneratedMessage $_createMessage() => FetchHistoryRequest._();
+  @$core.override
+  FetchHistoryRequest createEmptyInstance() => FetchHistoryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static FetchHistoryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FetchHistoryRequest>(
+          FetchHistoryRequest.$_createMessage);
+  static FetchHistoryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// How many older commits to bring; 0 for all of them.
+  @$pb.TagNumber(2)
+  $core.int get commits => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set commits($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCommits() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCommits() => $_clearField(2);
+}
+
+class FetchHistoryResponse extends $pb.GeneratedMessage {
+  factory FetchHistoryResponse({
+    $core.bool? shallow,
+  }) {
+    final result = FetchHistoryResponse._();
+    if (shallow != null) result.shallow = shallow;
+    return result;
+  }
+
+  FetchHistoryResponse._();
+
+  factory FetchHistoryResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FetchHistoryResponse()..mergeFromBuffer(data, registry);
+  factory FetchHistoryResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FetchHistoryResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FetchHistoryResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: FetchHistoryResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'shallow')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FetchHistoryResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FetchHistoryResponse copyWith(void Function(FetchHistoryResponse) updates) =>
+      super.copyWith((message) => updates(message as FetchHistoryResponse))
+          as FetchHistoryResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use FetchHistoryResponse() / FetchHistoryResponse.new instead')
+  static FetchHistoryResponse create() => FetchHistoryResponse._();
+  static $pb.GeneratedMessage $_createMessage() => FetchHistoryResponse._();
+  @$core.override
+  FetchHistoryResponse createEmptyInstance() => FetchHistoryResponse._();
+  @$core.pragma('dart2js:noInline')
+  static FetchHistoryResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FetchHistoryResponse>(
+          FetchHistoryResponse.$_createMessage);
+  static FetchHistoryResponse? _defaultInstance;
+
+  /// Still not all of the history is on this device.
+  @$pb.TagNumber(1)
+  $core.bool get shallow => $_getBF(0);
+  @$pb.TagNumber(1)
+  set shallow($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasShallow() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearShallow() => $_clearField(1);
 }
 
 /// A file a commit changed, compared with its first parent.

@@ -201,6 +201,12 @@ class _CloneScreenState extends State<CloneScreen> {
   final _storage = StorageLocationController();
   String? _error, _busy, _tested;
 
+  /// Clone only the latest commits.
+  bool _recent = false;
+
+  /// How many commits [_recent] clones.
+  static const _recentCommits = 100;
+
   @override
   void initState() {
     super.initState();
@@ -248,6 +254,7 @@ class _CloneScreenState extends State<CloneScreen> {
         CreateNotebookRequest(
           name: _name.text.trim(),
           cloneRemote: _remote.toRemote(),
+          cloneDepth: _recent ? _recentCommits : 0,
           targetPath: _storage.targetPath,
           author: Author(name: _authorName.text.trim(), email: _authorEmail.text.trim()),
         ),
@@ -285,6 +292,16 @@ class _CloneScreenState extends State<CloneScreen> {
               ),
             ),
             StorageLocation(controller: _storage, name: _repoName(_remote.url.text)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Only the recent history'),
+              subtitle: const Text(
+                'The latest $_recentCommits commits, quicker for big repositories. '
+                'The older ones can be fetched from the history later.',
+              ),
+              value: _recent,
+              onChanged: (v) => setState(() => _recent = v),
+            ),
             const SizedBox(height: 24),
             AuthorFields(name: _authorName, email: _authorEmail),
           ],

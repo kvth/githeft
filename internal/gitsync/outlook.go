@@ -103,21 +103,15 @@ func (r *Repo) only(has, not plumbing.Hash, limit int) (commits []*object.Commit
 	}
 	seen := map[plumbing.Hash]bool{}
 	if !not.IsZero() {
-		if iter, err := r.repo.Log(&git.LogOptions{From: not}); err == nil {
-			iter.ForEach(func(c *object.Commit) error {
-				seen[c.Hash] = true
-				if len(seen) >= 5000 {
-					return io.EOF
-				}
-				return nil
-			})
-		}
+		r.walk(not, func(c *object.Commit) error {
+			seen[c.Hash] = true
+			if len(seen) >= 5000 {
+				return io.EOF
+			}
+			return nil
+		})
 	}
-	iter, err := r.repo.Log(&git.LogOptions{From: has, Order: git.LogOrderCommitterTime})
-	if err != nil {
-		return nil, false
-	}
-	iter.ForEach(func(c *object.Commit) error {
+	r.walk(has, func(c *object.Commit) error {
 		if seen[c.Hash] {
 			return io.EOF
 		}

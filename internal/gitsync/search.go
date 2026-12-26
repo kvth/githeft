@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 )
@@ -44,17 +43,13 @@ func (r *Repo) Search(query, file string, offset, limit, scan int) (matches []Hi
 	} else if err != nil {
 		return nil, offset, false, err
 	}
-	iter, err := r.repo.Log(&git.LogOptions{From: ref.Hash(), Order: git.LogOrderCommitterTime})
-	if err != nil {
-		return nil, offset, false, err
-	}
 	var remote map[plumbing.Hash]bool
 	complete := true
 	if r.RemoteURL() != "" {
 		remote, complete = r.onRemote()
 	}
 	n, name := 0, file
-	err = iter.ForEach(func(c *object.Commit) error {
+	err = r.walk(ref.Hash(), func(c *object.Commit) error {
 		path := name
 		if file != "" {
 			changed, before, err := r.touches(c, name)
@@ -88,7 +83,7 @@ func (r *Repo) Search(query, file string, offset, limit, scan int) (matches []Hi
 		}
 		return nil
 	})
-	if errors.Is(err, io.EOF) {
+	if errors.Is(err, io.EOF) || r.cut(err) {
 		err = nil
 	}
 	return matches, n, more, err
@@ -100,15 +95,13 @@ func (r *Repo) searchCommit(c *object.Commit, needle, file string) ([]HistoryMat
 	if err != nil {
 		return nil, err
 	}
-	var parentTree *object.Tree
-	if len(c.ParentHashes) > 0 {
-		parent, err := r.repo.CommitObject(c.ParentHashes[0])
-		if err != nil {
-			return nil, err
-		}
-		if parentTree, err = parent.Tree(); err != nil {
-			return nil, err
-		}
+	if r.cutOff(c) {
+		// Everything would look added there.
+		return nil, nil
+	}
+	parentTree, err := r.parentTree(c)
+	if err != nil {
+		return nil, err
 	}
 	chs, err := object.DiffTreeWithOptions(context.Background(), parentTree, tree, nil)
 	if err != nil {

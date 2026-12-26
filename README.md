@@ -9,7 +9,9 @@ editable with any other tool.
 
 - **Notebooks** — one git repository each, several side by side. Clone one
   from any git host, start one on the device, or (Linux, web) open an
-  existing repository in place.
+  existing repository in place. Big repositories can be cloned with only
+  the recent history (the latest 100 commits); it syncs like any other,
+  and the end of its history fetches 100 more or all of it.
 - **Sync over HTTPS and SSH** — HTTPS with user name and password or access
   token; SSH with a key generated on the device (Ed25519 or RSA) or an
   imported one. Keys live apart from the notebooks: add, name and delete them

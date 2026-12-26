@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -104,11 +105,31 @@ func (s *Service) ListCommits(ctx context.Context, req *connect.Request[v1.ListC
 	if err != nil {
 		return nil, err
 	}
-	res := &v1.ListCommitsResponse{More: more}
+	res := &v1.ListCommitsResponse{More: more, Shallow: !more && b.repo.Shallow()}
 	for _, c := range commits {
 		res.Commits = append(res.Commits, commitToProto(c, nb))
 	}
 	return ok(res)
+}
+
+func (s *Service) FetchHistory(ctx context.Context, req *connect.Request[v1.FetchHistoryRequest]) (*connect.Response[v1.FetchHistoryResponse], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	if nb.Remote == nil {
+		return ok(&v1.FetchHistoryResponse{})
+	}
+	remote, err := s.remote(nb.Remote)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	if err := b.repo.FetchHistory(ctx, remote, max(0, int(req.Msg.Commits))); err != nil {
+		return nil, gitError(err)
+	}
+	return ok(&v1.FetchHistoryResponse{Shallow: b.repo.Shallow()})
 }
 
 func (s *Service) GetCommit(ctx context.Context, req *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {

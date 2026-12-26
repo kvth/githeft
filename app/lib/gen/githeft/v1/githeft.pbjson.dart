@@ -487,6 +487,7 @@ const CreateNotebookRequest$json = {
       '10': 'remote'
     },
     {'1': 'target_path', '3': 7, '4': 1, '5': 9, '10': 'targetPath'},
+    {'1': 'clone_depth', '3': 8, '4': 1, '5': 5, '10': 'cloneDepth'},
   ],
   '8': [
     {'1': 'source'},
@@ -500,7 +501,7 @@ final $typed_data.Uint8List createNotebookRequestDescriptor = $convert.base64Dec
     'UgtjbG9uZVJlbW90ZRIlCg1leGlzdGluZ19wYXRoGAQgASgJSABSDGV4aXN0aW5nUGF0aBIqCg'
     'ZhdXRob3IYBSABKAsyEi5naXRoZWZ0LnYxLkF1dGhvclIGYXV0aG9yEioKBnJlbW90ZRgGIAEo'
     'CzISLmdpdGhlZnQudjEuUmVtb3RlUgZyZW1vdGUSHwoLdGFyZ2V0X3BhdGgYByABKAlSCnRhcm'
-    'dldFBhdGhCCAoGc291cmNl');
+    'dldFBhdGgSHwoLY2xvbmVfZGVwdGgYCCABKAVSCmNsb25lRGVwdGhCCAoGc291cmNl');
 
 @$core.Deprecated('Use updateNotebookRequestDescriptor instead')
 const UpdateNotebookRequest$json = {
@@ -3097,13 +3098,42 @@ const ListCommitsResponse$json = {
       '10': 'commits'
     },
     {'1': 'more', '3': 2, '4': 1, '5': 8, '10': 'more'},
+    {'1': 'shallow', '3': 3, '4': 1, '5': 8, '10': 'shallow'},
   ],
 };
 
 /// Descriptor for `ListCommitsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listCommitsResponseDescriptor = $convert.base64Decode(
     'ChNMaXN0Q29tbWl0c1Jlc3BvbnNlEiwKB2NvbW1pdHMYASADKAsyEi5naXRoZWZ0LnYxLkNvbW'
-    '1pdFIHY29tbWl0cxISCgRtb3JlGAIgASgIUgRtb3Jl');
+    '1pdFIHY29tbWl0cxISCgRtb3JlGAIgASgIUgRtb3JlEhgKB3NoYWxsb3cYAyABKAhSB3NoYWxs'
+    'b3c=');
+
+@$core.Deprecated('Use fetchHistoryRequestDescriptor instead')
+const FetchHistoryRequest$json = {
+  '1': 'FetchHistoryRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'commits', '3': 2, '4': 1, '5': 5, '10': 'commits'},
+  ],
+};
+
+/// Descriptor for `FetchHistoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List fetchHistoryRequestDescriptor = $convert.base64Decode(
+    'ChNGZXRjaEhpc3RvcnlSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'gKB2NvbW1pdHMYAiABKAVSB2NvbW1pdHM=');
+
+@$core.Deprecated('Use fetchHistoryResponseDescriptor instead')
+const FetchHistoryResponse$json = {
+  '1': 'FetchHistoryResponse',
+  '2': [
+    {'1': 'shallow', '3': 1, '4': 1, '5': 8, '10': 'shallow'},
+  ],
+};
+
+/// Descriptor for `FetchHistoryResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List fetchHistoryResponseDescriptor =
+    $convert.base64Decode(
+        'ChRGZXRjaEhpc3RvcnlSZXNwb25zZRIYCgdzaGFsbG93GAEgASgIUgdzaGFsbG93');
 
 @$core.Deprecated('Use fileChangeDescriptor instead')
 const FileChange$json = {

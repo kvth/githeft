@@ -39,6 +39,8 @@ type Remote struct {
 	// sync the branch that is checked out.
 	Branch string
 	Auth   *Auth
+	// Depth clones only the latest commits; 0 clones the whole history.
+	Depth int
 }
 
 // Repo is a git working tree. Its methods are safe for concurrent use; git
@@ -77,7 +79,7 @@ func Clone(ctx context.Context, dir string, remote Remote, hosts *KnownHosts) (*
 	if err != nil {
 		return nil, err
 	}
-	opts := &git.CloneOptions{URL: remote.URL, Auth: auth, RemoteName: remoteName}
+	opts := &git.CloneOptions{URL: remote.URL, Auth: auth, RemoteName: remoteName, Depth: remote.Depth}
 	if remote.Branch != "" {
 		opts.ReferenceName = plumbing.NewBranchReferenceName(remote.Branch)
 	}
@@ -398,11 +400,19 @@ func (r *Repo) syncOnce(ctx context.Context, auth transport.AuthMethod, creds *A
 		return err
 	}
 
-	err = r.repo.PushContext(ctx, &git.PushOptions{
+	opts := &git.PushOptions{
 		RemoteName: remoteName,
 		Auth:       auth,
 		RefSpecs:   []config.RefSpec{config.RefSpec(localRef.String() + ":" + localRef.String())},
-	})
+	}
+	if r.shallow() && !theirs.IsZero() {
+		// go-git's check that this is a fast forward walks the history
+		// past where it was cut off and fails. It is one, as theirs was
+		// just merged: what has to hold is that the remote still has
+		// theirs, which the lease checks.
+		opts.ForceWithLease = &git.ForceWithLease{}
+	}
+	err = r.repo.PushContext(ctx, opts)
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
 	case strings.Contains(err.Error(), "non-fast-forward"), strings.Contains(err.Error(), "fetch first"),

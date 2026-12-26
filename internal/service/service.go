@@ -333,6 +333,7 @@ func (s *Service) CreateNotebook(ctx context.Context, req *connect.Request[v1.Cr
 		if err != nil {
 			return nil, err
 		}
+		rem.Depth = max(0, int(m.CloneDepth))
 		nb.Remote = r
 		if nb.Path, nb.Managed, err = s.workTree(nb.ID, m.TargetPath); err != nil {
 			return nil, err

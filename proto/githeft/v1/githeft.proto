@@ -146,6 +146,8 @@ service Githeft {
   // History: the commits of a notebook or of one file, what each changed
   // and the files as they were (GetFile with a commit).
   rpc ListCommits(ListCommitsRequest) returns (ListCommitsResponse);
+  // Brings older commits to a notebook cloned with only the latest ones.
+  rpc FetchHistory(FetchHistoryRequest) returns (FetchHistoryResponse);
   rpc GetCommit(GetCommitRequest) returns (GetCommitResponse);
   rpc GetFileDiff(GetFileDiffRequest) returns (GetFileDiffResponse);
   // The commits where a text came into files or went out of them, newest
@@ -316,6 +318,9 @@ message CreateNotebookRequest {
   // app's storage, e.g. /storage/emulated/0/Documents/Notes. It must not
   // exist yet or be empty.
   string target_path = 7;
+  // For cloned notebooks: only this many of the latest commits, for big
+  // repositories; 0 for the whole history. FetchHistory brings older ones.
+  int32 clone_depth = 8;
 }
 
 message UpdateNotebookRequest {
@@ -1395,6 +1400,20 @@ message ListCommitsResponse {
   repeated Commit commits = 1;
   // There are older ones.
   bool more = 2;
+  // The history on this device starts later than the remote's: it was
+  // cloned with only the latest commits. FetchHistory brings older ones.
+  bool shallow = 3;
+}
+
+message FetchHistoryRequest {
+  string notebook_id = 1;
+  // How many older commits to bring; 0 for all of them.
+  int32 commits = 2;
+}
+
+message FetchHistoryResponse {
+  // Still not all of the history is on this device.
+  bool shallow = 1;
 }
 
 enum ChangeType {

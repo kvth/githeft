@@ -147,6 +147,9 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   final _commits = <Commit>[];
   bool _more = false, _loading = true;
+
+  /// The history on this device ends before the remote's.
+  bool _shallow = false;
   String? _error;
 
   /// The commits unfolded to show their changes, and the changes loaded.
@@ -175,6 +178,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void dispose() {
     _query.dispose();
     super.dispose();
+  }
+
+  /// Brings older commits from the remote: [commits] more, or all.
+  Future<void> _fetchHistory(int commits) async {
+    final state = AppScope.read(context);
+    setState(() => _loading = true);
+    try {
+      await state.api.fetchHistory(
+        FetchHistoryRequest(notebookId: state.current!.id, commits: commits),
+        options: state.long,
+      );
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = errorText(e);
+          _loading = false;
+        });
+      }
+    }
   }
 
   /// Looks for the text in the field, or with [further] in the next older
@@ -303,6 +326,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         }
         _commits.addAll(res.commits);
         _more = res.more;
+        _shallow = res.shallow;
         _error = null;
       });
     } catch (e) {
@@ -467,6 +491,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               onPressed: _loading ? null : () => _load(older: true),
                               child: const Text('Older commits'),
                             ),
+                          ),
+                        );
+                      }
+                      if (_shallow) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: [
+                              Text(
+                                'The older history is not on this device: the notebook was cloned with only '
+                                'the recent commits.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: _loading ? null : () => _fetchHistory(100),
+                                    child: const Text('Fetch 100 more'),
+                                  ),
+                                  TextButton(
+                                    onPressed: _loading ? null : () => _fetchHistory(0),
+                                    child: const Text('Fetch all'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         );
                       }

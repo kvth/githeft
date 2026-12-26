@@ -162,6 +162,8 @@ const (
 	GitheftImportSettingsProcedure = "/githeft.v1.Githeft/ImportSettings"
 	// GitheftListCommitsProcedure is the fully-qualified name of the Githeft's ListCommits RPC.
 	GitheftListCommitsProcedure = "/githeft.v1.Githeft/ListCommits"
+	// GitheftFetchHistoryProcedure is the fully-qualified name of the Githeft's FetchHistory RPC.
+	GitheftFetchHistoryProcedure = "/githeft.v1.Githeft/FetchHistory"
 	// GitheftGetCommitProcedure is the fully-qualified name of the Githeft's GetCommit RPC.
 	GitheftGetCommitProcedure = "/githeft.v1.Githeft/GetCommit"
 	// GitheftGetFileDiffProcedure is the fully-qualified name of the Githeft's GetFileDiff RPC.
@@ -314,6 +316,8 @@ type GitheftClient interface {
 	// History: the commits of a notebook or of one file, what each changed
 	// and the files as they were (GetFile with a commit).
 	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
+	// Brings older commits to a notebook cloned with only the latest ones.
+	FetchHistory(context.Context, *connect.Request[v1.FetchHistoryRequest]) (*connect.Response[v1.FetchHistoryResponse], error)
 	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
 	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
 	// The commits where a text came into files or went out of them, newest
@@ -727,6 +731,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ListCommits")),
 			connect.WithClientOptions(opts...),
 		),
+		fetchHistory: connect.NewClient[v1.FetchHistoryRequest, v1.FetchHistoryResponse](
+			httpClient,
+			baseURL+GitheftFetchHistoryProcedure,
+			connect.WithSchema(githeftMethods.ByName("FetchHistory")),
+			connect.WithClientOptions(opts...),
+		),
 		getCommit: connect.NewClient[v1.GetCommitRequest, v1.GetCommitResponse](
 			httpClient,
 			baseURL+GitheftGetCommitProcedure,
@@ -860,6 +870,7 @@ type githeftClient struct {
 	exportSettings    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
 	importSettings    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
 	listCommits       *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
+	fetchHistory      *connect.Client[v1.FetchHistoryRequest, v1.FetchHistoryResponse]
 	getCommit         *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
 	getFileDiff       *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
 	searchHistory     *connect.Client[v1.SearchHistoryRequest, v1.SearchHistoryResponse]
@@ -1183,6 +1194,11 @@ func (c *githeftClient) ListCommits(ctx context.Context, req *connect.Request[v1
 	return c.listCommits.CallUnary(ctx, req)
 }
 
+// FetchHistory calls githeft.v1.Githeft.FetchHistory.
+func (c *githeftClient) FetchHistory(ctx context.Context, req *connect.Request[v1.FetchHistoryRequest]) (*connect.Response[v1.FetchHistoryResponse], error) {
+	return c.fetchHistory.CallUnary(ctx, req)
+}
+
 // GetCommit calls githeft.v1.Githeft.GetCommit.
 func (c *githeftClient) GetCommit(ctx context.Context, req *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {
 	return c.getCommit.CallUnary(ctx, req)
@@ -1366,6 +1382,8 @@ type GitheftHandler interface {
 	// History: the commits of a notebook or of one file, what each changed
 	// and the files as they were (GetFile with a commit).
 	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
+	// Brings older commits to a notebook cloned with only the latest ones.
+	FetchHistory(context.Context, *connect.Request[v1.FetchHistoryRequest]) (*connect.Response[v1.FetchHistoryResponse], error)
 	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
 	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
 	// The commits where a text came into files or went out of them, newest
@@ -1775,6 +1793,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("ListCommits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftFetchHistoryHandler := connect.NewUnaryHandler(
+		GitheftFetchHistoryProcedure,
+		svc.FetchHistory,
+		connect.WithSchema(githeftMethods.ByName("FetchHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftGetCommitHandler := connect.NewUnaryHandler(
 		GitheftGetCommitProcedure,
 		svc.GetCommit,
@@ -1967,6 +1991,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftImportSettingsHandler.ServeHTTP(w, r)
 		case GitheftListCommitsProcedure:
 			githeftListCommitsHandler.ServeHTTP(w, r)
+		case GitheftFetchHistoryProcedure:
+			githeftFetchHistoryHandler.ServeHTTP(w, r)
 		case GitheftGetCommitProcedure:
 			githeftGetCommitHandler.ServeHTTP(w, r)
 		case GitheftGetFileDiffProcedure:
@@ -2244,6 +2270,10 @@ func (UnimplementedGitheftHandler) ImportSettings(context.Context, *connect.Requ
 
 func (UnimplementedGitheftHandler) ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListCommits is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) FetchHistory(context.Context, *connect.Request[v1.FetchHistoryRequest]) (*connect.Response[v1.FetchHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.FetchHistory is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error) {

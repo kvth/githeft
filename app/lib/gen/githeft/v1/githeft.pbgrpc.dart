@@ -534,6 +534,14 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listCommits, request, options: options);
   }
 
+  /// Brings older commits to a notebook cloned with only the latest ones.
+  $grpc.ResponseFuture<$0.FetchHistoryResponse> fetchHistory(
+    $0.FetchHistoryRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$fetchHistory, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.GetCommitResponse> getCommit(
     $0.GetCommitRequest request, {
     $grpc.CallOptions? options,
@@ -937,6 +945,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ListCommits',
           ($0.ListCommitsRequest value) => value.writeToBuffer(),
           $0.ListCommitsResponse.fromBuffer);
+  static final _$fetchHistory =
+      $grpc.ClientMethod<$0.FetchHistoryRequest, $0.FetchHistoryResponse>(
+          '/githeft.v1.Githeft/FetchHistory',
+          ($0.FetchHistoryRequest value) => value.writeToBuffer(),
+          $0.FetchHistoryResponse.fromBuffer);
   static final _$getCommit =
       $grpc.ClientMethod<$0.GetCommitRequest, $0.GetCommitResponse>(
           '/githeft.v1.Githeft/GetCommit',
@@ -1501,6 +1514,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.ListCommitsRequest.fromBuffer(value),
             ($0.ListCommitsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.FetchHistoryRequest, $0.FetchHistoryResponse>(
+            'FetchHistory',
+            fetchHistory_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.FetchHistoryRequest.fromBuffer(value),
+            ($0.FetchHistoryResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.GetCommitRequest, $0.GetCommitResponse>(
         'GetCommit',
         getCommit_Pre,
@@ -2111,6 +2133,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListCommitsResponse> listCommits(
       $grpc.ServiceCall call, $0.ListCommitsRequest request);
+
+  $async.Future<$0.FetchHistoryResponse> fetchHistory_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.FetchHistoryRequest> $request) async {
+    return fetchHistory($call, await $request);
+  }
+
+  $async.Future<$0.FetchHistoryResponse> fetchHistory(
+      $grpc.ServiceCall call, $0.FetchHistoryRequest request);
 
   $async.Future<$0.GetCommitResponse> getCommit_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetCommitRequest> $request) async {

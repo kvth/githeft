@@ -132,10 +132,6 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 	} else if err != nil {
 		return nil, false, err
 	}
-	iter, err := r.repo.Log(&git.LogOptions{From: ref.Hash(), Order: git.LogOrderCommitterTime})
-	if err != nil {
-		return nil, false, err
-	}
 	var remote map[plumbing.Hash]bool
 	complete := true
 	if r.RemoteURL() != "" {
@@ -143,7 +139,7 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 	}
 	n := 0
 	name := file
-	err = iter.ForEach(func(c *object.Commit) error {
+	err = r.walk(ref.Hash(), func(c *object.Commit) error {
 		path := name
 		if file != "" {
 			changed, before, err := r.touches(c, name)
@@ -165,13 +161,16 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		info := describe(c)
 		info.Local = remote != nil && complete && !remote[c.Hash]
 		info.Path = path
-		if err := r.count(&info, c, path); err != nil {
-			return err
+		// Where the history was cut off, everything would look added.
+		if !r.cutOff(c) {
+			if err := r.count(&info, c, path); err != nil {
+				return err
+			}
 		}
 		commits = append(commits, info)
 		return nil
 	})
-	if errors.Is(err, io.EOF) {
+	if errors.Is(err, io.EOF) || r.cut(err) {
 		err = nil
 	}
 	return commits, more, err
@@ -186,16 +185,12 @@ func (r *Repo) touches(c *object.Commit, name string) (changed bool, before stri
 		return false, "", err
 	}
 	entry, _ := tree.FindEntry(name)
-	var parentTree *object.Tree
 	var parentEntry *object.TreeEntry
-	if len(c.ParentHashes) > 0 {
-		parent, err := r.repo.CommitObject(c.ParentHashes[0])
-		if err != nil {
-			return false, "", err
-		}
-		if parentTree, err = parent.Tree(); err != nil {
-			return false, "", err
-		}
+	parentTree, err := r.parentTree(c)
+	if err != nil {
+		return false, "", err
+	}
+	if parentTree != nil {
 		parentEntry, _ = parentTree.FindEntry(name)
 	}
 	switch {
@@ -286,15 +281,9 @@ func (r *Repo) changes(c *object.Commit) (object.Changes, error) {
 	if err != nil {
 		return nil, err
 	}
-	var parentTree *object.Tree
-	if len(c.ParentHashes) > 0 {
-		parent, err := r.repo.CommitObject(c.ParentHashes[0])
-		if err != nil {
-			return nil, err
-		}
-		if parentTree, err = parent.Tree(); err != nil {
-			return nil, err
-		}
+	parentTree, err := r.parentTree(c)
+	if err != nil {
+		return nil, err
 	}
 	return object.DiffTreeWithOptions(context.Background(), parentTree, tree, object.DefaultDiffTreeOptions)
 }
