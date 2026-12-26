@@ -9,22 +9,46 @@ import (
 	"strings"
 
 	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
+	"github.com/go-git/go-git/v5/plumbing/format/index"
 )
 
 // ignores matches paths against the .gitignore files on the way down to
 // them, and .git/info/exclude, as git does: ignored files are not
-// committed, so they do not sync.
+// committed, so they do not sync. As in git, files that are tracked
+// already are never ignored, nor are the folders they are in.
 type ignores struct {
 	root     string
 	patterns []gitignore.Pattern
 	read     map[string]bool
+	// Tracked files, and the folders they are in.
+	tracked map[string]bool
 }
 
 func newIgnores(root string) *ignores {
-	ig := &ignores{root: root, read: map[string]bool{}}
+	ig := &ignores{root: root, read: map[string]bool{}, tracked: trackedFiles(root)}
 	ig.add(filepath.Join(root, ".git", "info", "exclude"), nil)
 	ig.enter("")
 	return ig
+}
+
+// trackedFiles reads git's index: the files it tracks, and their folders.
+func trackedFiles(root string) map[string]bool {
+	out := map[string]bool{}
+	f, err := os.Open(filepath.Join(root, ".git", "index"))
+	if err != nil {
+		return out
+	}
+	defer f.Close()
+	var idx index.Index
+	if err := index.NewDecoder(bufio.NewReader(f)).Decode(&idx); err != nil {
+		return out
+	}
+	for _, e := range idx.Entries {
+		for p := e.Name; p != "." && p != "" && !out[p]; p = path.Dir(p) {
+			out[p] = true
+		}
+	}
+	return out
 }
 
 // ignoresFor reads the .gitignore files from the root down to folder.
@@ -70,7 +94,7 @@ func (ig *ignores) add(file string, domain []string) {
 
 // match tells whether rel, a file or with dir a folder, is ignored.
 func (ig *ignores) match(rel string, dir bool) bool {
-	if len(ig.patterns) == 0 || rel == "" {
+	if len(ig.patterns) == 0 || rel == "" || ig.tracked[rel] {
 		return false
 	}
 	return gitignore.NewMatcher(ig.patterns).Match(strings.Split(rel, "/"), dir)

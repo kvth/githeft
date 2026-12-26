@@ -20,6 +20,7 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	"github.com/go-git/go-git/v5/storage/memory"
@@ -251,12 +252,20 @@ func (r *Repo) Commit(msg string, author Signature, paths ...string) error {
 
 // stage adds paths to the index, or removes them when they are gone.
 func (r *Repo) stage(wt *git.Worktree, paths []string) error {
+	idx, _ := r.repo.Storer.Index()
 	for _, p := range paths {
 		if _, err := os.Lstat(filepath.Join(r.Path, filepath.FromSlash(p))); errors.Is(err, os.ErrNotExist) {
 			if _, err := wt.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) && !strings.Contains(err.Error(), "entry not found") {
 				return fmt.Errorf("unstage %s: %w", p, err)
 			}
 			continue
+		}
+		if idx != nil {
+			if _, err := idx.Entry(p); err != nil && r.ignored(p) {
+				// As git add does: an ignored file that is not tracked yet
+				// stays out.
+				continue
+			}
 		}
 		if _, err := wt.Add(p); err != nil {
 			return fmt.Errorf("stage %s: %w", p, err)
@@ -749,4 +758,28 @@ func explainAuth(err error, a *Auth) error {
 		return fmt.Errorf("%w: add the public key to the git host (as a deploy key with write access)", err)
 	}
 	return err
+}
+
+// ignored tells whether a .gitignore on the way to the file p, or
+// .git/info/exclude, ignores it.
+func (r *Repo) ignored(p string) bool {
+	var patterns []gitignore.Pattern
+	read := func(file string, domain []string) {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimRight(line, "\r")
+			if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "#") {
+				patterns = append(patterns, gitignore.ParsePattern(line, domain))
+			}
+		}
+	}
+	read(filepath.Join(r.Path, ".git", "info", "exclude"), nil)
+	parts := strings.Split(p, "/")
+	for i := range parts {
+		read(filepath.Join(r.Path, filepath.Join(parts[:i]...), ".gitignore"), parts[:i])
+	}
+	return len(patterns) > 0 && gitignore.NewMatcher(patterns).Match(parts, false)
 }

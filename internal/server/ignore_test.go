@@ -89,6 +89,20 @@ func TestIgnoredFiles(t *testing.T) {
 	if st.Msg.PendingChanges != 0 {
 		t.Errorf("pending %d", st.Msg.PendingChanges)
 	}
+	// As in git, a file tracked already is not ignored, nor its folder.
+	gi, _ = c.GetFile(ctx, connect.NewRequest(&v1.GetFileRequest{NotebookId: id, Path: ".gitignore"}))
+	if _, err := c.SaveFile(ctx, connect.NewRequest(&v1.SaveFileRequest{
+		NotebookId: id, Path: ".gitignore", Text: string(gi.Msg.Data) + "kept.pdf\nin.md\n",
+		BaseRevision: gi.Msg.Revision, BaseText: string(gi.Msg.Data),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if got := files(false); len(got) != 1 || got["kept.pdf"] {
+		t.Errorf("tracked file ignored: %v", got)
+	}
+	if all := list(false, "", true); len(all.Notes) != 1 || all.Notes[0].Ignored {
+		t.Errorf("tracked note ignored: %v", all.Notes)
+	}
 	tags, _ := c.ListTags(ctx, connect.NewRequest(&v1.ListTagsRequest{NotebookId: id}))
 	if len(tags.Msg.Tags) != 1 || tags.Msg.Tags[0].Name != "in" {
 		t.Errorf("tags of ignored notes: %v", tags.Msg.Tags)
