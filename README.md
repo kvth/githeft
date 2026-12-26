@@ -250,6 +250,9 @@ editable with any other tool.
   what one commit changed and keeps everything since: edits line by line,
   added files go, deleted ones come back, moved ones return; when a file
   changed again in the same places, it says which and changes nothing.
+  **Find** (the search button) lists the commits where a text came into a
+  file or went out of it, with the line, in the notebook or in one note
+  (also before its renames): the way to find text that was deleted.
   Browsing an older commit
   checks it out: the notebook shows that version read only and stops
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,

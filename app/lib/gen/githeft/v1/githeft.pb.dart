@@ -11700,6 +11700,294 @@ class RestoreResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get paths => $_getList(0);
 }
 
+class SearchHistoryRequest extends $pb.GeneratedMessage {
+  factory SearchHistoryRequest({
+    $core.String? notebookId,
+    $core.String? query,
+    $core.String? path,
+    $core.int? offset,
+  }) {
+    final result = SearchHistoryRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (query != null) result.query = query;
+    if (path != null) result.path = path;
+    if (offset != null) result.offset = offset;
+    return result;
+  }
+
+  SearchHistoryRequest._();
+
+  factory SearchHistoryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchHistoryRequest()..mergeFromBuffer(data, registry);
+  factory SearchHistoryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchHistoryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchHistoryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SearchHistoryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'query')
+    ..aOS(3, _omitFieldNames ? '' : 'path')
+    ..aI(4, _omitFieldNames ? '' : 'offset')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchHistoryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchHistoryRequest copyWith(void Function(SearchHistoryRequest) updates) =>
+      super.copyWith((message) => updates(message as SearchHistoryRequest))
+          as SearchHistoryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchHistoryRequest() / SearchHistoryRequest.new instead')
+  static SearchHistoryRequest create() => SearchHistoryRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SearchHistoryRequest._();
+  @$core.override
+  SearchHistoryRequest createEmptyInstance() => SearchHistoryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SearchHistoryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchHistoryRequest>(
+          SearchHistoryRequest.$_createMessage);
+  static SearchHistoryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Found ignoring case.
+  @$pb.TagNumber(2)
+  $core.String get query => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set query($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasQuery() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearQuery() => $_clearField(2);
+
+  /// Only in this file, following it through renames; empty for all files.
+  @$pb.TagNumber(3)
+  $core.String get path => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set path($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPath() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPath() => $_clearField(3);
+
+  /// Where to go on, the next_offset of the batch before; 0 to start.
+  @$pb.TagNumber(4)
+  $core.int get offset => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set offset($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOffset() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOffset() => $_clearField(4);
+}
+
+class SearchHistoryResponse extends $pb.GeneratedMessage {
+  factory SearchHistoryResponse({
+    $core.Iterable<HistoryMatch>? matches,
+    $core.int? nextOffset,
+    $core.bool? more,
+  }) {
+    final result = SearchHistoryResponse._();
+    if (matches != null) result.matches.addAll(matches);
+    if (nextOffset != null) result.nextOffset = nextOffset;
+    if (more != null) result.more = more;
+    return result;
+  }
+
+  SearchHistoryResponse._();
+
+  factory SearchHistoryResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchHistoryResponse()..mergeFromBuffer(data, registry);
+  factory SearchHistoryResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchHistoryResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchHistoryResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SearchHistoryResponse.$_createMessage)
+    ..pPM<HistoryMatch>(1, _omitFieldNames ? '' : 'matches',
+        subBuilder: HistoryMatch.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'nextOffset')
+    ..aOB(3, _omitFieldNames ? '' : 'more')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchHistoryResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchHistoryResponse copyWith(
+          void Function(SearchHistoryResponse) updates) =>
+      super.copyWith((message) => updates(message as SearchHistoryResponse))
+          as SearchHistoryResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchHistoryResponse() / SearchHistoryResponse.new instead')
+  static SearchHistoryResponse create() => SearchHistoryResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SearchHistoryResponse._();
+  @$core.override
+  SearchHistoryResponse createEmptyInstance() => SearchHistoryResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SearchHistoryResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchHistoryResponse>(
+          SearchHistoryResponse.$_createMessage);
+  static SearchHistoryResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<HistoryMatch> get matches => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.int get nextOffset => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set nextOffset($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextOffset() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextOffset() => $_clearField(2);
+
+  /// There are older commits to look through.
+  @$pb.TagNumber(3)
+  $core.bool get more => $_getBF(2);
+  @$pb.TagNumber(3)
+  set more($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMore() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMore() => $_clearField(3);
+}
+
+class HistoryMatch extends $pb.GeneratedMessage {
+  factory HistoryMatch({
+    Commit? commit,
+    $core.String? path,
+    $core.int? before,
+    $core.int? after,
+    $core.String? line,
+  }) {
+    final result = HistoryMatch._();
+    if (commit != null) result.commit = commit;
+    if (path != null) result.path = path;
+    if (before != null) result.before = before;
+    if (after != null) result.after = after;
+    if (line != null) result.line = line;
+    return result;
+  }
+
+  HistoryMatch._();
+
+  factory HistoryMatch.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HistoryMatch()..mergeFromBuffer(data, registry);
+  factory HistoryMatch.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HistoryMatch()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'HistoryMatch',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: HistoryMatch.$_createMessage)
+    ..aOM<Commit>(1, _omitFieldNames ? '' : 'commit',
+        subBuilder: Commit.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aI(3, _omitFieldNames ? '' : 'before')
+    ..aI(4, _omitFieldNames ? '' : 'after')
+    ..aOS(5, _omitFieldNames ? '' : 'line')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HistoryMatch clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HistoryMatch copyWith(void Function(HistoryMatch) updates) =>
+      super.copyWith((message) => updates(message as HistoryMatch))
+          as HistoryMatch;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HistoryMatch() / HistoryMatch.new instead')
+  static HistoryMatch create() => HistoryMatch._();
+  static $pb.GeneratedMessage $_createMessage() => HistoryMatch._();
+  @$core.override
+  HistoryMatch createEmptyInstance() => HistoryMatch._();
+  @$core.pragma('dart2js:noInline')
+  static HistoryMatch getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HistoryMatch>(
+          HistoryMatch.$_createMessage);
+  static HistoryMatch? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Commit get commit => $_getN(0);
+  @$pb.TagNumber(1)
+  set commit(Commit value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommit() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommit() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Commit ensureCommit() => $_ensure(0);
+
+  /// The file in the commit; for a deleted file the path it had.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// How often the text is in the file before and after the commit.
+  @$pb.TagNumber(3)
+  $core.int get before => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set before($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBefore() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBefore() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get after => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set after($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAfter() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAfter() => $_clearField(4);
+
+  /// A line with the text, from after the commit when it came in, else
+  /// from before.
+  @$pb.TagNumber(5)
+  $core.String get line => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set line($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLine() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLine() => $_clearField(5);
+}
+
 class RevertCommitRequest extends $pb.GeneratedMessage {
   factory RevertCommitRequest({
     $core.String? notebookId,

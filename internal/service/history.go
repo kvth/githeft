@@ -176,6 +176,36 @@ func (s *Service) Checkout(ctx context.Context, req *connect.Request[v1.Checkout
 	return ok(&v1.CheckoutResponse{Status: b.fill(b.currentStatus(), nb)})
 }
 
+func (s *Service) SearchHistory(ctx context.Context, req *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error) {
+	m := req.Msg
+	nb, b, err := s.notebook(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	file := ""
+	if m.Path != "" {
+		if file, err = cleanPath(m.Path, false); err != nil {
+			return nil, err
+		}
+	}
+	// Enough for a screen, without looking through years of commits at once.
+	matches, next, more, err := b.repo.Search(strings.TrimSpace(m.Query), file, max(0, int(m.Offset)), 30, 2000)
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.SearchHistoryResponse{NextOffset: int32(next), More: more}
+	for _, x := range matches {
+		res.Matches = append(res.Matches, &v1.HistoryMatch{
+			Commit: commitToProto(x.Commit, nb),
+			Path:   x.Path,
+			Before: int32(x.Before),
+			After:  int32(x.After),
+			Line:   x.Line,
+		})
+	}
+	return ok(res)
+}
+
 func (s *Service) RevertCommit(ctx context.Context, req *connect.Request[v1.RevertCommitRequest]) (*connect.Response[v1.RevertCommitResponse], error) {
 	nb, b, err := s.notebook(req.Msg.NotebookId)
 	if err != nil {

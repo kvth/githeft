@@ -532,6 +532,15 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$getFileDiff, request, options: options);
   }
 
+  /// The commits where a text came into files or went out of them, newest
+  /// first, a batch at a time.
+  $grpc.ResponseFuture<$0.SearchHistoryResponse> searchHistory(
+    $0.SearchHistoryRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$searchHistory, request, options: options);
+  }
+
   /// Shows the whole notebook as it was at an older commit: its files become
   /// that commit's (a detached HEAD), and it is read only and does not sync
   /// until the latest version is checked out again. Uncommitted changes are
@@ -903,6 +912,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/GetFileDiff',
           ($0.GetFileDiffRequest value) => value.writeToBuffer(),
           $0.GetFileDiffResponse.fromBuffer);
+  static final _$searchHistory =
+      $grpc.ClientMethod<$0.SearchHistoryRequest, $0.SearchHistoryResponse>(
+          '/githeft.v1.Githeft/SearchHistory',
+          ($0.SearchHistoryRequest value) => value.writeToBuffer(),
+          $0.SearchHistoryResponse.fromBuffer);
   static final _$checkout =
       $grpc.ClientMethod<$0.CheckoutRequest, $0.CheckoutResponse>(
           '/githeft.v1.Githeft/Checkout',
@@ -1447,6 +1461,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.GetFileDiffRequest.fromBuffer(value),
             ($0.GetFileDiffResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.SearchHistoryRequest, $0.SearchHistoryResponse>(
+            'SearchHistory',
+            searchHistory_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.SearchHistoryRequest.fromBuffer(value),
+            ($0.SearchHistoryResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.CheckoutRequest, $0.CheckoutResponse>(
         'Checkout',
         checkout_Pre,
@@ -2023,6 +2046,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.GetFileDiffResponse> getFileDiff(
       $grpc.ServiceCall call, $0.GetFileDiffRequest request);
+
+  $async.Future<$0.SearchHistoryResponse> searchHistory_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SearchHistoryRequest> $request) async {
+    return searchHistory($call, await $request);
+  }
+
+  $async.Future<$0.SearchHistoryResponse> searchHistory(
+      $grpc.ServiceCall call, $0.SearchHistoryRequest request);
 
   $async.Future<$0.CheckoutResponse> checkout_Pre($grpc.ServiceCall $call,
       $async.Future<$0.CheckoutRequest> $request) async {

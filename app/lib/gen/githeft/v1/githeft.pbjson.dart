@@ -3229,6 +3229,71 @@ const RestoreResponse$json = {
 final $typed_data.Uint8List restoreResponseDescriptor = $convert
     .base64Decode('Cg9SZXN0b3JlUmVzcG9uc2USFAoFcGF0aHMYASADKAlSBXBhdGhz');
 
+@$core.Deprecated('Use searchHistoryRequestDescriptor instead')
+const SearchHistoryRequest$json = {
+  '1': 'SearchHistoryRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'query', '3': 2, '4': 1, '5': 9, '10': 'query'},
+    {'1': 'path', '3': 3, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'offset', '3': 4, '4': 1, '5': 5, '10': 'offset'},
+  ],
+};
+
+/// Descriptor for `SearchHistoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchHistoryRequestDescriptor = $convert.base64Decode(
+    'ChRTZWFyY2hIaXN0b3J5UmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZB'
+    'IUCgVxdWVyeRgCIAEoCVIFcXVlcnkSEgoEcGF0aBgDIAEoCVIEcGF0aBIWCgZvZmZzZXQYBCAB'
+    'KAVSBm9mZnNldA==');
+
+@$core.Deprecated('Use searchHistoryResponseDescriptor instead')
+const SearchHistoryResponse$json = {
+  '1': 'SearchHistoryResponse',
+  '2': [
+    {
+      '1': 'matches',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.HistoryMatch',
+      '10': 'matches'
+    },
+    {'1': 'next_offset', '3': 2, '4': 1, '5': 5, '10': 'nextOffset'},
+    {'1': 'more', '3': 3, '4': 1, '5': 8, '10': 'more'},
+  ],
+};
+
+/// Descriptor for `SearchHistoryResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchHistoryResponseDescriptor = $convert.base64Decode(
+    'ChVTZWFyY2hIaXN0b3J5UmVzcG9uc2USMgoHbWF0Y2hlcxgBIAMoCzIYLmdpdGhlZnQudjEuSG'
+    'lzdG9yeU1hdGNoUgdtYXRjaGVzEh8KC25leHRfb2Zmc2V0GAIgASgFUgpuZXh0T2Zmc2V0EhIK'
+    'BG1vcmUYAyABKAhSBG1vcmU=');
+
+@$core.Deprecated('Use historyMatchDescriptor instead')
+const HistoryMatch$json = {
+  '1': 'HistoryMatch',
+  '2': [
+    {
+      '1': 'commit',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'commit'
+    },
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'before', '3': 3, '4': 1, '5': 5, '10': 'before'},
+    {'1': 'after', '3': 4, '4': 1, '5': 5, '10': 'after'},
+    {'1': 'line', '3': 5, '4': 1, '5': 9, '10': 'line'},
+  ],
+};
+
+/// Descriptor for `HistoryMatch`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List historyMatchDescriptor = $convert.base64Decode(
+    'CgxIaXN0b3J5TWF0Y2gSKgoGY29tbWl0GAEgASgLMhIuZ2l0aGVmdC52MS5Db21taXRSBmNvbW'
+    '1pdBISCgRwYXRoGAIgASgJUgRwYXRoEhYKBmJlZm9yZRgDIAEoBVIGYmVmb3JlEhQKBWFmdGVy'
+    'GAQgASgFUgVhZnRlchISCgRsaW5lGAUgASgJUgRsaW5l');
+
 @$core.Deprecated('Use revertCommitRequestDescriptor instead')
 const RevertCommitRequest$json = {
   '1': 'RevertCommitRequest',

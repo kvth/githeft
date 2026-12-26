@@ -162,6 +162,8 @@ const (
 	GitheftGetCommitProcedure = "/githeft.v1.Githeft/GetCommit"
 	// GitheftGetFileDiffProcedure is the fully-qualified name of the Githeft's GetFileDiff RPC.
 	GitheftGetFileDiffProcedure = "/githeft.v1.Githeft/GetFileDiff"
+	// GitheftSearchHistoryProcedure is the fully-qualified name of the Githeft's SearchHistory RPC.
+	GitheftSearchHistoryProcedure = "/githeft.v1.Githeft/SearchHistory"
 	// GitheftCheckoutProcedure is the fully-qualified name of the Githeft's Checkout RPC.
 	GitheftCheckoutProcedure = "/githeft.v1.Githeft/Checkout"
 	// GitheftRestoreProcedure is the fully-qualified name of the Githeft's Restore RPC.
@@ -304,6 +306,9 @@ type GitheftClient interface {
 	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
 	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
 	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
+	// The commits where a text came into files or went out of them, newest
+	// first, a batch at a time.
+	SearchHistory(context.Context, *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error)
 	// Shows the whole notebook as it was at an older commit: its files become
 	// that commit's (a detached HEAD), and it is read only and does not sync
 	// until the latest version is checked out again. Uncommitted changes are
@@ -709,6 +714,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("GetFileDiff")),
 			connect.WithClientOptions(opts...),
 		),
+		searchHistory: connect.NewClient[v1.SearchHistoryRequest, v1.SearchHistoryResponse](
+			httpClient,
+			baseURL+GitheftSearchHistoryProcedure,
+			connect.WithSchema(githeftMethods.ByName("SearchHistory")),
+			connect.WithClientOptions(opts...),
+		),
 		checkout: connect.NewClient[v1.CheckoutRequest, v1.CheckoutResponse](
 			httpClient,
 			baseURL+GitheftCheckoutProcedure,
@@ -818,6 +829,7 @@ type githeftClient struct {
 	listCommits       *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
 	getCommit         *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
 	getFileDiff       *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
+	searchHistory     *connect.Client[v1.SearchHistoryRequest, v1.SearchHistoryResponse]
 	checkout          *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
 	restore           *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
 	revertCommit      *connect.Client[v1.RevertCommitRequest, v1.RevertCommitResponse]
@@ -1137,6 +1149,11 @@ func (c *githeftClient) GetFileDiff(ctx context.Context, req *connect.Request[v1
 	return c.getFileDiff.CallUnary(ctx, req)
 }
 
+// SearchHistory calls githeft.v1.Githeft.SearchHistory.
+func (c *githeftClient) SearchHistory(ctx context.Context, req *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error) {
+	return c.searchHistory.CallUnary(ctx, req)
+}
+
 // Checkout calls githeft.v1.Githeft.Checkout.
 func (c *githeftClient) Checkout(ctx context.Context, req *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error) {
 	return c.checkout.CallUnary(ctx, req)
@@ -1298,6 +1315,9 @@ type GitheftHandler interface {
 	ListCommits(context.Context, *connect.Request[v1.ListCommitsRequest]) (*connect.Response[v1.ListCommitsResponse], error)
 	GetCommit(context.Context, *connect.Request[v1.GetCommitRequest]) (*connect.Response[v1.GetCommitResponse], error)
 	GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error)
+	// The commits where a text came into files or went out of them, newest
+	// first, a batch at a time.
+	SearchHistory(context.Context, *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error)
 	// Shows the whole notebook as it was at an older commit: its files become
 	// that commit's (a detached HEAD), and it is read only and does not sync
 	// until the latest version is checked out again. Uncommitted changes are
@@ -1699,6 +1719,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("GetFileDiff")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftSearchHistoryHandler := connect.NewUnaryHandler(
+		GitheftSearchHistoryProcedure,
+		svc.SearchHistory,
+		connect.WithSchema(githeftMethods.ByName("SearchHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftCheckoutHandler := connect.NewUnaryHandler(
 		GitheftCheckoutProcedure,
 		svc.Checkout,
@@ -1867,6 +1893,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetCommitHandler.ServeHTTP(w, r)
 		case GitheftGetFileDiffProcedure:
 			githeftGetFileDiffHandler.ServeHTTP(w, r)
+		case GitheftSearchHistoryProcedure:
+			githeftSearchHistoryHandler.ServeHTTP(w, r)
 		case GitheftCheckoutProcedure:
 			githeftCheckoutHandler.ServeHTTP(w, r)
 		case GitheftRestoreProcedure:
@@ -2136,6 +2164,10 @@ func (UnimplementedGitheftHandler) GetCommit(context.Context, *connect.Request[v
 
 func (UnimplementedGitheftHandler) GetFileDiff(context.Context, *connect.Request[v1.GetFileDiffRequest]) (*connect.Response[v1.GetFileDiffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetFileDiff is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SearchHistory(context.Context, *connect.Request[v1.SearchHistoryRequest]) (*connect.Response[v1.SearchHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SearchHistory is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) Checkout(context.Context, *connect.Request[v1.CheckoutRequest]) (*connect.Response[v1.CheckoutResponse], error) {

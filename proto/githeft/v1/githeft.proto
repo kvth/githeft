@@ -143,6 +143,9 @@ service Githeft {
   rpc ListCommits(ListCommitsRequest) returns (ListCommitsResponse);
   rpc GetCommit(GetCommitRequest) returns (GetCommitResponse);
   rpc GetFileDiff(GetFileDiffRequest) returns (GetFileDiffResponse);
+  // The commits where a text came into files or went out of them, newest
+  // first, a batch at a time.
+  rpc SearchHistory(SearchHistoryRequest) returns (SearchHistoryResponse);
   // Shows the whole notebook as it was at an older commit: its files become
   // that commit's (a detached HEAD), and it is read only and does not sync
   // until the latest version is checked out again. Uncommitted changes are
@@ -1443,6 +1446,35 @@ message RestoreRequest {
 message RestoreResponse {
   // The files that changed; empty when they already were like that.
   repeated string paths = 1;
+}
+
+message SearchHistoryRequest {
+  string notebook_id = 1;
+  // Found ignoring case.
+  string query = 2;
+  // Only in this file, following it through renames; empty for all files.
+  string path = 3;
+  // Where to go on, the next_offset of the batch before; 0 to start.
+  int32 offset = 4;
+}
+
+message SearchHistoryResponse {
+  repeated HistoryMatch matches = 1;
+  int32 next_offset = 2;
+  // There are older commits to look through.
+  bool more = 3;
+}
+
+message HistoryMatch {
+  Commit commit = 1;
+  // The file in the commit; for a deleted file the path it had.
+  string path = 2;
+  // How often the text is in the file before and after the commit.
+  int32 before = 3;
+  int32 after = 4;
+  // A line with the text, from after the commit when it came in, else
+  // from before.
+  string line = 5;
 }
 
 message RevertCommitRequest {

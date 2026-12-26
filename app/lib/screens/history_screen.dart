@@ -152,10 +152,136 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final _expanded = <String>{};
   final _changes = <String, Future<List<FileDiff>>>{};
 
+  /// Finding a text in the history: the field shows while [_searching];
+  /// [_found] is null until a search ran.
+  bool _searching = false;
+  final _query = TextEditingController();
+  List<HistoryMatch>? _found;
+  String _foundQuery = '';
+  int _searchOffset = 0;
+  bool _searchMore = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  /// Looks for the text in the field, or with [further] in the next older
+  /// commits.
+  Future<void> _search({bool further = false}) async {
+    final query = further ? _foundQuery : _query.text.trim();
+    if (query.isEmpty) return;
+    final state = AppScope.read(context);
+    setState(() => _loading = true);
+    try {
+      final res = await state.api.searchHistory(
+        SearchHistoryRequest(
+          notebookId: state.current!.id,
+          query: query,
+          path: widget.path ?? '',
+          offset: further ? _searchOffset : 0,
+        ),
+        options: state.long,
+      );
+      if (!mounted) return;
+      setState(() {
+        _found = [if (further) ...?_found, ...res.matches];
+        _foundQuery = query;
+        _searchOffset = res.nextOffset;
+        _searchMore = res.more;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _closeSearch() => setState(() {
+    _searching = false;
+    _found = null;
+    _query.clear();
+  });
+
+  /// A line found, with the text marked.
+  Widget _foundLine(ThemeData theme, String line) {
+    final lower = line.toLowerCase(), needle = _foundQuery.toLowerCase();
+    final spans = <TextSpan>[];
+    var at = 0;
+    // Lowering may change lengths: only mark when it did not.
+    if (lower.length == line.length) {
+      for (var i = lower.indexOf(needle); i >= 0 && needle.isNotEmpty; i = lower.indexOf(needle, at)) {
+        spans.add(TextSpan(text: line.substring(at, i)));
+        spans.add(
+          TextSpan(
+            text: line.substring(i, i + needle.length),
+            style: TextStyle(backgroundColor: theme.colorScheme.tertiaryContainer, fontWeight: FontWeight.w600),
+          ),
+        );
+        at = i + needle.length;
+      }
+    }
+    spans.add(TextSpan(text: line.substring(at)));
+    return Text.rich(TextSpan(children: spans), maxLines: 2, overflow: TextOverflow.ellipsis);
+  }
+
+  Widget _searchResults(ThemeData theme) {
+    final found = _found!;
+    return ListView(
+      children: [
+        for (final m in found)
+          ListTile(
+            leading: m.after > m.before
+                ? Icon(Icons.add_circle_outline, color: _addedText(theme))
+                : Icon(Icons.remove_circle_outline, color: theme.colorScheme.error),
+            title: m.line.isEmpty ? Text(m.path) : _foundLine(theme, m.line),
+            subtitle: Text(
+              [
+                m.after > m.before ? 'came in' : 'went out',
+                m.commit.subject,
+                formatDateTime(fromUnix(m.commit.time)),
+                if (widget.path == null || m.path != widget.path) m.path,
+              ].join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => FileChangeScreen(commit: m.commit, path: m.path, currentPath: widget.path),
+              ),
+            ),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+        if (_searchMore)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: OutlinedButton(
+                onPressed: _loading ? null : () => _search(further: true),
+                child: Text(found.isEmpty ? 'Not found yet: look further back' : 'Look further back'),
+              ),
+            ),
+          )
+        else if (found.isEmpty && !_loading)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Center(child: Text('“$_foundQuery” never came in or went out in the history')),
+          ),
+      ],
+    );
   }
 
   Future<void> _load({bool older = false}) async {
@@ -204,122 +330,147 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final nb = state.current!;
     final shown = state.checkedOut?.hash;
     final path = widget.path;
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('History'),
-            Text(
-              path ?? nb.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-        actions: [
-          if (path != null)
-            IconButton(
-              tooltip: 'This version',
-              icon: const Icon(Icons.description_outlined),
-              onPressed: () {
-                final latest = _commits.firstOrNull;
-                if (latest == null) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => FileVersionScreen(path: path, commit: latest),
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _searching ? BackButton(onPressed: _closeSearch) : null,
+          title: _searching
+              ? TextField(
+                  controller: _query,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: path == null ? 'Find text in the history' : 'Find text in its history',
+                    border: InputBorder.none,
                   ),
-                );
-              },
-            ),
-          if (path == null && nb.webUrl.isNotEmpty)
-            IconButton(
-              tooltip: openOnLabel(context),
-              icon: const Icon(Icons.open_in_new),
-              onPressed: () => openWeb(nb.webUrl),
-            ),
-        ],
-        bottom: _loading
-            ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
-            : null,
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: _commits.length + 1,
-          itemBuilder: (context, i) {
-            if (i == _commits.length) {
-              if (_error != null) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-                );
-              }
-              if (_more) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: OutlinedButton(
-                      onPressed: _loading ? null : () => _load(older: true),
-                      child: const Text('Older commits'),
+                  onSubmitted: (_) => _search(),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('History'),
+                    Text(
+                      path ?? nb.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
-                  ),
-                );
-              }
-              if (_commits.isEmpty && !_loading) {
-                return Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Center(child: Text(path == null ? 'No commits yet' : 'No commits of this file yet')),
-                );
-              }
-              return const SizedBox(height: 24);
-            }
-            final c = _commits[i];
-            final expanded = _expanded.contains(c.hash);
-            final tile = CommitTile(
-              commit: c,
-              shown: c.hash == shown,
-              wholeNotebook: path == null,
-              expanded: expanded,
-              onTap: () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
-            );
-            void unfold() => setState(() => _expanded.add(c.hash));
-            if (!expanded) {
-              if (c.files == 0) return tile;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  tile,
-                  if (isSmall(c, oneFile: path != null))
-                    ChangesPreview(
-                      changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
-                      oneFile: path != null,
-                      onTap: unfold,
-                    )
-                  else
-                    ShowMore(onPressed: unfold),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                tile,
-                InlineChanges(
-                  commit: c,
-                  oneFile: path != null,
-                  changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
-                  onOpen: () => _open(c),
+                  ],
                 ),
-                const Divider(height: 1),
-              ],
-            );
-          },
+          actions: [
+            IconButton(
+              tooltip: _searching ? 'Find' : 'Find text in the history',
+              icon: const Icon(Icons.search),
+              onPressed: _searching ? _search : () => setState(() => _searching = true),
+            ),
+            if (path != null && !_searching)
+              IconButton(
+                tooltip: 'This version',
+                icon: const Icon(Icons.description_outlined),
+                onPressed: () {
+                  final latest = _commits.firstOrNull;
+                  if (latest == null) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => FileVersionScreen(path: path, commit: latest),
+                    ),
+                  );
+                },
+              ),
+            if (path == null && nb.webUrl.isNotEmpty && !_searching)
+              IconButton(
+                tooltip: openOnLabel(context),
+                icon: const Icon(Icons.open_in_new),
+                onPressed: () => openWeb(nb.webUrl),
+              ),
+          ],
+          bottom: _loading
+              ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
+              : null,
         ),
+        body: _found != null
+            ? _searchResults(theme)
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: _commits.length + 1,
+                  itemBuilder: (context, i) {
+                    if (i == _commits.length) {
+                      if (_error != null) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                        );
+                      }
+                      if (_more) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Center(
+                            child: OutlinedButton(
+                              onPressed: _loading ? null : () => _load(older: true),
+                              child: const Text('Older commits'),
+                            ),
+                          ),
+                        );
+                      }
+                      if (_commits.isEmpty && !_loading) {
+                        return Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Center(child: Text(path == null ? 'No commits yet' : 'No commits of this file yet')),
+                        );
+                      }
+                      return const SizedBox(height: 24);
+                    }
+                    final c = _commits[i];
+                    final expanded = _expanded.contains(c.hash);
+                    final tile = CommitTile(
+                      commit: c,
+                      shown: c.hash == shown,
+                      wholeNotebook: path == null,
+                      expanded: expanded,
+                      onTap: () => setState(() => expanded ? _expanded.remove(c.hash) : _expanded.add(c.hash)),
+                    );
+                    void unfold() => setState(() => _expanded.add(c.hash));
+                    if (!expanded) {
+                      if (c.files == 0) return tile;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          tile,
+                          if (isSmall(c, oneFile: path != null))
+                            ChangesPreview(
+                              changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
+                              oneFile: path != null,
+                              onTap: unfold,
+                            )
+                          else
+                            ShowMore(onPressed: unfold),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        tile,
+                        InlineChanges(
+                          commit: c,
+                          oneFile: path != null,
+                          changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
+                          onOpen: () => _open(c),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }
