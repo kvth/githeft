@@ -78,7 +78,11 @@ class FileTile extends StatelessWidget {
             : Icon(fileIcon(name)),
       ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(formatSize(file.size.toInt())),
+      subtitle: Text(
+        [formatSize(file.size.toInt()), if (file.ignored) 'ignored by git, not synced'].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       onTap: onTap,
     );
     return hidden ? Opacity(opacity: .6, child: tile) : tile;

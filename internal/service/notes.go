@@ -190,9 +190,13 @@ func typeFromProto(t v1.NoteType) string {
 }
 
 // walk calls fn for every note (a file with one of the extensions exts),
-// skipping hidden files and folders.
+// skipping hidden files and folders, and those git ignores.
 func walk(root string, exts []string, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
-	return walkNotes(root, exts, false, fn, dir)
+	var inDir func(string, bool)
+	if dir != nil {
+		inDir = func(rel string, _ bool) { dir(rel) }
+	}
+	return walkNotes(root, exts, false, func(rel, full string, fi fs.FileInfo, _ bool) { fn(rel, full, fi) }, inDir)
 }
 
 // hiddenName tells whether a file or folder is hidden: its name starts with
@@ -204,8 +208,15 @@ func hiddenName(name string) bool { return strings.HasPrefix(name, ".") }
 func neverShown(name string) bool { return name == ".git" || name == trashDir }
 
 // walkNotes is walk, with the hidden files and folders too when hidden is
-// true, except those neverShown.
-func walkNotes(root string, exts []string, hidden bool, fn func(rel, full string, fi fs.FileInfo), dir func(rel string)) error {
+// true, except those neverShown, and the ignored ones, which it says.
+func walkNotes(
+	root string,
+	exts []string,
+	hidden bool,
+	fn func(rel, full string, fi fs.FileInfo, ignored bool),
+	dir func(rel string, ignored bool),
+) error {
+	ig := newIgnores(root)
 	return filepath.WalkDir(root, func(full string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if full == root {
@@ -224,9 +235,17 @@ func walkNotes(root string, exts []string, hidden bool, fn func(rel, full string
 			}
 			return nil
 		}
+		ignored := ig.match(rel, d.IsDir())
+		if ignored && !hidden {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if d.IsDir() {
+			ig.enter(rel)
 			if dir != nil {
-				dir(rel)
+				dir(rel, ignored)
 			}
 			return nil
 		}
@@ -235,7 +254,7 @@ func walkNotes(root string, exts []string, hidden bool, fn func(rel, full string
 		}
 		fi, err := d.Info()
 		if err == nil {
-			fn(rel, full, fi)
+			fn(rel, full, fi, ignored)
 		}
 		return nil
 	})
@@ -267,7 +286,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		return dir == folder
 	}
 	exts, opts := extensions(nb), noteOptions(nb)
-	err = walkNotes(nb.Path, exts, m.Hidden, func(rel, full string, fi fs.FileInfo) {
+	err = walkNotes(nb.Path, exts, m.Hidden, func(rel, full string, fi fs.FileInfo, ignored bool) {
 		// Count notes for every folder they are in, for the folder list.
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
 			if f := folders[dir]; f != nil {
@@ -297,9 +316,11 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		if query != "" && !matches(rel, full, info, query) {
 			return
 		}
-		res.Notes = append(res.Notes, summary(rel, info))
-	}, func(rel string) {
-		folders[rel] = &v1.Folder{Path: rel}
+		s := summary(rel, info)
+		s.Ignored = ignored
+		res.Notes = append(res.Notes, s)
+	}, func(rel string, ignored bool) {
+		folders[rel] = &v1.Folder{Path: rel, Ignored: ignored}
 	})
 	if err != nil {
 		return nil, err
@@ -338,20 +359,26 @@ func folderNote(root, folder string, exts []string) string {
 }
 
 // listFiles returns the files in one folder that are not notes, sorted by
-// name; hidden ones only when hidden is true.
+// name; hidden and ignored ones only when hidden is true.
 func listFiles(root, folder string, exts []string, hidden bool) []*v1.FileInfo {
 	entries, _ := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
+	ig := ignoresFor(root, folder)
 	var files []*v1.FileInfo
 	for _, e := range entries {
 		name := e.Name()
 		if !e.Type().IsRegular() || (hiddenName(name) && !hidden) || strings.HasSuffix(name, tmpSuffix) || notes.IsNote(name, exts) {
 			continue
 		}
+		rel := path.Join(folder, name)
+		ignored := ig.match(rel, false)
+		if ignored && !hidden {
+			continue
+		}
 		fi, err := e.Info()
 		if err != nil {
 			continue
 		}
-		files = append(files, &v1.FileInfo{Path: path.Join(folder, name), Size: fi.Size()})
+		files = append(files, &v1.FileInfo{Path: rel, Size: fi.Size(), Ignored: ignored})
 	}
 	return files
 }

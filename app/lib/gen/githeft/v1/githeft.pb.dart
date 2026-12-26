@@ -2066,6 +2066,7 @@ class NoteSummary extends $pb.GeneratedMessage {
     $core.bool? archived,
     $core.String? color,
     Reminder? reminder,
+    $core.bool? ignored,
   }) {
     final result = NoteSummary._();
     if (path != null) result.path = path;
@@ -2080,6 +2081,7 @@ class NoteSummary extends $pb.GeneratedMessage {
     if (archived != null) result.archived = archived;
     if (color != null) result.color = color;
     if (reminder != null) result.reminder = reminder;
+    if (ignored != null) result.ignored = ignored;
     return result;
   }
 
@@ -2110,6 +2112,7 @@ class NoteSummary extends $pb.GeneratedMessage {
     ..aOS(11, _omitFieldNames ? '' : 'color')
     ..aOM<Reminder>(12, _omitFieldNames ? '' : 'reminder',
         subBuilder: Reminder.$_createMessage)
+    ..aOB(13, _omitFieldNames ? '' : 'ignored')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2246,6 +2249,17 @@ class NoteSummary extends $pb.GeneratedMessage {
   void clearReminder() => $_clearField(12);
   @$pb.TagNumber(12)
   Reminder ensureReminder() => $_ensure(11);
+
+  /// A .gitignore ignores it, so it does not sync; listed only with hidden
+  /// files.
+  @$pb.TagNumber(13)
+  $core.bool get ignored => $_getBF(12);
+  @$pb.TagNumber(13)
+  set ignored($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasIgnored() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearIgnored() => $_clearField(13);
 }
 
 /// A note's reminder, front matter "remind: 2026-12-24 09:00 every week":
@@ -2435,10 +2449,12 @@ class Folder extends $pb.GeneratedMessage {
   factory Folder({
     $core.String? path,
     $core.int? noteCount,
+    $core.bool? ignored,
   }) {
     final result = Folder._();
     if (path != null) result.path = path;
     if (noteCount != null) result.noteCount = noteCount;
+    if (ignored != null) result.ignored = ignored;
     return result;
   }
 
@@ -2457,6 +2473,7 @@ class Folder extends $pb.GeneratedMessage {
       createEmptyInstance: Folder.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'path')
     ..aI(2, _omitFieldNames ? '' : 'noteCount')
+    ..aOB(3, _omitFieldNames ? '' : 'ignored')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2496,6 +2513,16 @@ class Folder extends $pb.GeneratedMessage {
   $core.bool hasNoteCount() => $_has(1);
   @$pb.TagNumber(2)
   void clearNoteCount() => $_clearField(2);
+
+  /// A .gitignore ignores it, as for NoteSummary.
+  @$pb.TagNumber(3)
+  $core.bool get ignored => $_getBF(2);
+  @$pb.TagNumber(3)
+  set ignored($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIgnored() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIgnored() => $_clearField(3);
 }
 
 class ListNotesRequest extends $pb.GeneratedMessage {
@@ -2649,8 +2676,8 @@ class ListNotesRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearArchived() => $_clearField(8);
 
-  /// Hidden files and folders too, those whose name starts with a dot;
-  /// never .git and the trash.
+  /// Hidden files and folders too, those whose name starts with a dot or
+  /// that a .gitignore ignores; never .git and the trash.
   @$pb.TagNumber(9)
   $core.bool get hidden => $_getBF(8);
   @$pb.TagNumber(9)
@@ -2748,10 +2775,12 @@ class FileInfo extends $pb.GeneratedMessage {
   factory FileInfo({
     $core.String? path,
     $fixnum.Int64? size,
+    $core.bool? ignored,
   }) {
     final result = FileInfo._();
     if (path != null) result.path = path;
     if (size != null) result.size = size;
+    if (ignored != null) result.ignored = ignored;
     return result;
   }
 
@@ -2770,6 +2799,7 @@ class FileInfo extends $pb.GeneratedMessage {
       createEmptyInstance: FileInfo.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'path')
     ..aInt64(2, _omitFieldNames ? '' : 'size')
+    ..aOB(3, _omitFieldNames ? '' : 'ignored')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2809,6 +2839,16 @@ class FileInfo extends $pb.GeneratedMessage {
   $core.bool hasSize() => $_has(1);
   @$pb.TagNumber(2)
   void clearSize() => $_clearField(2);
+
+  /// A .gitignore ignores it, as for NoteSummary.
+  @$pb.TagNumber(3)
+  $core.bool get ignored => $_getBF(2);
+  @$pb.TagNumber(3)
+  set ignored($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIgnored() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIgnored() => $_clearField(3);
 }
 
 class Note extends $pb.GeneratedMessage {

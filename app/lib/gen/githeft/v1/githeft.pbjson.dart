@@ -811,6 +811,7 @@ const NoteSummary$json = {
       '6': '.githeft.v1.Reminder',
       '10': 'reminder'
     },
+    {'1': 'ignored', '3': 13, '4': 1, '5': 8, '10': 'ignored'},
   ],
 };
 
@@ -822,7 +823,7 @@ final $typed_data.Uint8List noteSummaryDescriptor = $convert.base64Decode(
     'QYByABKAhSCGNvbmZsaWN0EhYKBnBpbm5lZBgIIAEoCFIGcGlubmVkEigKBHR5cGUYCSABKA4y'
     'FC5naXRoZWZ0LnYxLk5vdGVUeXBlUgR0eXBlEhoKCGFyY2hpdmVkGAogASgIUghhcmNoaXZlZB'
     'IUCgVjb2xvchgLIAEoCVIFY29sb3ISMAoIcmVtaW5kZXIYDCABKAsyFC5naXRoZWZ0LnYxLlJl'
-    'bWluZGVyUghyZW1pbmRlcg==');
+    'bWluZGVyUghyZW1pbmRlchIYCgdpZ25vcmVkGA0gASgIUgdpZ25vcmVk');
 
 @$core.Deprecated('Use reminderDescriptor instead')
 const Reminder$json = {
@@ -856,13 +857,14 @@ const Folder$json = {
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
     {'1': 'note_count', '3': 2, '4': 1, '5': 5, '10': 'noteCount'},
+    {'1': 'ignored', '3': 3, '4': 1, '5': 8, '10': 'ignored'},
   ],
 };
 
 /// Descriptor for `Folder`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List folderDescriptor = $convert.base64Decode(
     'CgZGb2xkZXISEgoEcGF0aBgBIAEoCVIEcGF0aBIdCgpub3RlX2NvdW50GAIgASgFUglub3RlQ2'
-    '91bnQ=');
+    '91bnQSGAoHaWdub3JlZBgDIAEoCFIHaWdub3JlZA==');
 
 @$core.Deprecated('Use listNotesRequestDescriptor instead')
 const ListNotesRequest$json = {
@@ -948,12 +950,14 @@ const FileInfo$json = {
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
     {'1': 'size', '3': 2, '4': 1, '5': 3, '10': 'size'},
+    {'1': 'ignored', '3': 3, '4': 1, '5': 8, '10': 'ignored'},
   ],
 };
 
 /// Descriptor for `FileInfo`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List fileInfoDescriptor = $convert.base64Decode(
-    'CghGaWxlSW5mbxISCgRwYXRoGAEgASgJUgRwYXRoEhIKBHNpemUYAiABKANSBHNpemU=');
+    'CghGaWxlSW5mbxISCgRwYXRoGAEgASgJUgRwYXRoEhIKBHNpemUYAiABKANSBHNpemUSGAoHaW'
+    'dub3JlZBgDIAEoCFIHaWdub3JlZA==');
 
 @$core.Deprecated('Use noteDescriptor instead')
 const Note$json = {

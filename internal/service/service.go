@@ -300,6 +300,12 @@ func (s *Service) CreateNotebook(ctx context.Context, req *connect.Request[v1.Cr
 		if repo, err = gitsync.Init(nb.Path, s.hosts); err != nil {
 			return nil, err
 		}
+		if err := writeFile(nb.Path, ".gitignore", []byte(defaultGitignore)); err != nil {
+			return nil, err
+		}
+		if err := repo.Commit("Added .gitignore", signature(nb), ".gitignore"); err != nil {
+			return nil, err
+		}
 		if r != nil {
 			if err := repo.SetRemoteURL(r.URL); err != nil {
 				return nil, err

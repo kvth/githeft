@@ -148,8 +148,12 @@ editable with any other tool.
 - **Folder notes** — a folder's `README.md` (or else `index.md`) shows above
   it, rendered as on git hosts, folded when long; its links and images work.
 - **Hidden files** — files and folders whose names start with a dot stay
-  out of the way; **Show hidden files** (in the view menu of the folders,
-  and in Settings) lists them, dimmed. Text files like `.gitignore` open
+  out of the way, and so do those a `.gitignore` ignores, which git does
+  not commit or sync; they are left out of the lists, search, tags and
+  the graph. **Show hidden files** (in the view menu of the folders, and
+  in Settings) lists them, dimmed, ignored notes marked as not synced. New
+  notebooks start with a `.gitignore` for the files systems and editors
+  leave behind (`.DS_Store`, `Thumbs.db`, swap and lock files). Text files like `.gitignore` open
   in the text editor, `.githeft.yaml` in its own. `.git` and the trash
   are never listed.
 - **Links follow notes** — renaming or moving a note, a file or a folder

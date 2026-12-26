@@ -90,7 +90,8 @@ func TestHistoryOverGRPC(t *testing.T) {
 		t.Errorf("restored note %q %q", got.Msg.Raw, got.Msg.WebUrl)
 	}
 	log, _ = api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id}))
-	if len(log.Msg.Commits) != 3 || !strings.HasPrefix(log.Msg.Commits[0].Subject, "Restored "+filepath.ToSlash(note.Summary.Path)) {
+	// The note's three, and the .gitignore the notebook started with.
+	if len(log.Msg.Commits) != 4 || !strings.HasPrefix(log.Msg.Commits[0].Subject, "Restored "+filepath.ToSlash(note.Summary.Path)) {
 		t.Errorf("log after restore %v", log.Msg.Commits)
 	}
 }

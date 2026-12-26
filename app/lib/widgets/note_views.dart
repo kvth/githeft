@@ -71,10 +71,18 @@ class NoteActions {
   String tagColor(String tag) => tagColors[tag.toLowerCase()] ?? '';
 }
 
-/// Reminder, pin and archive marks after a note's title.
+/// Reminder, pin, archive and not-synced marks after a note's title.
 List<Widget> _marks(BuildContext context, NoteSummary n, {double size = 14}) {
   final color = Theme.of(context).colorScheme.onSurfaceVariant;
   return [
+    if (n.ignored)
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Tooltip(
+          message: 'Ignored by git (.gitignore): not synced',
+          child: Icon(Icons.sync_disabled, size: size, color: color),
+        ),
+      ),
     if (n.hasReminder())
       Padding(
         padding: const EdgeInsets.only(left: 4),

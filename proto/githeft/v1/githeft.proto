@@ -425,6 +425,9 @@ message NoteSummary {
   // When the note reminds (front matter "remind"); unset for none or a
   // date that cannot be read.
   Reminder reminder = 12;
+  // A .gitignore ignores it, so it does not sync; listed only with hidden
+  // files.
+  bool ignored = 13;
 }
 
 // A note's reminder, front matter "remind: 2026-12-24 09:00 every week":
@@ -462,6 +465,8 @@ enum NoteType {
 message Folder {
   string path = 1;
   int32 note_count = 2;
+  // A .gitignore ignores it, as for NoteSummary.
+  bool ignored = 3;
 }
 
 enum SortOrder {
@@ -487,8 +492,8 @@ message ListNotesRequest {
   bool reverse = 7;
   // Whether archived notes are listed.
   ArchiveFilter archived = 8;
-  // Hidden files and folders too, those whose name starts with a dot;
-  // never .git and the trash.
+  // Hidden files and folders too, those whose name starts with a dot or
+  // that a .gitignore ignores; never .git and the trash.
   bool hidden = 9;
 }
 
@@ -516,6 +521,8 @@ message ListNotesResponse {
 message FileInfo {
   string path = 1;
   int64 size = 2;
+  // A .gitignore ignores it, as for NoteSummary.
+  bool ignored = 3;
 }
 
 message Note {

@@ -716,9 +716,10 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
-  /// Hidden files and folders look dimmed, as in file managers.
-  Color? _hiddenColor(ThemeData theme, String path) =>
-      path.split('/').last.startsWith('.') ? theme.colorScheme.onSurfaceVariant.withValues(alpha: .6) : null;
+  /// Hidden files and folders look dimmed, as in file managers, and so do
+  /// those git ignores.
+  Color? _hiddenColor(ThemeData theme, String path, {bool ignored = false}) =>
+      ignored || path.split('/').last.startsWith('.') ? theme.colorScheme.onSurfaceVariant.withValues(alpha: .6) : null;
 
   Widget _body(ThemeData theme) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -774,8 +775,11 @@ class _NotesScreenState extends State<NotesScreen> {
           ),
         for (final f in _folders)
           ListTile(
-            leading: Icon(Icons.folder_outlined, color: _hiddenColor(theme, f.path)),
-            title: Text(f.path.split('/').last, style: TextStyle(color: _hiddenColor(theme, f.path))),
+            leading: Icon(Icons.folder_outlined, color: _hiddenColor(theme, f.path, ignored: f.ignored)),
+            title: Text(
+              f.path.split('/').last,
+              style: TextStyle(color: _hiddenColor(theme, f.path, ignored: f.ignored)),
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -845,7 +849,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
               for (final f in _files)
                 FileTile(
-                  hidden: f.path.split('/').last.startsWith('.'),
+                  hidden: f.ignored || f.path.split('/').last.startsWith('.'),
                   notebookId: AppScope.read(context).current!.id,
                   file: f,
                   commit: checkedOut?.hash ?? '',

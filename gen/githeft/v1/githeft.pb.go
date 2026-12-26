@@ -2375,7 +2375,10 @@ type NoteSummary struct {
 	Color string `protobuf:"bytes,11,opt,name=color,proto3" json:"color,omitempty"`
 	// When the note reminds (front matter "remind"); unset for none or a
 	// date that cannot be read.
-	Reminder      *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3" json:"reminder,omitempty"`
+	Reminder *Reminder `protobuf:"bytes,12,opt,name=reminder,proto3" json:"reminder,omitempty"`
+	// A .gitignore ignores it, so it does not sync; listed only with hidden
+	// files.
+	Ignored       bool `protobuf:"varint,13,opt,name=ignored,proto3" json:"ignored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2492,6 +2495,13 @@ func (x *NoteSummary) GetReminder() *Reminder {
 		return x.Reminder
 	}
 	return nil
+}
+
+func (x *NoteSummary) GetIgnored() bool {
+	if x != nil {
+		return x.Ignored
+	}
+	return false
 }
 
 // A note's reminder, front matter "remind: 2026-12-24 09:00 every week":
@@ -2627,9 +2637,11 @@ func (x *Reminder) GetWeekdays() bool {
 }
 
 type Folder struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	NoteCount     int32                  `protobuf:"varint,2,opt,name=note_count,json=noteCount,proto3" json:"note_count,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Path      string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	NoteCount int32                  `protobuf:"varint,2,opt,name=note_count,json=noteCount,proto3" json:"note_count,omitempty"`
+	// A .gitignore ignores it, as for NoteSummary.
+	Ignored       bool `protobuf:"varint,3,opt,name=ignored,proto3" json:"ignored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2678,6 +2690,13 @@ func (x *Folder) GetNoteCount() int32 {
 	return 0
 }
 
+func (x *Folder) GetIgnored() bool {
+	if x != nil {
+		return x.Ignored
+	}
+	return false
+}
+
 type ListNotesRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	NotebookId string                 `protobuf:"bytes,1,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
@@ -2694,8 +2713,8 @@ type ListNotesRequest struct {
 	Reverse bool `protobuf:"varint,7,opt,name=reverse,proto3" json:"reverse,omitempty"`
 	// Whether archived notes are listed.
 	Archived ArchiveFilter `protobuf:"varint,8,opt,name=archived,proto3,enum=githeft.v1.ArchiveFilter" json:"archived,omitempty"`
-	// Hidden files and folders too, those whose name starts with a dot;
-	// never .git and the trash.
+	// Hidden files and folders too, those whose name starts with a dot or
+	// that a .gitignore ignores; never .git and the trash.
 	Hidden        bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2868,9 +2887,11 @@ func (x *ListNotesResponse) GetFolderNote() string {
 }
 
 type FileInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	Size          int64                  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Size  int64                  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	// A .gitignore ignores it, as for NoteSummary.
+	Ignored       bool `protobuf:"varint,3,opt,name=ignored,proto3" json:"ignored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2917,6 +2938,13 @@ func (x *FileInfo) GetSize() int64 {
 		return x.Size
 	}
 	return 0
+}
+
+func (x *FileInfo) GetIgnored() bool {
+	if x != nil {
+		return x.Ignored
+	}
+	return false
 }
 
 type Note struct {
@@ -10283,7 +10311,7 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x0edefault_branch\x18\x02 \x01(\tR\rdefaultBranch\"*\n" +
 	"\x14ForgetHostKeyRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\"\x17\n" +
-	"\x15ForgetHostKeyResponse\"\xdd\x02\n" +
+	"\x15ForgetHostKeyResponse\"\xf7\x02\n" +
 	"\vNoteSummary\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -10297,7 +10325,8 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\barchived\x18\n" +
 	" \x01(\bR\barchived\x12\x14\n" +
 	"\x05color\x18\v \x01(\tR\x05color\x120\n" +
-	"\breminder\x18\f \x01(\v2\x14.githeft.v1.ReminderR\breminder\"\x86\x02\n" +
+	"\breminder\x18\f \x01(\v2\x14.githeft.v1.ReminderR\breminder\x12\x18\n" +
+	"\aignored\x18\r \x01(\bR\aignored\"\x86\x02\n" +
 	"\bReminder\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04year\x18\x02 \x01(\x05R\x04year\x12\x14\n" +
@@ -10311,11 +10340,12 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x05every\x18\t \x01(\x05R\x05every\x12\x12\n" +
 	"\x04unit\x18\n" +
 	" \x01(\tR\x04unit\x12\x1a\n" +
-	"\bweekdays\x18\v \x01(\bR\bweekdays\";\n" +
+	"\bweekdays\x18\v \x01(\bR\bweekdays\"U\n" +
 	"\x06Folder\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
 	"\n" +
-	"note_count\x18\x02 \x01(\x05R\tnoteCount\"\xa5\x02\n" +
+	"note_count\x18\x02 \x01(\x05R\tnoteCount\x12\x18\n" +
+	"\aignored\x18\x03 \x01(\bR\aignored\"\xa5\x02\n" +
 	"\x10ListNotesRequest\x12\x1f\n" +
 	"\vnotebook_id\x18\x01 \x01(\tR\n" +
 	"notebookId\x12\x16\n" +
@@ -10332,10 +10362,11 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\afolders\x18\x02 \x03(\v2\x12.githeft.v1.FolderR\afolders\x12*\n" +
 	"\x05files\x18\x03 \x03(\v2\x14.githeft.v1.FileInfoR\x05files\x12\x1f\n" +
 	"\vfolder_note\x18\x04 \x01(\tR\n" +
-	"folderNote\"2\n" +
+	"folderNote\"L\n" +
 	"\bFileInfo\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\x03R\x04size\"\xbe\x02\n" +
+	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x18\n" +
+	"\aignored\x18\x03 \x01(\bR\aignored\"\xbe\x02\n" +
 	"\x04Note\x121\n" +
 	"\asummary\x18\x01 \x01(\v2\x17.githeft.v1.NoteSummaryR\asummary\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x10\n" +
