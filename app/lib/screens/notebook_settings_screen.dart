@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/keep_import.dart';
+import '../widgets/note_views.dart' show formatDateTime, fromUnix;
 import '../widgets/notebook_files.dart' show formatSize;
 import '../widgets/remote_form.dart';
 import 'folder_settings_screen.dart';
@@ -45,6 +46,9 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
   String? _message, _error;
   bool _busy = false;
 
+  /// Other remotes every sync pushes to, as backups.
+  late List<Remote> _mirrors;
+
   /// What the notebook takes on disk; null while it is being found out.
   NotebookStorage? _storage;
   bool _compacting = false;
@@ -55,12 +59,66 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
     final state = AppScope.read(context);
     _nb = state.notebooks.where((n) => n.id == widget.notebookId).firstOrNull ?? state.current!;
     _remote = RemoteFormController(_nb.hasRemote() ? _nb.remote : null);
+    _mirrors = [..._nb.mirrors];
     _name.text = _nb.name;
     _authorName.text = _nb.author.name;
     _authorEmail.text = _nb.author.email;
     _autoSync = _nb.autoSync;
     _loadNoteSettings(_nb);
     _loadStorage();
+  }
+
+  /// Adds a backup remote, or with [index] changes or removes one, and
+  /// saves.
+  Future<void> _editMirror([int? index]) async {
+    final c = RemoteFormController(index == null ? null : _mirrors[index]);
+    final result = await showDialog<Object>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(index == null ? 'Add backup remote' : 'Backup remote'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Every sync also pushes the notebook there, as a copy. Nothing is fetched from it.'),
+                const SizedBox(height: 16),
+                RemoteForm(controller: c, notebookId: _nb.id, branch: false),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (index != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'remove'),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              child: const Text('Remove'),
+            ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, c.url.text.trim().isEmpty ? null : c.toRemote()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    c.dispose();
+    if (result == null || !mounted) return;
+    final before = [..._mirrors];
+    setState(() {
+      if (result is Remote) {
+        result.branch = '';
+        index == null ? _mirrors.add(result) : _mirrors[index] = result;
+      } else if (index != null) {
+        _mirrors.removeAt(index);
+      }
+    });
+    await _save(saved: result is Remote ? 'Backup remote saved' : 'Backup remote removed');
+    // Not saved: as it was.
+    if (_error != null && mounted) setState(() => _mirrors = before);
   }
 
   Future<void> _loadStorage() async {
@@ -130,6 +188,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
     id: _nb.id,
     name: _name.text.trim(),
     remote: _remote.url.text.trim().isEmpty ? null : _remote.toRemote(),
+    mirrors: _mirrors,
     author: Author(name: _authorName.text.trim(), email: _authorEmail.text.trim()),
     autoSync: _autoSync,
     settingsOnDevice: _onDevice,
@@ -187,6 +246,7 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
       UpdateNotebookRequest(notebook: _edited(), replaceSharedSettings: replaceShared),
     );
     _nb = nb;
+    _mirrors = [...nb.mirrors];
     _remote.password.clear();
     _remote.hasStoredPassword = nb.remote.passwordStored;
     setState(() => _loadNoteSettings(nb));
@@ -520,6 +580,47 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
                 label: const Text('Export notes as ZIP'),
               ),
             ),
+            if (_remote.url.text.trim().isNotEmpty) ...[
+              section('Backups'),
+              Text(
+                'Other remotes every sync also pushes to, as copies of the notebook, like a second host.',
+                style: theme.textTheme.bodySmall,
+              ),
+              for (final (i, m) in _mirrors.indexed)
+                Builder(
+                  builder: (context) {
+                    final st = state.statusOf(_nb.id)?.mirrors.where((s) => s.url == m.url).firstOrNull;
+                    final failed = st != null && st.error.isNotEmpty;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        failed ? Icons.cloud_off_outlined : Icons.backup_outlined,
+                        color: failed ? theme.colorScheme.error : null,
+                      ),
+                      title: Text(m.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        failed
+                            ? 'Push failed: ${st.error}'
+                            : st != null && st.lastPush > 0
+                            ? 'Pushed ${formatDateTime(fromUnix(st.lastPush))}'
+                            : 'Not pushed yet: the next sync does',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: failed ? TextStyle(color: theme.colorScheme.error) : null,
+                      ),
+                      onTap: _busy ? null : () => _editMirror(i),
+                    );
+                  },
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _editMirror,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add backup remote'),
+                ),
+              ),
+            ],
             section('Storage'),
             if (_storage case final st?) ...[
               Text(

@@ -40,8 +40,9 @@ type exportedNotebook struct {
 	// Only for notebooks opened from a folder; notebooks in the app's
 	// storage are cloned into the importing device's storage.
 	Path     string         `json:"path,omitempty"`
-	Remote   *config.Remote `json:"remote,omitempty"`
-	Author   config.Author  `json:"author"`
+	Remote   *config.Remote  `json:"remote,omitempty"`
+	Mirrors  []config.Remote `json:"mirrors,omitempty"`
+	Author   config.Author   `json:"author"`
 	AutoSync bool           `json:"autoSync"`
 	// The note settings below are those that applied when exporting. Unless
 	// the device kept its own, the notebook has them too; they only apply
@@ -85,6 +86,12 @@ func (s *Service) ExportSettings(ctx context.Context, req *connect.Request[v1.Ex
 				r.Password = ""
 			}
 			e.Remote = &r
+		}
+		for _, m := range nb.Mirrors {
+			if !secrets {
+				m.Password = ""
+			}
+			e.Mirrors = append(e.Mirrors, m)
 		}
 		f.Notebooks = append(f.Notebooks, e)
 	}
@@ -229,6 +236,16 @@ func (s *Service) importNotebook(ctx context.Context, e exportedNotebook, keyIDs
 				}
 			}
 		}
+	}
+	for _, m := range e.Mirrors {
+		mp := &v1.Remote{Url: m.URL, AuthType: authFromConfig(m.AuthType), Username: m.Username, Password: m.Password}
+		if m.AuthType == "ssh" {
+			// A mirror whose key did not come along is left out.
+			if mp.SshKeyId = keyIDs[m.SSHKeyID]; mp.SshKeyId == "" {
+				continue
+			}
+		}
+		p.Mirrors = append(p.Mirrors, mp)
 	}
 
 	existing := s.findImported(e)

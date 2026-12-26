@@ -90,9 +90,13 @@ class RemoteFormController extends ChangeNotifier {
 /// password or token for HTTPS. The SSH key can be one already on the
 /// device, which other notebooks may use too.
 class RemoteForm extends StatefulWidget {
-  const RemoteForm({super.key, required this.controller, this.notebookId});
+  const RemoteForm({super.key, required this.controller, this.notebookId, this.branch = true});
 
   final RemoteFormController controller;
+
+  /// Asks for the branch; not for a backup remote, which gets the
+  /// notebook's.
+  final bool branch;
 
   /// The notebook being edited, left out of the notebooks a key is used by.
   final String? notebookId;
@@ -329,7 +333,7 @@ class _RemoteFormState extends State<RemoteForm> {
             ),
           ),
         ],
-        if (url.isNotEmpty) ...[
+        if (url.isNotEmpty && widget.branch) ...[
           const SizedBox(height: 12),
           TextField(
             controller: c.branch,

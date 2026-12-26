@@ -17,6 +17,12 @@ editable with any other tool.
   account key; hosts take a deploy key for one repository only). Adding a key
   that is already there gives the stored one. SSH host keys are remembered on
   first use and a changed key is refused until you forget the old one.
+- **Backups** — besides its remote, a notebook can push to more remotes
+  (Notebook settings → Backups), like a second host or a server of your
+  own: every sync pushes the branch there too, with SSH or HTTPS as for
+  the remote. They are copies, never fetched from; one that has commits
+  of its own is not pushed to. The settings show when each one was pushed
+  to and why it failed, and the sync button turns red when one failed.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
   or by hand.

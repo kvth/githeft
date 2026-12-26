@@ -315,6 +315,14 @@ const Notebook$json = {
       '10': 'remote'
     },
     {
+      '1': 'mirrors',
+      '3': 16,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Remote',
+      '10': 'mirrors'
+    },
+    {
       '1': 'author',
       '3': 5,
       '4': 1,
@@ -372,15 +380,16 @@ const Notebook$json = {
 final $typed_data.Uint8List notebookDescriptor = $convert.base64Decode(
     'CghOb3RlYm9vaxIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRISCgRwYXRoGA'
     'MgASgJUgRwYXRoEioKBnJlbW90ZRgEIAEoCzISLmdpdGhlZnQudjEuUmVtb3RlUgZyZW1vdGUS'
-    'KgoGYXV0aG9yGAUgASgLMhIuZ2l0aGVmdC52MS5BdXRob3JSBmF1dGhvchIbCglhdXRvX3N5bm'
-    'MYBiABKAhSCGF1dG9TeW5jEjsKDW5ld19ub3RlX25hbWUYByABKA4yFy5naXRoZWZ0LnYxLk5l'
-    'd05vdGVOYW1lUgtuZXdOb3RlTmFtZRIlCg5kZWZhdWx0X2ZvbGRlchgIIAEoCVINZGVmYXVsdE'
-    'ZvbGRlchInCg9ub3RlX2V4dGVuc2lvbnMYCSADKAlSDm5vdGVFeHRlbnNpb25zEjQKCnRpdGxl'
-    'X2Zyb20YCiABKA4yFS5naXRoZWZ0LnYxLlRpdGxlRnJvbVIJdGl0bGVGcm9tEjoKDGZyb250X2'
-    '1hdHRlchgLIAEoCzIXLmdpdGhlZnQudjEuRnJvbnRNYXR0ZXJSC2Zyb250TWF0dGVyEhcKB3dl'
-    'Yl91cmwYDCABKAlSBndlYlVybBIZCgh3ZWJfbmFtZRgNIAEoCVIHd2ViTmFtZRIsChJzZXR0aW'
-    '5nc19vbl9kZXZpY2UYDiABKAhSEHNldHRpbmdzT25EZXZpY2USLgoTaGFzX3NoYXJlZF9zZXR0'
-    'aW5ncxgPIAEoCFIRaGFzU2hhcmVkU2V0dGluZ3M=');
+    'LAoHbWlycm9ycxgQIAMoCzISLmdpdGhlZnQudjEuUmVtb3RlUgdtaXJyb3JzEioKBmF1dGhvch'
+    'gFIAEoCzISLmdpdGhlZnQudjEuQXV0aG9yUgZhdXRob3ISGwoJYXV0b19zeW5jGAYgASgIUghh'
+    'dXRvU3luYxI7Cg1uZXdfbm90ZV9uYW1lGAcgASgOMhcuZ2l0aGVmdC52MS5OZXdOb3RlTmFtZV'
+    'ILbmV3Tm90ZU5hbWUSJQoOZGVmYXVsdF9mb2xkZXIYCCABKAlSDWRlZmF1bHRGb2xkZXISJwoP'
+    'bm90ZV9leHRlbnNpb25zGAkgAygJUg5ub3RlRXh0ZW5zaW9ucxI0Cgp0aXRsZV9mcm9tGAogAS'
+    'gOMhUuZ2l0aGVmdC52MS5UaXRsZUZyb21SCXRpdGxlRnJvbRI6Cgxmcm9udF9tYXR0ZXIYCyAB'
+    'KAsyFy5naXRoZWZ0LnYxLkZyb250TWF0dGVyUgtmcm9udE1hdHRlchIXCgd3ZWJfdXJsGAwgAS'
+    'gJUgZ3ZWJVcmwSGQoId2ViX25hbWUYDSABKAlSB3dlYk5hbWUSLAoSc2V0dGluZ3Nfb25fZGV2'
+    'aWNlGA4gASgIUhBzZXR0aW5nc09uRGV2aWNlEi4KE2hhc19zaGFyZWRfc2V0dGluZ3MYDyABKA'
+    'hSEWhhc1NoYXJlZFNldHRpbmdz');
 
 @$core.Deprecated('Use frontMatterDescriptor instead')
 const FrontMatter$json = {
@@ -2753,6 +2762,14 @@ const SyncStatus$json = {
     },
     {'1': 'branch', '3': 9, '4': 1, '5': 9, '10': 'branch'},
     {'1': 'behind', '3': 10, '4': 1, '5': 5, '10': 'behind'},
+    {
+      '1': 'mirrors',
+      '3': 11,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.MirrorStatus',
+      '10': 'mirrors'
+    },
   ],
 };
 
@@ -2764,7 +2781,23 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'FuZ2VzEiMKDWNoYW5nZWRfcGF0aHMYBiADKAlSDGNoYW5nZWRQYXRocxIcCgljb25mbGljdHMY'
     'ByADKAlSCWNvbmZsaWN0cxIzCgtjaGVja2VkX291dBgIIAEoCzISLmdpdGhlZnQudjEuQ29tbW'
     'l0UgpjaGVja2VkT3V0EhYKBmJyYW5jaBgJIAEoCVIGYnJhbmNoEhYKBmJlaGluZBgKIAEoBVIG'
-    'YmVoaW5k');
+    'YmVoaW5kEjIKB21pcnJvcnMYCyADKAsyGC5naXRoZWZ0LnYxLk1pcnJvclN0YXR1c1IHbWlycm'
+    '9ycw==');
+
+@$core.Deprecated('Use mirrorStatusDescriptor instead')
+const MirrorStatus$json = {
+  '1': 'MirrorStatus',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+    {'1': 'last_push', '3': 2, '4': 1, '5': 3, '10': 'lastPush'},
+    {'1': 'error', '3': 3, '4': 1, '5': 9, '10': 'error'},
+  ],
+};
+
+/// Descriptor for `MirrorStatus`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mirrorStatusDescriptor = $convert.base64Decode(
+    'CgxNaXJyb3JTdGF0dXMSEAoDdXJsGAEgASgJUgN1cmwSGwoJbGFzdF9wdXNoGAIgASgDUghsYX'
+    'N0UHVzaBIUCgVlcnJvchgDIAEoCVIFZXJyb3I=');
 
 @$core.Deprecated('Use getStorageRequestDescriptor instead')
 const GetStorageRequest$json = {

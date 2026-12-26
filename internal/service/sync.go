@@ -55,7 +55,61 @@ func (b *book) fill(st *v1.SyncStatus, nb config.Notebook) *v1.SyncStatus {
 		st.Ahead = int32(b.repo.Ahead())
 		st.Behind = int32(b.repo.Behind())
 	}
+	st.Mirrors = nil
+	b.statusMu.Lock()
+	for _, m := range nb.Mirrors {
+		ms := &v1.MirrorStatus{Url: m.URL}
+		if state := b.mirrors[m.URL]; state != nil {
+			ms.LastPush, ms.Error = state.at, state.err
+		}
+		st.Mirrors = append(st.Mirrors, ms)
+	}
+	b.statusMu.Unlock()
 	return st
+}
+
+// mirrorState is how pushing to a mirror went.
+type mirrorState struct {
+	// The commit pushed last, and when; the error of the last push.
+	pushed string
+	at     int64
+	err    string
+}
+
+// pushMirrors pushes the branch to the notebook's mirrors that do not have
+// its latest commit yet.
+func (s *Service) pushMirrors(ctx context.Context, nb config.Notebook, b *book) {
+	head := b.repo.HeadHash()
+	for _, m := range nb.Mirrors {
+		b.statusMu.Lock()
+		if b.mirrors == nil {
+			b.mirrors = map[string]*mirrorState{}
+		}
+		state := b.mirrors[m.URL]
+		if state == nil {
+			state = &mirrorState{}
+			b.mirrors[m.URL] = state
+		}
+		done := state.err == "" && state.pushed == head
+		b.statusMu.Unlock()
+		if done {
+			continue
+		}
+		pushed, err := "", error(nil)
+		if remote, rerr := s.remote(&m); rerr != nil {
+			err = rerr
+		} else {
+			pushed, err = b.repo.PushTo(ctx, remote)
+		}
+		b.statusMu.Lock()
+		if err != nil {
+			state.err = gitError(err).Error()
+			log.Printf("push %s to %s: %v", nb.Name, m.URL, err)
+		} else {
+			state.pushed, state.at, state.err = pushed, time.Now().Unix(), ""
+		}
+		b.statusMu.Unlock()
+	}
 }
 
 func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]) (*connect.Response[v1.SyncStatus], error) {
@@ -71,6 +125,7 @@ func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]
 		if _, err := b.repo.CommitAll("", signature(nb)); err != nil {
 			return nil, err
 		}
+		s.pushMirrors(ctx, nb, b)
 		return ok(b.fill(b.currentStatus(), nb))
 	}
 	remote, err := s.remote(nb.Remote)
@@ -96,6 +151,7 @@ func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]
 		log.Printf("sync %s failed after %s: %v", nb.Name, time.Since(start).Round(time.Millisecond), err)
 	} else {
 		log.Printf("sync %s: %d changed, %d conflicts, %s", nb.Name, len(res.Changed), len(res.Conflicts), time.Since(start).Round(time.Millisecond))
+		s.pushMirrors(ctx, nb, b)
 		b.compactSoon(nb)
 	}
 	// The status carries the error; the call itself succeeds so the app can

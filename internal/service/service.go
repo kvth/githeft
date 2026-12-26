@@ -62,6 +62,8 @@ type book struct {
 
 	statusMu sync.Mutex
 	status   *v1.SyncStatus
+	// How pushing to each mirror went, by URL.
+	mirrors map[string]*mirrorState
 
 	// settingsMu keeps two calls from moving the settings at once.
 	settingsMu sync.Mutex
@@ -175,16 +177,24 @@ func toProto(nb config.Notebook) *v1.Notebook {
 		p.WebUrl, p.WebName = w.URL, w.Name
 	}
 	if r := nb.Remote; r != nil {
-		p.Remote = &v1.Remote{
-			Url:            r.URL,
-			AuthType:       authFromConfig(r.AuthType),
-			SshKeyId:       r.SSHKeyID,
-			Username:       r.Username,
-			PasswordStored: r.Password != "",
-			Branch:         r.Branch,
-		}
+		p.Remote = remoteToProto(*r)
+	}
+	for _, m := range nb.Mirrors {
+		p.Mirrors = append(p.Mirrors, remoteToProto(m))
 	}
 	return p
+}
+
+// remoteToProto describes a remote, without its password.
+func remoteToProto(r config.Remote) *v1.Remote {
+	return &v1.Remote{
+		Url:            r.URL,
+		AuthType:       authFromConfig(r.AuthType),
+		SshKeyId:       r.SSHKeyID,
+		Username:       r.Username,
+		PasswordStored: r.Password != "",
+		Branch:         r.Branch,
+	}
 }
 
 func authFromConfig(s string) v1.AuthType {
@@ -471,6 +481,26 @@ func (s *Service) updateNotebook(p *v1.Notebook, ns noteSettingsChange) (*connec
 	if err != nil {
 		return nil, err
 	}
+	var mirrors []config.Remote
+	for _, m := range p.Mirrors {
+		var was *config.Remote
+		for i := range stored.Mirrors {
+			if stored.Mirrors[i].URL == strings.TrimSpace(m.Url) {
+				was = &stored.Mirrors[i]
+			}
+		}
+		mirror, err := remoteFromProto(m, was)
+		if err != nil {
+			return nil, err
+		}
+		if mirror != nil {
+			if remote != nil && mirror.URL == remote.URL {
+				return nil, invalid("%s is the notebook's remote already", mirror.URL)
+			}
+			mirror.Branch = ""
+			mirrors = append(mirrors, *mirror)
+		}
+	}
 	author := stored.Author
 	if a := p.Author; a != nil {
 		author = config.Author{Name: strings.TrimSpace(a.Name), Email: strings.TrimSpace(a.Email)}
@@ -496,6 +526,7 @@ func (s *Service) updateNotebook(p *v1.Notebook, ns noteSettingsChange) (*connec
 		return nil, err
 	}
 	nb.Remote = remote
+	nb.Mirrors = mirrors
 	if name := strings.TrimSpace(p.Name); name != "" {
 		nb.Name = name
 	}

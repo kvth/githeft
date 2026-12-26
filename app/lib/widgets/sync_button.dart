@@ -39,6 +39,11 @@ class SyncButton extends StatelessWidget {
     final (icon, color, tip) = switch (st?.state) {
       SyncState.SYNC_STATE_ERROR => (Icons.sync_problem, colors.error, 'Sync failed'),
       SyncState.SYNC_STATE_LOCAL_ONLY => (Icons.cloud_off_outlined, null, 'Only on this device'),
+      _ when SyncCounts.isEmpty(st) == false && (st?.mirrors.any((m) => m.error.isNotEmpty) ?? false) => (
+        Icons.sync_problem,
+        colors.error,
+        'Pushing to a backup failed (see the notebook settings)',
+      ),
       _ when !SyncCounts.isEmpty(st) => (
         (st?.ahead ?? 0) > 0 || (st?.pendingChanges ?? 0) > 0
             ? Icons.cloud_upload_outlined

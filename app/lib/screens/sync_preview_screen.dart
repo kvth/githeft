@@ -215,6 +215,7 @@ class SyncCounts extends StatelessWidget {
       if (st.pendingChanges > 0) n(st.pendingChanges, 'changed file', 'changed files'),
       if (st.ahead > 0) '${n(st.ahead, 'commit', 'commits')} to send',
       if (st.behind > 0) '${n(st.behind, 'commit', 'commits')} to receive',
+      if (st.mirrors.any((m) => m.error.isNotEmpty)) 'pushing to a backup failed',
     ].join(', ');
   }
 
@@ -256,6 +257,8 @@ class SyncCounts extends StatelessWidget {
                   if (st.pendingChanges > 0) count(Icons.edit_outlined, st.pendingChanges),
                   if (st.ahead > 0) count(Icons.arrow_upward, st.ahead),
                   if (st.behind > 0) count(Icons.arrow_downward, st.behind, color: theme.colorScheme.primary),
+                  if (st.mirrors.any((m) => m.error.isNotEmpty))
+                    Icon(Icons.backup_outlined, size: 14, color: theme.colorScheme.error),
                 ],
               ),
       ),

@@ -241,6 +241,7 @@ class Notebook extends $pb.GeneratedMessage {
     $core.String? webName,
     $core.bool? settingsOnDevice,
     $core.bool? hasSharedSettings,
+    $core.Iterable<Remote>? mirrors,
   }) {
     final result = Notebook._();
     if (id != null) result.id = id;
@@ -258,6 +259,7 @@ class Notebook extends $pb.GeneratedMessage {
     if (webName != null) result.webName = webName;
     if (settingsOnDevice != null) result.settingsOnDevice = settingsOnDevice;
     if (hasSharedSettings != null) result.hasSharedSettings = hasSharedSettings;
+    if (mirrors != null) result.mirrors.addAll(mirrors);
     return result;
   }
 
@@ -294,6 +296,8 @@ class Notebook extends $pb.GeneratedMessage {
     ..aOS(13, _omitFieldNames ? '' : 'webName')
     ..aOB(14, _omitFieldNames ? '' : 'settingsOnDevice')
     ..aOB(15, _omitFieldNames ? '' : 'hasSharedSettings')
+    ..pPM<Remote>(16, _omitFieldNames ? '' : 'mirrors',
+        subBuilder: Remote.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -467,6 +471,11 @@ class Notebook extends $pb.GeneratedMessage {
   $core.bool hasHasSharedSettings() => $_has(14);
   @$pb.TagNumber(15)
   void clearHasSharedSettings() => $_clearField(15);
+
+  /// Other remotes every sync also pushes to, as backups: copies of the
+  /// notebook it does not fetch from. Their branch is unused.
+  @$pb.TagNumber(16)
+  $pb.PbList<Remote> get mirrors => $_getList(15);
 }
 
 class FrontMatter extends $pb.GeneratedMessage {
@@ -9802,6 +9811,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     Commit? checkedOut,
     $core.String? branch,
     $core.int? behind,
+    $core.Iterable<MirrorStatus>? mirrors,
   }) {
     final result = SyncStatus._();
     if (state != null) result.state = state;
@@ -9814,6 +9824,7 @@ class SyncStatus extends $pb.GeneratedMessage {
     if (checkedOut != null) result.checkedOut = checkedOut;
     if (branch != null) result.branch = branch;
     if (behind != null) result.behind = behind;
+    if (mirrors != null) result.mirrors.addAll(mirrors);
     return result;
   }
 
@@ -9842,6 +9853,8 @@ class SyncStatus extends $pb.GeneratedMessage {
         subBuilder: Commit.$_createMessage)
     ..aOS(9, _omitFieldNames ? '' : 'branch')
     ..aI(10, _omitFieldNames ? '' : 'behind')
+    ..pPM<MirrorStatus>(11, _omitFieldNames ? '' : 'mirrors',
+        subBuilder: MirrorStatus.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9952,6 +9965,93 @@ class SyncStatus extends $pb.GeneratedMessage {
   $core.bool hasBehind() => $_has(9);
   @$pb.TagNumber(10)
   void clearBehind() => $_clearField(10);
+
+  /// How pushing to the notebook's mirrors went, in their order.
+  @$pb.TagNumber(11)
+  $pb.PbList<MirrorStatus> get mirrors => $_getList(10);
+}
+
+class MirrorStatus extends $pb.GeneratedMessage {
+  factory MirrorStatus({
+    $core.String? url,
+    $fixnum.Int64? lastPush,
+    $core.String? error,
+  }) {
+    final result = MirrorStatus._();
+    if (url != null) result.url = url;
+    if (lastPush != null) result.lastPush = lastPush;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  MirrorStatus._();
+
+  factory MirrorStatus.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MirrorStatus()..mergeFromBuffer(data, registry);
+  factory MirrorStatus.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MirrorStatus()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MirrorStatus',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MirrorStatus.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..aInt64(2, _omitFieldNames ? '' : 'lastPush')
+    ..aOS(3, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MirrorStatus clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MirrorStatus copyWith(void Function(MirrorStatus) updates) =>
+      super.copyWith((message) => updates(message as MirrorStatus))
+          as MirrorStatus;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MirrorStatus() / MirrorStatus.new instead')
+  static MirrorStatus create() => MirrorStatus._();
+  static $pb.GeneratedMessage $_createMessage() => MirrorStatus._();
+  @$core.override
+  MirrorStatus createEmptyInstance() => MirrorStatus._();
+  @$core.pragma('dart2js:noInline')
+  static MirrorStatus getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MirrorStatus>(
+          MirrorStatus.$_createMessage);
+  static MirrorStatus? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  /// Unix seconds of the last push that worked; 0 for none yet.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get lastPush => $_getI64(1);
+  @$pb.TagNumber(2)
+  set lastPush($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLastPush() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLastPush() => $_clearField(2);
+
+  /// Why the last push failed; empty when it worked.
+  @$pb.TagNumber(3)
+  $core.String get error => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set error($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearError() => $_clearField(3);
 }
 
 class GetStorageRequest extends $pb.GeneratedMessage {

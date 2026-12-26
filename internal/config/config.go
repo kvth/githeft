@@ -22,6 +22,8 @@ type Notebook struct {
 	Path    string  `json:"path"`
 	Managed bool    `json:"managed"`
 	Remote  *Remote `json:"remote,omitempty"`
+	// Mirrors are other remotes every sync also pushes to, as backups.
+	Mirrors []Remote `json:"mirrors,omitempty"`
 	Author  Author  `json:"author"`
 	// AutoSync syncs after changes and when the app starts.
 	AutoSync bool `json:"autoSync"`

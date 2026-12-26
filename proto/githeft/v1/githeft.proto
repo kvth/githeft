@@ -214,6 +214,9 @@ message Notebook {
   string path = 3;
   // Unset for a notebook that only lives on this device.
   Remote remote = 4;
+  // Other remotes every sync also pushes to, as backups: copies of the
+  // notebook it does not fetch from. Their branch is unused.
+  repeated Remote mirrors = 16;
   Author author = 5;
   // Sync after every change and when the app starts.
   bool auto_sync = 6;
@@ -1244,6 +1247,16 @@ message SyncStatus {
   string branch = 9;
   // Commits of the remote, as last fetched, not here yet.
   int32 behind = 10;
+  // How pushing to the notebook's mirrors went, in their order.
+  repeated MirrorStatus mirrors = 11;
+}
+
+message MirrorStatus {
+  string url = 1;
+  // Unix seconds of the last push that worked; 0 for none yet.
+  int64 last_push = 2;
+  // Why the last push failed; empty when it worked.
+  string error = 3;
 }
 
 message GetStorageRequest {
