@@ -238,7 +238,9 @@ editable with any other tool.
   the note's folder and linked from it (images are shown in the preview);
   files dropped onto a folder are stored there under their own name.
 - **History** — every commit of the notebook or of one note, with the
-  files it changed, their changed lines and images before and after. Any
+  files it changed, their changed lines and images before and after. A
+  note's history goes on past renames and moves, under the names it had,
+  and an old version comes back under its name now. Any
   file can be read as it was then and brought back, or the whole notebook
   restored to an older version, as a new commit. Browsing an older commit
   checks it out: the notebook shows that version read only and stops

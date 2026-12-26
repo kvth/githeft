@@ -8777,9 +8777,12 @@ type Commit struct {
 	// Lines added and removed, compared with the first parent, and the files
 	// changed; in the history of one file, that file's. Only in the list of
 	// commits and a commit's details.
-	Additions     int32 `protobuf:"varint,9,opt,name=additions,proto3" json:"additions,omitempty"`
-	Deletions     int32 `protobuf:"varint,10,opt,name=deletions,proto3" json:"deletions,omitempty"`
-	Files         int32 `protobuf:"varint,11,opt,name=files,proto3" json:"files,omitempty"`
+	Additions int32 `protobuf:"varint,9,opt,name=additions,proto3" json:"additions,omitempty"`
+	Deletions int32 `protobuf:"varint,10,opt,name=deletions,proto3" json:"deletions,omitempty"`
+	Files     int32 `protobuf:"varint,11,opt,name=files,proto3" json:"files,omitempty"`
+	// In the history of one file, its path at this commit, which differs
+	// from the one asked for before it was renamed or moved.
+	Path          string `protobuf:"bytes,12,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8889,6 +8892,13 @@ func (x *Commit) GetFiles() int32 {
 		return x.Files
 	}
 	return 0
+}
+
+func (x *Commit) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
 }
 
 type ListCommitsRequest struct {
@@ -9523,7 +9533,10 @@ type RestoreRequest struct {
 	Hash       string                 `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
 	// The files to bring back; empty for the whole notebook. A file that did
 	// not exist at the commit is deleted.
-	Paths         []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	Paths []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	// With one path, bring it back under this one instead, like a note
+	// under its name now after a rename.
+	ToPath        string `protobuf:"bytes,4,opt,name=to_path,json=toPath,proto3" json:"to_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9577,6 +9590,13 @@ func (x *RestoreRequest) GetPaths() []string {
 		return x.Paths
 	}
 	return nil
+}
+
+func (x *RestoreRequest) GetToPath() string {
+	if x != nil {
+		return x.ToPath
+	}
+	return ""
 }
 
 type RestoreResponse struct {
@@ -10775,7 +10795,7 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\x03app\x18\x04 \x03(\v2+.githeft.v1.ImportSettingsResponse.AppEntryR\x03app\x1a6\n" +
 	"\bAppEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa5\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb9\x02\n" +
 	"\x06Commit\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x18\n" +
 	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
@@ -10788,7 +10808,8 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"\tadditions\x18\t \x01(\x05R\tadditions\x12\x1c\n" +
 	"\tdeletions\x18\n" +
 	" \x01(\x05R\tdeletions\x12\x14\n" +
-	"\x05files\x18\v \x01(\x05R\x05files\"w\n" +
+	"\x05files\x18\v \x01(\x05R\x05files\x12\x12\n" +
+	"\x04path\x18\f \x01(\tR\x04path\"w\n" +
 	"\x12ListCommitsRequest\x12\x1f\n" +
 	"\vnotebook_id\x18\x01 \x01(\tR\n" +
 	"notebookId\x12\x12\n" +
@@ -10835,12 +10856,13 @@ const file_githeft_v1_githeft_proto_rawDesc = "" +
 	"notebookId\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\tR\x04hash\"B\n" +
 	"\x10CheckoutResponse\x12.\n" +
-	"\x06status\x18\x01 \x01(\v2\x16.githeft.v1.SyncStatusR\x06status\"[\n" +
+	"\x06status\x18\x01 \x01(\v2\x16.githeft.v1.SyncStatusR\x06status\"t\n" +
 	"\x0eRestoreRequest\x12\x1f\n" +
 	"\vnotebook_id\x18\x01 \x01(\tR\n" +
 	"notebookId\x12\x12\n" +
 	"\x04hash\x18\x02 \x01(\tR\x04hash\x12\x14\n" +
-	"\x05paths\x18\x03 \x03(\tR\x05paths\"'\n" +
+	"\x05paths\x18\x03 \x03(\tR\x05paths\x12\x17\n" +
+	"\ato_path\x18\x04 \x01(\tR\x06toPath\"'\n" +
 	"\x0fRestoreResponse\x12\x14\n" +
 	"\x05paths\x18\x01 \x03(\tR\x05paths\"L\n" +
 	"\x13ListBranchesRequest\x12\x1f\n" +

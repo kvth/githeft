@@ -46,6 +46,9 @@ type CommitInfo struct {
 	// Lines added and removed, and the files changed, compared with the
 	// first parent; set by Log and Show.
 	Additions, Deletions, Files int
+	// In the history of one file, its path in this commit, which differs
+	// from the one asked for before a rename.
+	Path string
 }
 
 func describe(c *object.Commit) CommitInfo {
@@ -118,8 +121,9 @@ func (r *Repo) onRemote() (seen map[plumbing.Hash]bool, complete bool) {
 
 // Log lists commits newest first, from the latest commit of the branch
 // even while an older one is checked out. With file set, only those that
-// changed it. offset and limit page through them; more tells whether there
-// are older ones.
+// changed it, following it to the names it had before renames and moves.
+// offset and limit page through them; more tells whether there are older
+// ones.
 func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more bool, err error) {
 	defer r.lock()()
 	ref, err := r.repo.Reference(plumbing.NewBranchReferenceName(r.Branch()), true)
@@ -128,11 +132,7 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 	} else if err != nil {
 		return nil, false, err
 	}
-	opts := &git.LogOptions{From: ref.Hash(), Order: git.LogOrderCommitterTime}
-	if file != "" {
-		opts.PathFilter = func(p string) bool { return p == file }
-	}
-	iter, err := r.repo.Log(opts)
+	iter, err := r.repo.Log(&git.LogOptions{From: ref.Hash(), Order: git.LogOrderCommitterTime})
 	if err != nil {
 		return nil, false, err
 	}
@@ -142,7 +142,19 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		remote, complete = r.onRemote()
 	}
 	n := 0
+	name := file
 	err = iter.ForEach(func(c *object.Commit) error {
+		path := name
+		if file != "" {
+			changed, before, err := r.touches(c, name)
+			if err != nil || !changed {
+				return err
+			}
+			if before != "" {
+				// Older commits know it by its old name.
+				name = before
+			}
+		}
 		if n++; n <= offset {
 			return nil
 		}
@@ -152,7 +164,8 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		}
 		info := describe(c)
 		info.Local = remote != nil && complete && !remote[c.Hash]
-		if err := r.count(&info, c, file); err != nil {
+		info.Path = path
+		if err := r.count(&info, c, path); err != nil {
 			return err
 		}
 		commits = append(commits, info)
@@ -162,6 +175,52 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 		err = nil
 	}
 	return commits, more, err
+}
+
+// touches tells whether c changed the file called name in it, compared
+// with its first parent, and when c renamed or moved it there, the name it
+// had before.
+func (r *Repo) touches(c *object.Commit, name string) (changed bool, before string, err error) {
+	tree, err := c.Tree()
+	if err != nil {
+		return false, "", err
+	}
+	entry, _ := tree.FindEntry(name)
+	var parentTree *object.Tree
+	var parentEntry *object.TreeEntry
+	if len(c.ParentHashes) > 0 {
+		parent, err := r.repo.CommitObject(c.ParentHashes[0])
+		if err != nil {
+			return false, "", err
+		}
+		if parentTree, err = parent.Tree(); err != nil {
+			return false, "", err
+		}
+		parentEntry, _ = parentTree.FindEntry(name)
+	}
+	switch {
+	case entry == nil && parentEntry == nil:
+		return false, "", nil
+	case entry != nil && parentEntry != nil:
+		return entry.Hash != parentEntry.Hash, "", nil
+	case entry == nil || parentTree == nil:
+		// Deleted, or in the first commit.
+		return true, "", nil
+	}
+	// New here, or here under a new name: only then is it worth looking
+	// for renames, at least half the same, as git does.
+	opts := *object.DefaultDiffTreeOptions
+	opts.RenameScore = 50
+	chs, err := object.DiffTreeWithOptions(context.Background(), parentTree, tree, &opts)
+	if err != nil {
+		return false, "", err
+	}
+	for _, ch := range chs {
+		if ch.To.Name == name && ch.From.Name != "" && ch.From.Name != name {
+			return true, ch.From.Name, nil
+		}
+	}
+	return true, "", nil
 }
 
 // count fills in how many lines and files c changed; with file set, only
@@ -531,9 +590,10 @@ func (r *Repo) pruneDirs(p string) {
 
 // Restore brings back files as they were at a commit, or with no paths the
 // whole notebook, in a new commit on the branch. Files that did not exist
-// then are deleted. A checked out older commit is left first. It returns
-// the files that changed.
-func (r *Repo) Restore(hash string, paths []string, author Signature) ([]string, error) {
+// then are deleted. A single file can come back as to, like a note under
+// its name after a rename. A checked out older commit is left first. It
+// returns the files that changed.
+func (r *Repo) Restore(hash string, paths []string, to string, author Signature) ([]string, error) {
 	defer r.lock()()
 	c, err := r.commitObject(hash)
 	if err != nil {
@@ -571,7 +631,12 @@ func (r *Repo) Restore(hash string, paths []string, author Signature) ([]string,
 	sort.Strings(paths)
 	var changed []string
 	for _, p := range paths {
-		want, had := then[p], now[p]
+		want := then[p]
+		if to != "" && len(paths) == 1 {
+			// Back under its name now, as after a rename.
+			p = to
+		}
+		had := now[p]
 		if want == had {
 			continue
 		}

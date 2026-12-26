@@ -10502,6 +10502,7 @@ class Commit extends $pb.GeneratedMessage {
     $core.int? additions,
     $core.int? deletions,
     $core.int? files,
+    $core.String? path,
   }) {
     final result = Commit._();
     if (hash != null) result.hash = hash;
@@ -10515,6 +10516,7 @@ class Commit extends $pb.GeneratedMessage {
     if (additions != null) result.additions = additions;
     if (deletions != null) result.deletions = deletions;
     if (files != null) result.files = files;
+    if (path != null) result.path = path;
     return result;
   }
 
@@ -10543,6 +10545,7 @@ class Commit extends $pb.GeneratedMessage {
     ..aI(9, _omitFieldNames ? '' : 'additions')
     ..aI(10, _omitFieldNames ? '' : 'deletions')
     ..aI(11, _omitFieldNames ? '' : 'files')
+    ..aOS(12, _omitFieldNames ? '' : 'path')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10667,6 +10670,17 @@ class Commit extends $pb.GeneratedMessage {
   $core.bool hasFiles() => $_has(10);
   @$pb.TagNumber(11)
   void clearFiles() => $_clearField(11);
+
+  /// In the history of one file, its path at this commit, which differs
+  /// from the one asked for before it was renamed or moved.
+  @$pb.TagNumber(12)
+  $core.String get path => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set path($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasPath() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearPath() => $_clearField(12);
 }
 
 class ListCommitsRequest extends $pb.GeneratedMessage {
@@ -11508,11 +11522,13 @@ class RestoreRequest extends $pb.GeneratedMessage {
     $core.String? notebookId,
     $core.String? hash,
     $core.Iterable<$core.String>? paths,
+    $core.String? toPath,
   }) {
     final result = RestoreRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (hash != null) result.hash = hash;
     if (paths != null) result.paths.addAll(paths);
+    if (toPath != null) result.toPath = toPath;
     return result;
   }
 
@@ -11532,6 +11548,7 @@ class RestoreRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'notebookId')
     ..aOS(2, _omitFieldNames ? '' : 'hash')
     ..pPS(3, _omitFieldNames ? '' : 'paths')
+    ..aOS(4, _omitFieldNames ? '' : 'toPath')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11578,6 +11595,17 @@ class RestoreRequest extends $pb.GeneratedMessage {
   /// not exist at the commit is deleted.
   @$pb.TagNumber(3)
   $pb.PbList<$core.String> get paths => $_getList(2);
+
+  /// With one path, bring it back under this one instead, like a note
+  /// under its name now after a rename.
+  @$pb.TagNumber(4)
+  $core.String get toPath => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set toPath($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasToPath() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearToPath() => $_clearField(4);
 }
 
 class RestoreResponse extends $pb.GeneratedMessage {

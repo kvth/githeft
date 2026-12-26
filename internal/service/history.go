@@ -44,6 +44,7 @@ func commitToProto(c gitsync.CommitInfo, nb config.Notebook) *v1.Commit {
 		Additions: int32(c.Additions),
 		Deletions: int32(c.Deletions),
 		Files:     int32(c.Files),
+		Path:      c.Path,
 	}
 	if w, ok := web(nb); ok && !c.Local {
 		p.WebUrl = w.Commit(c.Hash)
@@ -188,7 +189,13 @@ func (s *Service) Restore(ctx context.Context, req *connect.Request[v1.RestoreRe
 		}
 		paths = append(paths, rel)
 	}
-	changed, err := b.repo.Restore(m.Hash, paths, signature(nb))
+	to := ""
+	if m.ToPath != "" {
+		if to, err = cleanPath(m.ToPath, false); err != nil {
+			return nil, err
+		}
+	}
+	changed, err := b.repo.Restore(m.Hash, paths, to, signature(nb))
 	if err != nil {
 		return nil, historyError(fmt.Errorf("restore: %w", err))
 	}

@@ -1317,6 +1317,9 @@ message Commit {
   int32 additions = 9;
   int32 deletions = 10;
   int32 files = 11;
+  // In the history of one file, its path at this commit, which differs
+  // from the one asked for before it was renamed or moved.
+  string path = 12;
 }
 
 message ListCommitsRequest {
@@ -1421,6 +1424,9 @@ message RestoreRequest {
   // The files to bring back; empty for the whole notebook. A file that did
   // not exist at the commit is deleted.
   repeated string paths = 3;
+  // With one path, bring it back under this one instead, like a note
+  // under its name now after a rename.
+  string to_path = 4;
 }
 
 message RestoreResponse {

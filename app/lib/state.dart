@@ -232,9 +232,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Brings back [paths], or the whole notebook, as they were at the commit
   /// [hash], in a new commit. Returns the files that changed.
-  Future<List<String>> restore(String hash, [List<String> paths = const []]) async {
+  Future<List<String>> restore(String hash, [List<String> paths = const [], String? to]) async {
     final res = await api.restore(
-      RestoreRequest(notebookId: current!.id, hash: hash, paths: paths),
+      RestoreRequest(notebookId: current!.id, hash: hash, paths: paths, toPath: to),
       options: long,
     );
     await refreshStatus();

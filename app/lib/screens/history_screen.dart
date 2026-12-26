@@ -73,12 +73,14 @@ Future<void> restoreNotebook(BuildContext context, Commit commit) async {
   }
 }
 
-/// Brings back one file as it was at a commit, in a new commit.
-Future<bool> restoreFile(BuildContext context, String hash, String path, {required String when}) async {
+/// Brings back one file as it was at a commit, in a new commit; under the
+/// name [to] when it had another one then.
+Future<bool> restoreFile(BuildContext context, String hash, String path, {required String when, String? to}) async {
   final state = AppScope.read(context);
+  if (to == path) to = null;
   final yes = await confirm(
     context,
-    title: 'Restore “${p.posix.basename(path)}”?',
+    title: 'Restore “${p.posix.basename(to ?? path)}”?',
     text:
         'The file becomes as it was $when, in a new commit. The current version stays in the history.'
         '${state.checkedOut != null ? ' The notebook goes back to its latest version first.' : ''}',
@@ -86,11 +88,11 @@ Future<bool> restoreFile(BuildContext context, String hash, String path, {requir
   );
   if (!yes || !context.mounted) return false;
   try {
-    final changed = await state.restore(hash, [path]);
+    final changed = await state.restore(hash, [path], to);
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(changed.isEmpty ? 'The file already was like that' : 'Restored $path')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(changed.isEmpty ? 'The file already was like that' : 'Restored ${to ?? path}')),
+      );
     }
     return true;
   } catch (e) {
@@ -149,12 +151,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  /// The file's path at the commit, which differs before a rename.
+  String? _pathAt(Commit c) => widget.path == null || c.path.isEmpty ? widget.path : c.path;
+
   void _open(Commit c) {
-    final path = widget.path;
+    final path = _pathAt(c);
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => path == null ? CommitScreen(hash: c.hash) : FileChangeScreen(commit: c, path: path),
+        builder: (_) => path == null
+            ? CommitScreen(hash: c.hash)
+            : FileChangeScreen(commit: c, path: path, currentPath: widget.path),
       ),
     );
   }
@@ -258,7 +265,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   tile,
                   if (isSmall(c, oneFile: path != null))
                     ChangesPreview(
-                      changes: _changes[c.hash] ??= loadChanges(context, c, path),
+                      changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
                       oneFile: path != null,
                       onTap: unfold,
                     )
@@ -274,7 +281,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 InlineChanges(
                   commit: c,
                   oneFile: path != null,
-                  changes: _changes[c.hash] ??= loadChanges(context, c, path),
+                  changes: _changes[c.hash] ??= loadChanges(context, c, _pathAt(c)),
                   onOpen: () => _open(c),
                 ),
                 const Divider(height: 1),
@@ -861,10 +868,16 @@ enum _Side { changes, after, before }
 /// What a commit did to one file: the changed lines, or the file as it was
 /// after and before it.
 class FileChangeScreen extends StatefulWidget {
-  const FileChangeScreen({super.key, required this.commit, required this.path});
+  const FileChangeScreen({super.key, required this.commit, required this.path, this.currentPath});
 
   final Commit commit;
+
+  /// The file at the commit.
   final String path;
+
+  /// The file's name now, when it is shown from its history: restoring
+  /// brings it back under that name.
+  final String? currentPath;
 
   @override
   State<FileChangeScreen> createState() => _FileChangeScreenState();
@@ -951,16 +964,32 @@ class _FileChangeScreenState extends State<FileChangeScreen> {
                   setState(() => _whole = !_whole);
                   await _load();
                 case 'restore':
-                  if (await restoreFile(context, widget.commit.hash, widget.path, when: 'after this commit ($when)') &&
+                  if (await restoreFile(
+                        context,
+                        widget.commit.hash,
+                        widget.path,
+                        when: 'after this commit ($when)',
+                        to: widget.currentPath,
+                      ) &&
                       context.mounted) {
                     Navigator.pop(context);
                   }
                 case 'restore-before':
-                  if (await restoreFile(context, _parent, _oldPath, when: 'before this commit') && context.mounted) {
+                  if (await restoreFile(
+                        context,
+                        _parent,
+                        _oldPath,
+                        when: 'before this commit',
+                        to: widget.currentPath,
+                      ) &&
+                      context.mounted) {
                     Navigator.pop(context);
                   }
                 case 'history':
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(path: widget.path)));
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => HistoryScreen(path: widget.currentPath ?? widget.path)),
+                  );
                 case 'commit':
                   Navigator.push(context, MaterialPageRoute(builder: (_) => CommitScreen(hash: widget.commit.hash)));
                 case 'web':

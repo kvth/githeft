@@ -158,14 +158,14 @@ func TestCheckoutAndRestore(t *testing.T) {
 	}
 
 	// Restoring one file, then everything, from a checked out commit.
-	changed, err := a.repo.Restore(first, []string{"note.md"}, Signature{})
+	changed, err := a.repo.Restore(first, []string{"note.md"}, "", Signature{})
 	if err != nil || !slices.Equal(changed, []string{"note.md"}) || a.read("note.md") == "changed\n" {
 		t.Fatalf("restore note: %v %v", changed, err)
 	}
 	if err := a.repo.Checkout(first, Signature{}); err != nil {
 		t.Fatal(err)
 	}
-	changed, err = a.repo.Restore(first, nil, Signature{})
+	changed, err = a.repo.Restore(first, nil, "", Signature{})
 	if err != nil || !slices.Equal(changed, []string{"dir/new.md", "unsaved.md"}) {
 		t.Fatalf("restore all: %v %v", changed, err)
 	}
@@ -179,4 +179,64 @@ func TestCheckoutAndRestore(t *testing.T) {
 		t.Errorf("subject %q", got)
 	}
 	a.sync()
+}
+
+func TestHistoryFollowsRenames(t *testing.T) {
+	a, _ := setup(t)
+	rename := func(from, to string) {
+		t.Helper()
+		os.MkdirAll(filepath.Dir(filepath.Join(a.repo.Path, to)), 0o755)
+		if err := os.Rename(filepath.Join(a.repo.Path, from), filepath.Join(a.repo.Path, to)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := "# Other\n\nA note with a few lines,\nso that a rename with an edit\nstill looks like the same note.\n"
+	a.write("other.md", body)
+	a.commit("Edited other", "other.md")
+	rename("other.md", "renamed.md")
+	a.commit("Renamed other", "other.md", "renamed.md")
+	// Moved and edited at once, as relinking does.
+	rename("renamed.md", "sub/renamed.md")
+	a.write("sub/renamed.md", body+"and more\n")
+	a.commit("Moved it", "renamed.md", "sub/renamed.md")
+	a.write("note.md", "unrelated\n")
+	a.commit("Unrelated", "note.md")
+	a.write("sub/renamed.md", body+"and more\nlast\n")
+	a.commit("Edited it", "sub/renamed.md")
+
+	commits := a.log("sub/renamed.md")
+	if got := subjects(commits); !slices.Equal(got, []string{"Edited it", "Moved it", "Renamed other", "Edited other", "Added notes"}) {
+		t.Fatalf("log %v", got)
+	}
+	var paths []string
+	for _, c := range commits {
+		paths = append(paths, c.Path)
+	}
+	if want := []string{"sub/renamed.md", "sub/renamed.md", "renamed.md", "other.md", "other.md"}; !slices.Equal(paths, want) {
+		t.Errorf("paths %v", paths)
+	}
+	// Each commit counts the file under its name then.
+	if c := commits[3]; c.Files != 1 || c.Additions != 5 || c.Deletions != 1 {
+		t.Errorf("before the rename: %+v", c)
+	}
+	if c := commits[1]; c.Files != 1 || c.Additions != 1 {
+		t.Errorf("move: %+v", c)
+	}
+	// Pages keep following the old names.
+	page, more, err := a.repo.Log("sub/renamed.md", 3, 1)
+	if err != nil || len(page) != 1 || page[0].Path != "other.md" || !more {
+		t.Errorf("page %+v %v %v", page, more, err)
+	}
+
+	// An old version comes back under the name it has now.
+	changed, err := a.repo.Restore(commits[3].Hash, []string{"other.md"}, "sub/renamed.md", Signature{})
+	if err != nil || !slices.Equal(changed, []string{"sub/renamed.md"}) {
+		t.Fatalf("restore %v %v", changed, err)
+	}
+	if got := a.read("sub/renamed.md"); got != body {
+		t.Errorf("restored %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(a.repo.Path, "other.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old name came back: %v", err)
+	}
 }

@@ -2970,6 +2970,7 @@ const Commit$json = {
     {'1': 'additions', '3': 9, '4': 1, '5': 5, '10': 'additions'},
     {'1': 'deletions', '3': 10, '4': 1, '5': 5, '10': 'deletions'},
     {'1': 'files', '3': 11, '4': 1, '5': 5, '10': 'files'},
+    {'1': 'path', '3': 12, '4': 1, '5': 9, '10': 'path'},
   ],
 };
 
@@ -2980,7 +2981,7 @@ final $typed_data.Uint8List commitDescriptor = $convert.base64Decode(
     'BmF1dGhvchISCgR0aW1lGAUgASgDUgR0aW1lEhgKB3BhcmVudHMYBiADKAlSB3BhcmVudHMSFA'
     'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybBIcCglhZGRpdGlv'
     'bnMYCSABKAVSCWFkZGl0aW9ucxIcCglkZWxldGlvbnMYCiABKAVSCWRlbGV0aW9ucxIUCgVmaW'
-    'xlcxgLIAEoBVIFZmlsZXM=');
+    'xlcxgLIAEoBVIFZmlsZXMSEgoEcGF0aBgMIAEoCVIEcGF0aA==');
 
 @$core.Deprecated('Use listCommitsRequestDescriptor instead')
 const ListCommitsRequest$json = {
@@ -3202,13 +3203,15 @@ const RestoreRequest$json = {
     {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
     {'1': 'hash', '3': 2, '4': 1, '5': 9, '10': 'hash'},
     {'1': 'paths', '3': 3, '4': 3, '5': 9, '10': 'paths'},
+    {'1': 'to_path', '3': 4, '4': 1, '5': 9, '10': 'toPath'},
   ],
 };
 
 /// Descriptor for `RestoreRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List restoreRequestDescriptor = $convert.base64Decode(
     'Cg5SZXN0b3JlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCgRoYX'
-    'NoGAIgASgJUgRoYXNoEhQKBXBhdGhzGAMgAygJUgVwYXRocw==');
+    'NoGAIgASgJUgRoYXNoEhQKBXBhdGhzGAMgAygJUgVwYXRocxIXCgd0b19wYXRoGAQgASgJUgZ0'
+    'b1BhdGg=');
 
 @$core.Deprecated('Use restoreResponseDescriptor instead')
 const RestoreResponse$json = {
