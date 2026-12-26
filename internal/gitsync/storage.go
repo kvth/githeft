@@ -57,7 +57,14 @@ func (r *Repo) Storage() (Storage, error) {
 // they are two weeks old, and packs the refs.
 func (r *Repo) Compact() error {
 	defer r.lock()()
-	if err := r.repo.RepackObjects(&git.RepackConfig{}); err != nil {
+	err := r.repo.RepackObjects(&git.RepackConfig{})
+	// go-git keeps the packs it just deleted in its index and fails to read
+	// objects from them: the repository opens anew, with the new pack. It
+	// has every object, also when repacking failed after writing it.
+	if fresh, openErr := git.PlainOpen(r.Path); openErr == nil {
+		r.repo = fresh
+	}
+	if err != nil {
 		return err
 	}
 	if err := r.repo.Prune(git.PruneOptions{
