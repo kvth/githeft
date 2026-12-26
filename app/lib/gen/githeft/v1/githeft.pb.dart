@@ -9954,6 +9954,256 @@ class SyncStatus extends $pb.GeneratedMessage {
   void clearBehind() => $_clearField(10);
 }
 
+class GetStorageRequest extends $pb.GeneratedMessage {
+  factory GetStorageRequest({
+    $core.String? notebookId,
+  }) {
+    final result = GetStorageRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  GetStorageRequest._();
+
+  factory GetStorageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetStorageRequest()..mergeFromBuffer(data, registry);
+  factory GetStorageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetStorageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetStorageRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetStorageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetStorageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetStorageRequest copyWith(void Function(GetStorageRequest) updates) =>
+      super.copyWith((message) => updates(message as GetStorageRequest))
+          as GetStorageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetStorageRequest() / GetStorageRequest.new instead')
+  static GetStorageRequest create() => GetStorageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetStorageRequest._();
+  @$core.override
+  GetStorageRequest createEmptyInstance() => GetStorageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetStorageRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetStorageRequest>(
+          GetStorageRequest.$_createMessage);
+  static GetStorageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+class CompactNotebookRequest extends $pb.GeneratedMessage {
+  factory CompactNotebookRequest({
+    $core.String? notebookId,
+  }) {
+    final result = CompactNotebookRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    return result;
+  }
+
+  CompactNotebookRequest._();
+
+  factory CompactNotebookRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactNotebookRequest()..mergeFromBuffer(data, registry);
+  factory CompactNotebookRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CompactNotebookRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CompactNotebookRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CompactNotebookRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactNotebookRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CompactNotebookRequest copyWith(
+          void Function(CompactNotebookRequest) updates) =>
+      super.copyWith((message) => updates(message as CompactNotebookRequest))
+          as CompactNotebookRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CompactNotebookRequest() / CompactNotebookRequest.new instead')
+  static CompactNotebookRequest create() => CompactNotebookRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CompactNotebookRequest._();
+  @$core.override
+  CompactNotebookRequest createEmptyInstance() => CompactNotebookRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CompactNotebookRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CompactNotebookRequest>(
+          CompactNotebookRequest.$_createMessage);
+  static CompactNotebookRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+}
+
+/// Sizes in bytes.
+class NotebookStorage extends $pb.GeneratedMessage {
+  factory NotebookStorage({
+    $fixnum.Int64? files,
+    $fixnum.Int64? history,
+    $fixnum.Int64? loose,
+    $core.int? looseObjects,
+    $fixnum.Int64? packed,
+    $core.int? packs,
+    $core.bool? compact,
+  }) {
+    final result = NotebookStorage._();
+    if (files != null) result.files = files;
+    if (history != null) result.history = history;
+    if (loose != null) result.loose = loose;
+    if (looseObjects != null) result.looseObjects = looseObjects;
+    if (packed != null) result.packed = packed;
+    if (packs != null) result.packs = packs;
+    if (compact != null) result.compact = compact;
+    return result;
+  }
+
+  NotebookStorage._();
+
+  factory NotebookStorage.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotebookStorage()..mergeFromBuffer(data, registry);
+  factory NotebookStorage.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotebookStorage()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NotebookStorage',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: NotebookStorage.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'files')
+    ..aInt64(2, _omitFieldNames ? '' : 'history')
+    ..aInt64(3, _omitFieldNames ? '' : 'loose')
+    ..aI(4, _omitFieldNames ? '' : 'looseObjects')
+    ..aInt64(5, _omitFieldNames ? '' : 'packed')
+    ..aI(6, _omitFieldNames ? '' : 'packs')
+    ..aOB(7, _omitFieldNames ? '' : 'compact')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotebookStorage clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotebookStorage copyWith(void Function(NotebookStorage) updates) =>
+      super.copyWith((message) => updates(message as NotebookStorage))
+          as NotebookStorage;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NotebookStorage() / NotebookStorage.new instead')
+  static NotebookStorage create() => NotebookStorage._();
+  static $pb.GeneratedMessage $_createMessage() => NotebookStorage._();
+  @$core.override
+  NotebookStorage createEmptyInstance() => NotebookStorage._();
+  @$core.pragma('dart2js:noInline')
+  static NotebookStorage getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NotebookStorage>(
+          NotebookStorage.$_createMessage);
+  static NotebookStorage? _defaultInstance;
+
+  /// The notes and files.
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get files => $_getI64(0);
+  @$pb.TagNumber(1)
+  set files($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFiles() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFiles() => $_clearField(1);
+
+  /// The history, the .git folder: objects stored one by one (loose) and in
+  /// packs, and the rest.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get history => $_getI64(1);
+  @$pb.TagNumber(2)
+  set history($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHistory() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHistory() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get loose => $_getI64(2);
+  @$pb.TagNumber(3)
+  set loose($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLoose() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLoose() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get looseObjects => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set looseObjects($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLooseObjects() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLooseObjects() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get packed => $_getI64(4);
+  @$pb.TagNumber(5)
+  set packed($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPacked() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPacked() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get packs => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set packs($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPacks() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPacks() => $_clearField(6);
+
+  /// Compacting would help: many objects are stored one by one.
+  @$pb.TagNumber(7)
+  $core.bool get compact => $_getBF(6);
+  @$pb.TagNumber(7)
+  set compact($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCompact() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCompact() => $_clearField(7);
+}
+
 class GetSyncPreviewRequest extends $pb.GeneratedMessage {
   factory GetSyncPreviewRequest({
     $core.String? notebookId,

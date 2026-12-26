@@ -130,6 +130,11 @@ service Githeft {
   // does.
   rpc SyncAll(SyncAllRequest) returns (SyncAllResponse);
 
+  // What a notebook takes on disk, and compacting its history as git gc
+  // does; a sync compacts by itself when many objects piled up.
+  rpc GetStorage(GetStorageRequest) returns (NotebookStorage);
+  rpc CompactNotebook(CompactNotebookRequest) returns (NotebookStorage);
+
   // Settings as a file, to move them to another device or keep a backup:
   // notebooks with their remotes, SSH keys, known hosts and the app's own
   // preferences.
@@ -1239,6 +1244,29 @@ message SyncStatus {
   string branch = 9;
   // Commits of the remote, as last fetched, not here yet.
   int32 behind = 10;
+}
+
+message GetStorageRequest {
+  string notebook_id = 1;
+}
+
+message CompactNotebookRequest {
+  string notebook_id = 1;
+}
+
+// Sizes in bytes.
+message NotebookStorage {
+  // The notes and files.
+  int64 files = 1;
+  // The history, the .git folder: objects stored one by one (loose) and in
+  // packs, and the rest.
+  int64 history = 2;
+  int64 loose = 3;
+  int32 loose_objects = 4;
+  int64 packed = 5;
+  int32 packs = 6;
+  // Compacting would help: many objects are stored one by one.
+  bool compact = 7;
 }
 
 message GetSyncPreviewRequest {

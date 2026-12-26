@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../gen/githeft/v1/githeft.pbgrpc.dart';
 import '../state.dart';
 import '../widgets/keep_import.dart';
+import '../widgets/notebook_files.dart' show formatSize;
 import '../widgets/remote_form.dart';
 import 'folder_settings_screen.dart';
 import 'history_screen.dart' show openOnLabel, openWeb;
@@ -44,6 +45,10 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
   String? _message, _error;
   bool _busy = false;
 
+  /// What the notebook takes on disk; null while it is being found out.
+  NotebookStorage? _storage;
+  bool _compacting = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +60,32 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
     _authorEmail.text = _nb.author.email;
     _autoSync = _nb.autoSync;
     _loadNoteSettings(_nb);
+    _loadStorage();
+  }
+
+  Future<void> _loadStorage() async {
+    try {
+      final st = await AppScope.read(context).api.getStorage(GetStorageRequest(notebookId: _nb.id));
+      if (mounted) setState(() => _storage = st);
+    } catch (_) {}
+  }
+
+  Future<void> _compact() async {
+    final state = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final before = _storage?.history.toInt() ?? 0;
+    setState(() => _compacting = true);
+    try {
+      final st = await state.api.compactNotebook(CompactNotebookRequest(notebookId: _nb.id), options: state.long);
+      if (!mounted) return;
+      setState(() => _storage = st);
+      final saved = before - st.history.toInt();
+      messenger.showSnackBar(SnackBar(content: Text(saved > 0 ? 'Compacted: ${formatSize(saved)} less' : 'Compacted')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Compacting failed: ${errorText(e)}')));
+    } finally {
+      if (mounted) setState(() => _compacting = false);
+    }
   }
 
   /// Fills in the note settings, which the notebook may keep for all
@@ -489,6 +520,36 @@ class _NotebookSettingsScreenState extends State<NotebookSettingsScreen> {
                 label: const Text('Export notes as ZIP'),
               ),
             ),
+            section('Storage'),
+            if (_storage case final st?) ...[
+              Text(
+                'Notes and files: ${formatSize(st.files.toInt())}\n'
+                'History: ${formatSize(st.history.toInt())}, '
+                '${st.looseObjects} ${st.looseObjects == 1 ? 'object' : 'objects'} one by one, '
+                '${st.packs} ${st.packs == 1 ? 'pack' : 'packs'}',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                st.compact
+                    ? 'Compacting packs the history into one file, as git gc does, and removes what nothing refers '
+                          'to any more. A sync does it by itself once there are many objects.'
+                    : 'The history is compact. A sync compacts it by itself once there are many objects.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _busy || _compacting ? null : _compact,
+                  icon: _compacting
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.compress),
+                  label: const Text('Compact history'),
+                ),
+              ),
+            ] else
+              const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
             section('Danger zone'),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),

@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"io/fs"
 	"log"
+	"path/filepath"
 	"time"
 
 	"connectrpc.com/connect"
@@ -93,6 +96,7 @@ func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]
 		log.Printf("sync %s failed after %s: %v", nb.Name, time.Since(start).Round(time.Millisecond), err)
 	} else {
 		log.Printf("sync %s: %d changed, %d conflicts, %s", nb.Name, len(res.Changed), len(res.Conflicts), time.Since(start).Round(time.Millisecond))
+		b.compactSoon(nb)
 	}
 	// The status carries the error; the call itself succeeds so the app can
 	// show what happened.
@@ -105,6 +109,78 @@ func (s *Service) GetSyncStatus(ctx context.Context, req *connect.Request[v1.Get
 		return nil, err
 	}
 	return ok(b.fill(b.currentStatus(), nb))
+}
+
+// compactSoon compacts the history in the background when many objects
+// piled up, as git gc --auto does.
+func (b *book) compactSoon(nb config.Notebook) {
+	st, err := b.repo.Storage()
+	if err != nil || st.LooseObjects < gitsync.CompactAt {
+		return
+	}
+	go func() {
+		start := time.Now()
+		if err := b.repo.Compact(); err != nil {
+			log.Printf("compact %s: %v", nb.Name, err)
+			return
+		}
+		log.Printf("compacted %s: %d loose objects, %s", nb.Name, st.LooseObjects, time.Since(start).Round(time.Millisecond))
+	}()
+}
+
+func (s *Service) storage(nb config.Notebook, b *book) (*v1.NotebookStorage, error) {
+	st, err := b.repo.Storage()
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.NotebookStorage{
+		History:      st.Total,
+		Loose:        st.Loose,
+		LooseObjects: int32(st.LooseObjects),
+		Packed:       st.Packed,
+		Packs:        int32(st.Packs),
+		Compact:      st.LooseObjects >= 100 || st.Packs > 1,
+	}
+	filepath.WalkDir(nb.Path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if fi, err := d.Info(); err == nil && !d.IsDir() {
+			res.Files += fi.Size()
+		}
+		return nil
+	})
+	return res, nil
+}
+
+func (s *Service) GetStorage(ctx context.Context, req *connect.Request[v1.GetStorageRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.storage(nb, b)
+	if err != nil {
+		return nil, err
+	}
+	return ok(res)
+}
+
+func (s *Service) CompactNotebook(ctx context.Context, req *connect.Request[v1.CompactNotebookRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	nb, b, err := s.notebook(req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	if err := b.repo.Compact(); err != nil {
+		return nil, fmt.Errorf("compact: %w", err)
+	}
+	res, err := s.storage(nb, b)
+	if err != nil {
+		return nil, err
+	}
+	return ok(res)
 }
 
 // GetSyncPreview tells what a sync would send and bring in. A failed fetch

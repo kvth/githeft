@@ -262,6 +262,11 @@ editable with any other tool.
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,
   Codeberg/Gitea/Forgejo, Bitbucket or SourceHut link to the repository,
   commits and files there.
+- **Storage** — the notebook's settings tell how much its notes and its
+  history take, and **Compact history** does what `git gc` does: packs the
+  history into one file and removes what nothing refers to any more. A
+  sync does it by itself once many objects piled up, since every save is
+  a commit.
 - **Two kinds of settings** — each notebook's own (remote, author, how
   notes are named and written; the gear next to it in the drawer, or
   Notebook settings), and the app's for all of them (Settings: theme,

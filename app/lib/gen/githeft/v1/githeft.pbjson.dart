@@ -2766,6 +2766,53 @@ final $typed_data.Uint8List syncStatusDescriptor = $convert.base64Decode(
     'l0UgpjaGVja2VkT3V0EhYKBmJyYW5jaBgJIAEoCVIGYnJhbmNoEhYKBmJlaGluZBgKIAEoBVIG'
     'YmVoaW5k');
 
+@$core.Deprecated('Use getStorageRequestDescriptor instead')
+const GetStorageRequest$json = {
+  '1': 'GetStorageRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `GetStorageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getStorageRequestDescriptor = $convert.base64Decode(
+    'ChFHZXRTdG9yYWdlUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZA==');
+
+@$core.Deprecated('Use compactNotebookRequestDescriptor instead')
+const CompactNotebookRequest$json = {
+  '1': 'CompactNotebookRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+  ],
+};
+
+/// Descriptor for `CompactNotebookRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List compactNotebookRequestDescriptor =
+    $convert.base64Decode(
+        'ChZDb21wYWN0Tm90ZWJvb2tSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0'
+        'lk');
+
+@$core.Deprecated('Use notebookStorageDescriptor instead')
+const NotebookStorage$json = {
+  '1': 'NotebookStorage',
+  '2': [
+    {'1': 'files', '3': 1, '4': 1, '5': 3, '10': 'files'},
+    {'1': 'history', '3': 2, '4': 1, '5': 3, '10': 'history'},
+    {'1': 'loose', '3': 3, '4': 1, '5': 3, '10': 'loose'},
+    {'1': 'loose_objects', '3': 4, '4': 1, '5': 5, '10': 'looseObjects'},
+    {'1': 'packed', '3': 5, '4': 1, '5': 3, '10': 'packed'},
+    {'1': 'packs', '3': 6, '4': 1, '5': 5, '10': 'packs'},
+    {'1': 'compact', '3': 7, '4': 1, '5': 8, '10': 'compact'},
+  ],
+};
+
+/// Descriptor for `NotebookStorage`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List notebookStorageDescriptor = $convert.base64Decode(
+    'Cg9Ob3RlYm9va1N0b3JhZ2USFAoFZmlsZXMYASABKANSBWZpbGVzEhgKB2hpc3RvcnkYAiABKA'
+    'NSB2hpc3RvcnkSFAoFbG9vc2UYAyABKANSBWxvb3NlEiMKDWxvb3NlX29iamVjdHMYBCABKAVS'
+    'DGxvb3NlT2JqZWN0cxIWCgZwYWNrZWQYBSABKANSBnBhY2tlZBIUCgVwYWNrcxgGIAEoBVIFcG'
+    'Fja3MSGAoHY29tcGFjdBgHIAEoCFIHY29tcGFjdA==');
+
 @$core.Deprecated('Use getSyncPreviewRequestDescriptor instead')
 const GetSyncPreviewRequest$json = {
   '1': 'GetSyncPreviewRequest',

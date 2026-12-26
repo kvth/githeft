@@ -490,6 +490,22 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$syncAll, request, options: options);
   }
 
+  /// What a notebook takes on disk, and compacting its history as git gc
+  /// does; a sync compacts by itself when many objects piled up.
+  $grpc.ResponseFuture<$0.NotebookStorage> getStorage(
+    $0.GetStorageRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getStorage, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.NotebookStorage> compactNotebook(
+    $0.CompactNotebookRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$compactNotebook, request, options: options);
+  }
+
   /// Settings as a file, to move them to another device or keep a backup:
   /// notebooks with their remotes, SSH keys, known hosts and the app's own
   /// preferences.
@@ -896,6 +912,16 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/SyncAll',
           ($0.SyncAllRequest value) => value.writeToBuffer(),
           $0.SyncAllResponse.fromBuffer);
+  static final _$getStorage =
+      $grpc.ClientMethod<$0.GetStorageRequest, $0.NotebookStorage>(
+          '/githeft.v1.Githeft/GetStorage',
+          ($0.GetStorageRequest value) => value.writeToBuffer(),
+          $0.NotebookStorage.fromBuffer);
+  static final _$compactNotebook =
+      $grpc.ClientMethod<$0.CompactNotebookRequest, $0.NotebookStorage>(
+          '/githeft.v1.Githeft/CompactNotebook',
+          ($0.CompactNotebookRequest value) => value.writeToBuffer(),
+          $0.NotebookStorage.fromBuffer);
   static final _$exportSettings =
       $grpc.ClientMethod<$0.ExportSettingsRequest, $0.ExportSettingsResponse>(
           '/githeft.v1.Githeft/ExportSettings',
@@ -1432,6 +1458,22 @@ abstract class GitheftServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SyncAllRequest.fromBuffer(value),
         ($0.SyncAllResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetStorageRequest, $0.NotebookStorage>(
+        'GetStorage',
+        getStorage_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.GetStorageRequest.fromBuffer(value),
+        ($0.NotebookStorage value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CompactNotebookRequest, $0.NotebookStorage>(
+            'CompactNotebook',
+            compactNotebook_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CompactNotebookRequest.fromBuffer(value),
+            ($0.NotebookStorage value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ExportSettingsRequest,
             $0.ExportSettingsResponse>(
         'ExportSettings',
@@ -2027,6 +2069,22 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.SyncAllResponse> syncAll(
       $grpc.ServiceCall call, $0.SyncAllRequest request);
+
+  $async.Future<$0.NotebookStorage> getStorage_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetStorageRequest> $request) async {
+    return getStorage($call, await $request);
+  }
+
+  $async.Future<$0.NotebookStorage> getStorage(
+      $grpc.ServiceCall call, $0.GetStorageRequest request);
+
+  $async.Future<$0.NotebookStorage> compactNotebook_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.CompactNotebookRequest> $request) async {
+    return compactNotebook($call, await $request);
+  }
+
+  $async.Future<$0.NotebookStorage> compactNotebook(
+      $grpc.ServiceCall call, $0.CompactNotebookRequest request);
 
   $async.Future<$0.ExportSettingsResponse> exportSettings_Pre(
       $grpc.ServiceCall $call,

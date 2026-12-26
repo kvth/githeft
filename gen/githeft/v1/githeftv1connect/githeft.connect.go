@@ -152,6 +152,10 @@ const (
 	GitheftGetSyncPreviewProcedure = "/githeft.v1.Githeft/GetSyncPreview"
 	// GitheftSyncAllProcedure is the fully-qualified name of the Githeft's SyncAll RPC.
 	GitheftSyncAllProcedure = "/githeft.v1.Githeft/SyncAll"
+	// GitheftGetStorageProcedure is the fully-qualified name of the Githeft's GetStorage RPC.
+	GitheftGetStorageProcedure = "/githeft.v1.Githeft/GetStorage"
+	// GitheftCompactNotebookProcedure is the fully-qualified name of the Githeft's CompactNotebook RPC.
+	GitheftCompactNotebookProcedure = "/githeft.v1.Githeft/CompactNotebook"
 	// GitheftExportSettingsProcedure is the fully-qualified name of the Githeft's ExportSettings RPC.
 	GitheftExportSettingsProcedure = "/githeft.v1.Githeft/ExportSettings"
 	// GitheftImportSettingsProcedure is the fully-qualified name of the Githeft's ImportSettings RPC.
@@ -296,6 +300,10 @@ type GitheftClient interface {
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
+	// What a notebook takes on disk, and compacting its history as git gc
+	// does; a sync compacts by itself when many objects piled up.
+	GetStorage(context.Context, *connect.Request[v1.GetStorageRequest]) (*connect.Response[v1.NotebookStorage], error)
+	CompactNotebook(context.Context, *connect.Request[v1.CompactNotebookRequest]) (*connect.Response[v1.NotebookStorage], error)
 	// Settings as a file, to move them to another device or keep a backup:
 	// notebooks with their remotes, SSH keys, known hosts and the app's own
 	// preferences.
@@ -689,6 +697,18 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("SyncAll")),
 			connect.WithClientOptions(opts...),
 		),
+		getStorage: connect.NewClient[v1.GetStorageRequest, v1.NotebookStorage](
+			httpClient,
+			baseURL+GitheftGetStorageProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetStorage")),
+			connect.WithClientOptions(opts...),
+		),
+		compactNotebook: connect.NewClient[v1.CompactNotebookRequest, v1.NotebookStorage](
+			httpClient,
+			baseURL+GitheftCompactNotebookProcedure,
+			connect.WithSchema(githeftMethods.ByName("CompactNotebook")),
+			connect.WithClientOptions(opts...),
+		),
 		exportSettings: connect.NewClient[v1.ExportSettingsRequest, v1.ExportSettingsResponse](
 			httpClient,
 			baseURL+GitheftExportSettingsProcedure,
@@ -835,6 +855,8 @@ type githeftClient struct {
 	getSyncStatus     *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
 	getSyncPreview    *connect.Client[v1.GetSyncPreviewRequest, v1.SyncPreview]
 	syncAll           *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
+	getStorage        *connect.Client[v1.GetStorageRequest, v1.NotebookStorage]
+	compactNotebook   *connect.Client[v1.CompactNotebookRequest, v1.NotebookStorage]
 	exportSettings    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
 	importSettings    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
 	listCommits       *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
@@ -1136,6 +1158,16 @@ func (c *githeftClient) SyncAll(ctx context.Context, req *connect.Request[v1.Syn
 	return c.syncAll.CallUnary(ctx, req)
 }
 
+// GetStorage calls githeft.v1.Githeft.GetStorage.
+func (c *githeftClient) GetStorage(ctx context.Context, req *connect.Request[v1.GetStorageRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	return c.getStorage.CallUnary(ctx, req)
+}
+
+// CompactNotebook calls githeft.v1.Githeft.CompactNotebook.
+func (c *githeftClient) CompactNotebook(ctx context.Context, req *connect.Request[v1.CompactNotebookRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	return c.compactNotebook.CallUnary(ctx, req)
+}
+
 // ExportSettings calls githeft.v1.Githeft.ExportSettings.
 func (c *githeftClient) ExportSettings(ctx context.Context, req *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error) {
 	return c.exportSettings.CallUnary(ctx, req)
@@ -1320,6 +1352,10 @@ type GitheftHandler interface {
 	// Syncs every notebook that has automatic sync on, as the background job
 	// does.
 	SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error)
+	// What a notebook takes on disk, and compacting its history as git gc
+	// does; a sync compacts by itself when many objects piled up.
+	GetStorage(context.Context, *connect.Request[v1.GetStorageRequest]) (*connect.Response[v1.NotebookStorage], error)
+	CompactNotebook(context.Context, *connect.Request[v1.CompactNotebookRequest]) (*connect.Response[v1.NotebookStorage], error)
 	// Settings as a file, to move them to another device or keep a backup:
 	// notebooks with their remotes, SSH keys, known hosts and the app's own
 	// preferences.
@@ -1709,6 +1745,18 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("SyncAll")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftGetStorageHandler := connect.NewUnaryHandler(
+		GitheftGetStorageProcedure,
+		svc.GetStorage,
+		connect.WithSchema(githeftMethods.ByName("GetStorage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftCompactNotebookHandler := connect.NewUnaryHandler(
+		GitheftCompactNotebookProcedure,
+		svc.CompactNotebook,
+		connect.WithSchema(githeftMethods.ByName("CompactNotebook")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftExportSettingsHandler := connect.NewUnaryHandler(
 		GitheftExportSettingsProcedure,
 		svc.ExportSettings,
@@ -1909,6 +1957,10 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetSyncPreviewHandler.ServeHTTP(w, r)
 		case GitheftSyncAllProcedure:
 			githeftSyncAllHandler.ServeHTTP(w, r)
+		case GitheftGetStorageProcedure:
+			githeftGetStorageHandler.ServeHTTP(w, r)
+		case GitheftCompactNotebookProcedure:
+			githeftCompactNotebookHandler.ServeHTTP(w, r)
 		case GitheftExportSettingsProcedure:
 			githeftExportSettingsHandler.ServeHTTP(w, r)
 		case GitheftImportSettingsProcedure:
@@ -2172,6 +2224,14 @@ func (UnimplementedGitheftHandler) GetSyncPreview(context.Context, *connect.Requ
 
 func (UnimplementedGitheftHandler) SyncAll(context.Context, *connect.Request[v1.SyncAllRequest]) (*connect.Response[v1.SyncAllResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SyncAll is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetStorage(context.Context, *connect.Request[v1.GetStorageRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetStorage is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) CompactNotebook(context.Context, *connect.Request[v1.CompactNotebookRequest]) (*connect.Response[v1.NotebookStorage], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.CompactNotebook is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) ExportSettings(context.Context, *connect.Request[v1.ExportSettingsRequest]) (*connect.Response[v1.ExportSettingsResponse], error) {

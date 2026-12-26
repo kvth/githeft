@@ -94,3 +94,29 @@ func TestIgnoredFiles(t *testing.T) {
 		t.Errorf("tags of ignored notes: %v", tags.Msg.Tags)
 	}
 }
+
+func TestStorage(t *testing.T) {
+	ctx := context.Background()
+	c := client(t, filepath.Join(t.TempDir(), "data"))
+	nb, err := c.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{Name: "n", Source: &v1.CreateNotebookRequest_Empty{Empty: true}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	for i := range 5 {
+		if _, err := c.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Content: "# Note " + string(rune('a'+i)) + "\n"})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := c.GetStorage(ctx, connect.NewRequest(&v1.GetStorageRequest{NotebookId: id}))
+	if err != nil || st.Msg.Files == 0 || st.Msg.History == 0 || st.Msg.LooseObjects < 15 || st.Msg.Packs != 0 {
+		t.Fatalf("storage %v %v", st, err)
+	}
+	after, err := c.CompactNotebook(ctx, connect.NewRequest(&v1.CompactNotebookRequest{NotebookId: id}))
+	if err != nil || after.Msg.LooseObjects != 0 || after.Msg.Packs != 1 || after.Msg.Compact || after.Msg.Files != st.Msg.Files {
+		t.Errorf("compacted %v %v", after, err)
+	}
+	if notes, _ := c.ListNotes(ctx, connect.NewRequest(&v1.ListNotesRequest{NotebookId: id})); len(notes.Msg.Notes) != 5 {
+		t.Errorf("notes after compacting %d", len(notes.Msg.Notes))
+	}
+}
