@@ -51,6 +51,25 @@ func (r *Repo) Revert(hash string, author Signature) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Files renamed or moved since go by their names now.
+	since := map[string]string{}
+	if !head.IsZero() {
+		if hc, err := r.repo.CommitObject(head); err == nil {
+			if moved, err := r.diffCommits(c, hc); err == nil {
+				for _, ch := range moved {
+					if ch.From.Name != "" && ch.To.Name != "" && ch.From.Name != ch.To.Name {
+						since[ch.From.Name] = ch.To.Name
+					}
+				}
+			}
+		}
+	}
+	nameNow := func(name string) string {
+		if n, ok := since[name]; ok {
+			return n
+		}
+		return name
+	}
 
 	// What to write (nil removes), all worked out before anything changes.
 	writes := map[string][]byte{}
@@ -78,12 +97,13 @@ func (r *Repo) Revert(hash string, author Signature) ([]string, error) {
 		switch {
 		case from == "":
 			// Added: goes again, unless it changed since.
-			if cur, ok := now[to]; ok {
+			at := nameNow(to)
+			if cur, ok := now[at]; ok {
 				if cur != after {
-					conflicts = append(conflicts, to)
+					conflicts = append(conflicts, at)
 					continue
 				}
-				writes[to] = nil
+				writes[at] = nil
 			}
 		case to == "":
 			// Deleted: comes back, unless there is something else there now.
@@ -99,23 +119,27 @@ func (r *Repo) Revert(hash string, author Signature) ([]string, error) {
 			}
 			writes[from] = data
 		default:
-			// Edited, renamed or both.
-			if _, ok := now[to]; !ok {
-				conflicts = append(conflicts, to)
+			// Edited, renamed or both; at is where the file is now.
+			at := nameNow(to)
+			if _, ok := now[at]; !ok {
+				conflicts = append(conflicts, at)
 				continue
 			}
-			if _, taken := now[from]; from != to && taken {
+			data, ok := back(at, before, after)
+			if !ok {
+				conflicts = append(conflicts, at)
+				continue
+			}
+			if from == to {
+				// Only edited: the edit goes, the name it has now stays.
+				writes[at] = data
+				continue
+			}
+			if _, taken := now[from]; taken {
 				conflicts = append(conflicts, from)
 				continue
 			}
-			data, ok := back(to, before, after)
-			if !ok {
-				conflicts = append(conflicts, to)
-				continue
-			}
-			if from != to {
-				writes[to] = nil
-			}
+			writes[at] = nil
 			writes[from] = data
 		}
 	}

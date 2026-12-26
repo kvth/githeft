@@ -84,3 +84,27 @@ func TestRevert(t *testing.T) {
 		t.Errorf("second undo %v %v", changed, err)
 	}
 }
+
+func TestRevertAfterRename(t *testing.T) {
+	a, _ := setup(t)
+	body := "# Recipes\n\nPancakes with secret sauce\nand syrup\nand more lines\nto keep it alike\n"
+	a.write("recipes.md", body)
+	a.commit("Recipes", "recipes.md")
+	a.write("recipes.md", strings.Replace(body, " with secret sauce", "", 1))
+	a.commit("No more secret", "recipes.md")
+	edit := a.log("")[0].Hash
+	os.Rename(filepath.Join(a.repo.Path, "recipes.md"), filepath.Join(a.repo.Path, "cooking.md"))
+	a.commit("Renamed", "recipes.md", "cooking.md")
+	a.write("cooking.md", strings.Replace(body, " with secret sauce", "", 1)+"and butter\n")
+	a.commit("Butter", "cooking.md")
+	changed, err := a.repo.Revert(edit, Signature{})
+	if err != nil || !slices.Equal(changed, []string{"cooking.md"}) {
+		t.Fatalf("revert %v %v", changed, err)
+	}
+	if got := a.read("cooking.md"); got != body+"and butter\n" {
+		t.Errorf("after undoing %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(a.repo.Path, "recipes.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old name came back: %v", err)
+	}
+}
