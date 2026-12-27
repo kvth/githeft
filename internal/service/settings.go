@@ -44,7 +44,7 @@ type exportedNotebook struct {
 	Mirrors  []config.Remote `json:"mirrors,omitempty"`
 	Author   config.Author   `json:"author"`
 	AutoSync bool            `json:"autoSync"`
-	Squash   bool            `json:"squashCommits,omitempty"`
+	Squash   *bool           `json:"squashCommits,omitempty"`
 	// The note settings below are those that applied when exporting. Unless
 	// the device kept its own, the notebook has them too; they only apply
 	// on the importing device while it has none.
@@ -212,7 +212,7 @@ func (s *Service) importNotebook(ctx context.Context, e exportedNotebook, keyIDs
 		Name:             e.Name,
 		Author:           &v1.Author{Name: e.Author.Name, Email: e.Author.Email},
 		AutoSync:         e.AutoSync,
-		SquashCommits:    e.Squash,
+		SquashCommits:    e.Squash == nil || *e.Squash,
 		SettingsOnDevice: e.SettingsOnDevice,
 		NewNoteName:      v1.NewNoteName_NEW_NOTE_NAME_TITLE,
 		DefaultFolder:    e.DefaultFolder,
@@ -324,7 +324,7 @@ func (s *Service) updateWithoutRemote(p *v1.Notebook) {
 	}
 	nb.Author = config.Author{Name: p.Author.Name, Email: p.Author.Email}
 	nb.AutoSync = p.AutoSync
-	nb.SquashCommits = p.SquashCommits
+	nb.SquashCommits = &p.SquashCommits
 	nb.SettingsOnDevice = p.SettingsOnDevice
 	nb.NewNoteName = "title"
 	if p.NewNoteName == v1.NewNoteName_NEW_NOTE_NAME_DATE_TIME {

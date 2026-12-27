@@ -65,6 +65,58 @@ class MarkdownController extends TextEditingController {
     return null;
   }
 
+  /// Words the dictionaries do not know, marked with a dotted line.
+  List<TextRange> _misspelled = const [];
+
+  List<TextRange> get misspellings => _misspelled;
+
+  void setMisspellings(List<TextRange> ranges) {
+    _misspelled = ranges;
+    notifyListeners();
+  }
+
+  /// The misspelled word at [offset] (the cursor in it or at its end), or
+  /// the one [selection] is.
+  TextRange? misspellingAt(TextSelection selection) {
+    if (!selection.isValid) return null;
+    for (final r in _misspelled) {
+      if (selection.isCollapsed
+          ? selection.start >= r.start && selection.start <= r.end
+          : selection.start == r.start && selection.end == r.end) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// Keeps the marks of broken links and misspelled words on their text
+  /// while it changes from [old] to [now], until they are looked for again:
+  /// those after the change move, those it touches go.
+  void _moveMarks(String old, String now) {
+    if (_broken.isEmpty && _misspelled.isEmpty) return;
+    final n = min(old.length, now.length);
+    var p = 0;
+    while (p < n && old.codeUnitAt(p) == now.codeUnitAt(p)) {
+      p++;
+    }
+    var s = 0;
+    while (s < n - p && old.codeUnitAt(old.length - 1 - s) == now.codeUnitAt(now.length - 1 - s)) {
+      s++;
+    }
+    final end = old.length - s, delta = now.length - old.length;
+    TextRange? move(TextRange r) {
+      if (r.end < p) return r;
+      if (r.start > end) return TextRange(start: r.start + delta, end: r.end + delta);
+      return null;
+    }
+
+    _broken = [
+      for (final b in _broken)
+        if (move(b.range) case final r?) (range: r, reason: b.reason),
+    ];
+    _misspelled = [for (final m in _misspelled) ?move(m)];
+  }
+
   /// The search matches marked, for the document map.
   List<TextRange> get highlights => _highlights;
 
@@ -298,6 +350,7 @@ class MarkdownController extends TextEditingController {
 
   @override
   set value(TextEditingValue newValue) {
+    if (newValue.text != text) _moveMarks(text, newValue.text);
     if (_folds.isEmpty) {
       super.value = newValue;
       return;
@@ -525,14 +578,25 @@ class MarkdownController extends TextEditingController {
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
     var marked = _highlights.isEmpty ? spans : _marked(spans, base);
-    if (_broken.isNotEmpty) marked = _wavy(marked, base, colors.error);
+    if (_broken.isNotEmpty) {
+      marked = _underline(marked, base, [for (final b in _broken) b.range], TextDecorationStyle.wavy, colors.error);
+    }
+    if (_misspelled.isNotEmpty) {
+      marked = _underline(marked, base, _misspelled, TextDecorationStyle.dotted, colors.error);
+    }
     return TextSpan(style: base, children: marked);
   }
 
-  /// Splits [spans] (flat, with text only) at the broken links and
-  /// underlines those with a wavy line.
-  List<InlineSpan> _wavy(List<InlineSpan> spans, TextStyle base, Color color) {
-    final ranges = [for (final b in _broken) b.range]..sort((a, b) => a.start - b.start);
+  /// Splits [spans] (flat, with text only) at [ranges] and underlines those
+  /// in [lineStyle], like broken links with a wavy line.
+  List<InlineSpan> _underline(
+    List<InlineSpan> spans,
+    TextStyle base,
+    List<TextRange> marks,
+    TextDecorationStyle lineStyle,
+    Color color,
+  ) {
+    final ranges = [...marks]..sort((a, b) => a.start - b.start);
     final out = <InlineSpan>[];
     var pos = 0, r = 0;
     for (final span in spans.cast<TextSpan>()) {
@@ -551,8 +615,9 @@ class MarkdownController extends TextEditingController {
         style: wavy
             ? (span.style ?? base).copyWith(
                 decoration: TextDecoration.underline,
-                decorationStyle: TextDecorationStyle.wavy,
+                decorationStyle: lineStyle,
                 decorationColor: color,
+                decorationThickness: lineStyle == TextDecorationStyle.dotted ? 2 : null,
               )
             : span.style,
         onEnter: span.onEnter,

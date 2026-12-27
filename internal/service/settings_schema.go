@@ -15,6 +15,7 @@ import (
 	v1 "github.com/kvth/githeft/gen/githeft/v1"
 	"github.com/kvth/githeft/internal/config"
 	"github.com/kvth/githeft/internal/notes"
+	"github.com/kvth/githeft/internal/spell"
 )
 
 type settingKind int
@@ -78,6 +79,11 @@ var settingSpecs = []settingSpec{
 		help: "What Tab inserts outside lists and tables: spaces or a tab. Like indent_style of .editorconfig."},
 	{key: "editor.indentSize", kind: kindInt, def: "4", example: "2",
 		help: "How many spaces Tab inserts, 1 to 16. Like indent_size of .editorconfig."},
+	{key: "spelling", kind: kindSection, help: "Spell checking of the notes. A note can name its own language with lang: in its front matter, as Pandoc does."},
+	{key: "spelling.check", kind: kindBool, def: "true", example: "false",
+		help: "false: the notes here are not checked, like notes of code."},
+	{key: "spelling.languages", kind: kindList, example: "[en, de]", check: checkLanguage,
+		help: "The languages the notes are written in, like en, en-GB or de-AT; a word is right when one of them knows it. Without it, the app's languages."},
 	{key: "defaultFolder", kind: kindText, example: "inbox", rootOnly: true, check: func(s string) error { _, err := cleanPath(s, true); return err },
 		help: "The folder new notes go into when they are not made in a folder."},
 	{key: "noteExtensions", kind: kindList, def: "[.md, .markdown, .txt]", example: "[.md, .txt]", rootOnly: true,
@@ -85,6 +91,13 @@ var settingSpecs = []settingSpec{
 	{key: "tags", kind: kindSection, rootOnly: true, help: "What belongs to tags rather than notes."},
 	{key: "tags.colors", kind: kindColors, rootOnly: true, example: "\n      work: blue",
 		help: "The colours of tags, by tag in lower case: red, orange, yellow, green, teal, blue, darkblue, purple, pink, brown or gray."},
+}
+
+func checkLanguage(s string) error {
+	if spell.Resolve(s) == "" {
+		return fmt.Errorf("no language with a dictionary, like en, en-GB or de-AT")
+	}
+	return nil
 }
 
 func checkFrontMatterKey(s string) error {
@@ -232,6 +245,12 @@ func checkSettingsMapping(m *yaml.Node, prefix string, root bool, out *[]*v1.Set
 				continue
 			}
 			for _, e := range v.Content {
+				if spec.check != nil {
+					if err := spec.check(e.Value); err != nil || e.Kind != yaml.ScalarNode {
+						*out = append(*out, &v1.SettingsProblem{Line: int32(e.Line), Key: key, Message: fmt.Sprintf("%q: %s", e.Value, connectMessage(err))})
+					}
+					continue
+				}
 				if _, err := cleanExtension(e.Value); err != nil || e.Kind != yaml.ScalarNode {
 					*out = append(*out, &v1.SettingsProblem{Line: int32(e.Line), Key: key, Message: fmt.Sprintf("%q is no file extension", e.Value)})
 				}

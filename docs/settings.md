@@ -91,6 +91,20 @@ local version stays, without a conflict copy.
 
 Saving only tidies a note that changed, so opening one never rewrites it.
 
+### Spelling
+
+| Key | Values | Default | |
+| --- | --- | --- | --- |
+| `spelling` | section | | How notes are spell checked. |
+| `spelling.check` | `true`, `false` | `true` | `false`: the notes here are not checked, like notes of code. |
+| `spelling.languages` | list | | The languages of the notes, like `[en, de]` or `[en-GB]`; a word is right when one of them knows it. Unset: the app's languages (Settings → Spelling). |
+
+A note names its own language with `lang:` in its front matter, as Pandoc
+does (`lang: de-AT`); that wins over the folders. Words the notebook takes
+as right are in `.githeft-words` in its root, one a line; *Add to the
+notebook's words* in the editor writes them there, and syncing keeps the
+words added on every device.
+
 ### Only in the root
 
 | Key | Values | Default | |

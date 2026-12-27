@@ -131,6 +131,21 @@ const (
 	GitheftGetBrokenLinksProcedure = "/githeft.v1.Githeft/GetBrokenLinks"
 	// GitheftListLinkTargetsProcedure is the fully-qualified name of the Githeft's ListLinkTargets RPC.
 	GitheftListLinkTargetsProcedure = "/githeft.v1.Githeft/ListLinkTargets"
+	// GitheftCheckSpellingProcedure is the fully-qualified name of the Githeft's CheckSpelling RPC.
+	GitheftCheckSpellingProcedure = "/githeft.v1.Githeft/CheckSpelling"
+	// GitheftSuggestSpellingProcedure is the fully-qualified name of the Githeft's SuggestSpelling RPC.
+	GitheftSuggestSpellingProcedure = "/githeft.v1.Githeft/SuggestSpelling"
+	// GitheftAddWordProcedure is the fully-qualified name of the Githeft's AddWord RPC.
+	GitheftAddWordProcedure = "/githeft.v1.Githeft/AddWord"
+	// GitheftListDictionariesProcedure is the fully-qualified name of the Githeft's ListDictionaries
+	// RPC.
+	GitheftListDictionariesProcedure = "/githeft.v1.Githeft/ListDictionaries"
+	// GitheftInstallDictionaryProcedure is the fully-qualified name of the Githeft's InstallDictionary
+	// RPC.
+	GitheftInstallDictionaryProcedure = "/githeft.v1.Githeft/InstallDictionary"
+	// GitheftRemoveDictionaryProcedure is the fully-qualified name of the Githeft's RemoveDictionary
+	// RPC.
+	GitheftRemoveDictionaryProcedure = "/githeft.v1.Githeft/RemoveDictionary"
 	// GitheftGetLinkPreviewProcedure is the fully-qualified name of the Githeft's GetLinkPreview RPC.
 	GitheftGetLinkPreviewProcedure = "/githeft.v1.Githeft/GetLinkPreview"
 	// GitheftTakeShareProcedure is the fully-qualified name of the Githeft's TakeShare RPC.
@@ -290,6 +305,16 @@ type GitheftClient interface {
 	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
 	// Every note and file a link can point to, to complete links.
 	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
+	// Spelling: the words of a note the dictionaries do not know, how they
+	// may be spelled, the notebook's own words (in .githeft-words, which
+	// syncs), and the dictionaries on the device: English comes with the
+	// app, others are downloaded.
+	CheckSpelling(context.Context, *connect.Request[v1.CheckSpellingRequest]) (*connect.Response[v1.CheckSpellingResponse], error)
+	SuggestSpelling(context.Context, *connect.Request[v1.SuggestSpellingRequest]) (*connect.Response[v1.SuggestSpellingResponse], error)
+	AddWord(context.Context, *connect.Request[v1.AddWordRequest]) (*connect.Response[v1.AddWordResponse], error)
+	ListDictionaries(context.Context, *connect.Request[v1.ListDictionariesRequest]) (*connect.Response[v1.ListDictionariesResponse], error)
+	InstallDictionary(context.Context, *connect.Request[v1.InstallDictionaryRequest]) (*connect.Response[v1.Dictionary], error)
+	RemoveDictionary(context.Context, *connect.Request[v1.RemoveDictionaryRequest]) (*connect.Response[v1.RemoveDictionaryResponse], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -655,6 +680,42 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
 			connect.WithClientOptions(opts...),
 		),
+		checkSpelling: connect.NewClient[v1.CheckSpellingRequest, v1.CheckSpellingResponse](
+			httpClient,
+			baseURL+GitheftCheckSpellingProcedure,
+			connect.WithSchema(githeftMethods.ByName("CheckSpelling")),
+			connect.WithClientOptions(opts...),
+		),
+		suggestSpelling: connect.NewClient[v1.SuggestSpellingRequest, v1.SuggestSpellingResponse](
+			httpClient,
+			baseURL+GitheftSuggestSpellingProcedure,
+			connect.WithSchema(githeftMethods.ByName("SuggestSpelling")),
+			connect.WithClientOptions(opts...),
+		),
+		addWord: connect.NewClient[v1.AddWordRequest, v1.AddWordResponse](
+			httpClient,
+			baseURL+GitheftAddWordProcedure,
+			connect.WithSchema(githeftMethods.ByName("AddWord")),
+			connect.WithClientOptions(opts...),
+		),
+		listDictionaries: connect.NewClient[v1.ListDictionariesRequest, v1.ListDictionariesResponse](
+			httpClient,
+			baseURL+GitheftListDictionariesProcedure,
+			connect.WithSchema(githeftMethods.ByName("ListDictionaries")),
+			connect.WithClientOptions(opts...),
+		),
+		installDictionary: connect.NewClient[v1.InstallDictionaryRequest, v1.Dictionary](
+			httpClient,
+			baseURL+GitheftInstallDictionaryProcedure,
+			connect.WithSchema(githeftMethods.ByName("InstallDictionary")),
+			connect.WithClientOptions(opts...),
+		),
+		removeDictionary: connect.NewClient[v1.RemoveDictionaryRequest, v1.RemoveDictionaryResponse](
+			httpClient,
+			baseURL+GitheftRemoveDictionaryProcedure,
+			connect.WithSchema(githeftMethods.ByName("RemoveDictionary")),
+			connect.WithClientOptions(opts...),
+		),
 		getLinkPreview: connect.NewClient[v1.GetLinkPreviewRequest, v1.LinkPreview](
 			httpClient,
 			baseURL+GitheftGetLinkPreviewProcedure,
@@ -887,6 +948,12 @@ type githeftClient struct {
 	getLinkGraph      *connect.Client[v1.GetLinkGraphRequest, v1.LinkGraph]
 	getBrokenLinks    *connect.Client[v1.GetBrokenLinksRequest, v1.GetBrokenLinksResponse]
 	listLinkTargets   *connect.Client[v1.ListLinkTargetsRequest, v1.ListLinkTargetsResponse]
+	checkSpelling     *connect.Client[v1.CheckSpellingRequest, v1.CheckSpellingResponse]
+	suggestSpelling   *connect.Client[v1.SuggestSpellingRequest, v1.SuggestSpellingResponse]
+	addWord           *connect.Client[v1.AddWordRequest, v1.AddWordResponse]
+	listDictionaries  *connect.Client[v1.ListDictionariesRequest, v1.ListDictionariesResponse]
+	installDictionary *connect.Client[v1.InstallDictionaryRequest, v1.Dictionary]
+	removeDictionary  *connect.Client[v1.RemoveDictionaryRequest, v1.RemoveDictionaryResponse]
 	getLinkPreview    *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
 	takeShare         *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
 	hostInfo          *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
@@ -1154,6 +1221,36 @@ func (c *githeftClient) ListLinkTargets(ctx context.Context, req *connect.Reques
 	return c.listLinkTargets.CallUnary(ctx, req)
 }
 
+// CheckSpelling calls githeft.v1.Githeft.CheckSpelling.
+func (c *githeftClient) CheckSpelling(ctx context.Context, req *connect.Request[v1.CheckSpellingRequest]) (*connect.Response[v1.CheckSpellingResponse], error) {
+	return c.checkSpelling.CallUnary(ctx, req)
+}
+
+// SuggestSpelling calls githeft.v1.Githeft.SuggestSpelling.
+func (c *githeftClient) SuggestSpelling(ctx context.Context, req *connect.Request[v1.SuggestSpellingRequest]) (*connect.Response[v1.SuggestSpellingResponse], error) {
+	return c.suggestSpelling.CallUnary(ctx, req)
+}
+
+// AddWord calls githeft.v1.Githeft.AddWord.
+func (c *githeftClient) AddWord(ctx context.Context, req *connect.Request[v1.AddWordRequest]) (*connect.Response[v1.AddWordResponse], error) {
+	return c.addWord.CallUnary(ctx, req)
+}
+
+// ListDictionaries calls githeft.v1.Githeft.ListDictionaries.
+func (c *githeftClient) ListDictionaries(ctx context.Context, req *connect.Request[v1.ListDictionariesRequest]) (*connect.Response[v1.ListDictionariesResponse], error) {
+	return c.listDictionaries.CallUnary(ctx, req)
+}
+
+// InstallDictionary calls githeft.v1.Githeft.InstallDictionary.
+func (c *githeftClient) InstallDictionary(ctx context.Context, req *connect.Request[v1.InstallDictionaryRequest]) (*connect.Response[v1.Dictionary], error) {
+	return c.installDictionary.CallUnary(ctx, req)
+}
+
+// RemoveDictionary calls githeft.v1.Githeft.RemoveDictionary.
+func (c *githeftClient) RemoveDictionary(ctx context.Context, req *connect.Request[v1.RemoveDictionaryRequest]) (*connect.Response[v1.RemoveDictionaryResponse], error) {
+	return c.removeDictionary.CallUnary(ctx, req)
+}
+
 // GetLinkPreview calls githeft.v1.Githeft.GetLinkPreview.
 func (c *githeftClient) GetLinkPreview(ctx context.Context, req *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {
 	return c.getLinkPreview.CallUnary(ctx, req)
@@ -1400,6 +1497,16 @@ type GitheftHandler interface {
 	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
 	// Every note and file a link can point to, to complete links.
 	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
+	// Spelling: the words of a note the dictionaries do not know, how they
+	// may be spelled, the notebook's own words (in .githeft-words, which
+	// syncs), and the dictionaries on the device: English comes with the
+	// app, others are downloaded.
+	CheckSpelling(context.Context, *connect.Request[v1.CheckSpellingRequest]) (*connect.Response[v1.CheckSpellingResponse], error)
+	SuggestSpelling(context.Context, *connect.Request[v1.SuggestSpellingRequest]) (*connect.Response[v1.SuggestSpellingResponse], error)
+	AddWord(context.Context, *connect.Request[v1.AddWordRequest]) (*connect.Response[v1.AddWordResponse], error)
+	ListDictionaries(context.Context, *connect.Request[v1.ListDictionariesRequest]) (*connect.Response[v1.ListDictionariesResponse], error)
+	InstallDictionary(context.Context, *connect.Request[v1.InstallDictionaryRequest]) (*connect.Response[v1.Dictionary], error)
+	RemoveDictionary(context.Context, *connect.Request[v1.RemoveDictionaryRequest]) (*connect.Response[v1.RemoveDictionaryResponse], error)
 	// Title, description and image of a web page, for a preview of a link in
 	// a note. Only public http(s) addresses are fetched.
 	GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error)
@@ -1761,6 +1868,42 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftCheckSpellingHandler := connect.NewUnaryHandler(
+		GitheftCheckSpellingProcedure,
+		svc.CheckSpelling,
+		connect.WithSchema(githeftMethods.ByName("CheckSpelling")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftSuggestSpellingHandler := connect.NewUnaryHandler(
+		GitheftSuggestSpellingProcedure,
+		svc.SuggestSpelling,
+		connect.WithSchema(githeftMethods.ByName("SuggestSpelling")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftAddWordHandler := connect.NewUnaryHandler(
+		GitheftAddWordProcedure,
+		svc.AddWord,
+		connect.WithSchema(githeftMethods.ByName("AddWord")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftListDictionariesHandler := connect.NewUnaryHandler(
+		GitheftListDictionariesProcedure,
+		svc.ListDictionaries,
+		connect.WithSchema(githeftMethods.ByName("ListDictionaries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftInstallDictionaryHandler := connect.NewUnaryHandler(
+		GitheftInstallDictionaryProcedure,
+		svc.InstallDictionary,
+		connect.WithSchema(githeftMethods.ByName("InstallDictionary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	githeftRemoveDictionaryHandler := connect.NewUnaryHandler(
+		GitheftRemoveDictionaryProcedure,
+		svc.RemoveDictionary,
+		connect.WithSchema(githeftMethods.ByName("RemoveDictionary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftGetLinkPreviewHandler := connect.NewUnaryHandler(
 		GitheftGetLinkPreviewProcedure,
 		svc.GetLinkPreview,
@@ -2037,6 +2180,18 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetBrokenLinksHandler.ServeHTTP(w, r)
 		case GitheftListLinkTargetsProcedure:
 			githeftListLinkTargetsHandler.ServeHTTP(w, r)
+		case GitheftCheckSpellingProcedure:
+			githeftCheckSpellingHandler.ServeHTTP(w, r)
+		case GitheftSuggestSpellingProcedure:
+			githeftSuggestSpellingHandler.ServeHTTP(w, r)
+		case GitheftAddWordProcedure:
+			githeftAddWordHandler.ServeHTTP(w, r)
+		case GitheftListDictionariesProcedure:
+			githeftListDictionariesHandler.ServeHTTP(w, r)
+		case GitheftInstallDictionaryProcedure:
+			githeftInstallDictionaryHandler.ServeHTTP(w, r)
+		case GitheftRemoveDictionaryProcedure:
+			githeftRemoveDictionaryHandler.ServeHTTP(w, r)
 		case GitheftGetLinkPreviewProcedure:
 			githeftGetLinkPreviewHandler.ServeHTTP(w, r)
 		case GitheftTakeShareProcedure:
@@ -2292,6 +2447,30 @@ func (UnimplementedGitheftHandler) GetBrokenLinks(context.Context, *connect.Requ
 
 func (UnimplementedGitheftHandler) ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListLinkTargets is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) CheckSpelling(context.Context, *connect.Request[v1.CheckSpellingRequest]) (*connect.Response[v1.CheckSpellingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.CheckSpelling is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) SuggestSpelling(context.Context, *connect.Request[v1.SuggestSpellingRequest]) (*connect.Response[v1.SuggestSpellingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.SuggestSpelling is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) AddWord(context.Context, *connect.Request[v1.AddWordRequest]) (*connect.Response[v1.AddWordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.AddWord is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) ListDictionaries(context.Context, *connect.Request[v1.ListDictionariesRequest]) (*connect.Response[v1.ListDictionariesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListDictionaries is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) InstallDictionary(context.Context, *connect.Request[v1.InstallDictionaryRequest]) (*connect.Response[v1.Dictionary], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.InstallDictionary is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RemoveDictionary(context.Context, *connect.Request[v1.RemoveDictionaryRequest]) (*connect.Response[v1.RemoveDictionaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RemoveDictionary is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) GetLinkPreview(context.Context, *connect.Request[v1.GetLinkPreviewRequest]) (*connect.Response[v1.LinkPreview], error) {

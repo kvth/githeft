@@ -8,6 +8,7 @@ import '../widgets/remote_form.dart' show ImportKeyDialog, newSshKeyName, sshKey
 import '../widgets/settings_transfer.dart';
 import 'notebook_settings_screen.dart';
 import 'setup_screen.dart' show AuthorFields, SetupScreen;
+import 'spelling_screen.dart';
 
 /// Settings of the app rather than of one notebook: how it looks and
 /// edits, syncing while it is closed, the author new notebooks start with,
@@ -240,6 +241,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             'The number of words below the text while writing; the editor\'s menu has more counts',
             state.wordCount,
             state.setWordCount,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Spelling'),
+            subtitle: Text(state.spellCheck ? 'Languages, dictionaries and the notebook\'s words' : 'Not checked'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SpellingScreen())),
           ),
           toggle(
             'Scroll the preview with the text',

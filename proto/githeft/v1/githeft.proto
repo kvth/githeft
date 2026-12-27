@@ -108,6 +108,17 @@ service Githeft {
   rpc GetBrokenLinks(GetBrokenLinksRequest) returns (GetBrokenLinksResponse);
   // Every note and file a link can point to, to complete links.
   rpc ListLinkTargets(ListLinkTargetsRequest) returns (ListLinkTargetsResponse);
+
+  // Spelling: the words of a note the dictionaries do not know, how they
+  // may be spelled, the notebook's own words (in .githeft-words, which
+  // syncs), and the dictionaries on the device: English comes with the
+  // app, others are downloaded.
+  rpc CheckSpelling(CheckSpellingRequest) returns (CheckSpellingResponse);
+  rpc SuggestSpelling(SuggestSpellingRequest) returns (SuggestSpellingResponse);
+  rpc AddWord(AddWordRequest) returns (AddWordResponse);
+  rpc ListDictionaries(ListDictionariesRequest) returns (ListDictionariesResponse);
+  rpc InstallDictionary(InstallDictionaryRequest) returns (Dictionary);
+  rpc RemoveDictionary(RemoveDictionaryRequest) returns (RemoveDictionaryResponse);
   // Title, description and image of a web page, for a preview of a link in
   // a note. Only public http(s) addresses are fetched.
   rpc GetLinkPreview(GetLinkPreviewRequest) returns (LinkPreview);
@@ -255,7 +266,7 @@ message Notebook {
   bool has_shared_settings = 15;
   // Before pushing, a sync makes the commits saved here since the last
   // sync one commit (up to the last merge), so the history shows one
-  // change per sync rather than one per save.
+  // change per sync rather than one per save. On unless switched off.
   bool squash_commits = 17;
 }
 
@@ -872,6 +883,91 @@ message ListLinkTargetsResponse {
   // Sorted by path.
   repeated LinkTarget targets = 1;
 }
+
+message CheckSpellingRequest {
+  string notebook_id = 1;
+  // The note, for its language (lang: in its front matter) and its
+  // folders' spelling settings; it need not exist yet.
+  string path = 2;
+  // What to check, as the editor has it: the note with or without its
+  // front matter.
+  string text = 3;
+  // The languages when neither the note nor its folders name any, like
+  // en-US or de; empty for English.
+  repeated string languages = 4;
+}
+
+message Misspelling {
+  // Where the word is in the text, in UTF-16 code units.
+  int32 start = 1;
+  int32 end = 2;
+  string word = 3;
+}
+
+message CheckSpellingResponse {
+  repeated Misspelling words = 1;
+  // The dictionaries the text was checked with, and the languages asked
+  // for that have none on the device (dictionary codes, or the language as
+  // written when there is no dictionary for it at all).
+  repeated string languages = 2;
+  repeated string missing = 3;
+  // Spelling is switched off for the note's folder (spelling.check: false).
+  bool off = 4;
+}
+
+message SuggestSpellingRequest {
+  string notebook_id = 1;
+  string path = 2;
+  string word = 3;
+  repeated string languages = 4;
+  // The note's text, for its language when it has front matter.
+  string text = 5;
+}
+
+message SuggestSpellingResponse {
+  // The likeliest first.
+  repeated string suggestions = 1;
+}
+
+message AddWordRequest {
+  string notebook_id = 1;
+  string word = 2;
+  // Takes the word out again.
+  bool remove = 3;
+}
+
+message AddWordResponse {
+  // The notebook's own words now.
+  repeated string words = 1;
+}
+
+message ListDictionariesRequest {}
+
+message Dictionary {
+  // Like de-AT; spell.Resolve finds it for a language.
+  string code = 1;
+  string name = 2;
+  bool installed = 3;
+  // Comes with the app and cannot be removed.
+  bool bundled = 4;
+  // Bytes on the device.
+  int64 size = 5;
+}
+
+message ListDictionariesResponse {
+  // The installed ones first.
+  repeated Dictionary dictionaries = 1;
+}
+
+message InstallDictionaryRequest {
+  string code = 1;
+}
+
+message RemoveDictionaryRequest {
+  string code = 1;
+}
+
+message RemoveDictionaryResponse {}
 
 message GetLinkGraphRequest {
   string notebook_id = 1;

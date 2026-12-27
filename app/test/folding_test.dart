@@ -131,6 +131,18 @@ void main() {
     }
   });
 
+  test('marks of misspelled words move with the text and go when it changes', () {
+    final c = MarkdownController(text: 'The teh and wrod.');
+    c.setMisspellings(const [TextRange(start: 4, end: 7), TextRange(start: 12, end: 16)]);
+    expect(c.misspellingAt(const TextSelection.collapsed(offset: 5)), const TextRange(start: 4, end: 7));
+    expect(c.misspellingAt(const TextSelection(baseOffset: 12, extentOffset: 16)), const TextRange(start: 12, end: 16));
+    expect(c.misspellingAt(const TextSelection.collapsed(offset: 9)), isNull);
+    c.value = const TextEditingValue(text: 'So The teh and wrod.');
+    expect(c.misspellings, const [TextRange(start: 7, end: 10), TextRange(start: 15, end: 19)]);
+    c.value = const TextEditingValue(text: 'So The the and wrod.');
+    expect(c.misspellings, const [TextRange(start: 15, end: 19)]);
+  });
+
   test('counts words and characters', () {
     final count = TextCount.of(
       '---\ntags: [a]\n---\nHello, world! It\'s a well-known 日本語 text.\n\nSecond paragraph.\n',

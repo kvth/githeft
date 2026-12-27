@@ -153,3 +153,26 @@ func TestSquash(t *testing.T) {
 		t.Errorf("head %s, want %s: %v", a.repo.HeadHash(), head, subjects(a.log("")[:3]))
 	}
 }
+
+func TestMergeWords(t *testing.T) {
+	got := MergeWords("a\nb\nc\n", "a\nc\nd\n", "a\nb\nc\ne\n")
+	if got != "a\nc\nd\ne\n" {
+		t.Errorf("merged %q", got)
+	}
+	a, b := setup(t)
+	a.write(WordsFile, "Githeft\n")
+	a.commit("words", WordsFile)
+	a.sync()
+	b.sync()
+	a.write(WordsFile, "Githeft\nObsidian\n")
+	a.commit("words", WordsFile)
+	b.write(WordsFile, "Githeft\nHunspell\n")
+	b.commit("words", WordsFile)
+	a.sync()
+	if res := b.sync(); len(res.Conflicts) != 0 {
+		t.Errorf("conflicts %v", res.Conflicts)
+	}
+	if got := b.read(WordsFile); got != "Githeft\nHunspell\nObsidian\n" {
+		t.Errorf("words %q", got)
+	}
+}

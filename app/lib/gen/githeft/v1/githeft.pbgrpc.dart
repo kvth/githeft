@@ -412,6 +412,52 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listLinkTargets, request, options: options);
   }
 
+  /// Spelling: the words of a note the dictionaries do not know, how they
+  /// may be spelled, the notebook's own words (in .githeft-words, which
+  /// syncs), and the dictionaries on the device: English comes with the
+  /// app, others are downloaded.
+  $grpc.ResponseFuture<$0.CheckSpellingResponse> checkSpelling(
+    $0.CheckSpellingRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$checkSpelling, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SuggestSpellingResponse> suggestSpelling(
+    $0.SuggestSpellingRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$suggestSpelling, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.AddWordResponse> addWord(
+    $0.AddWordRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$addWord, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListDictionariesResponse> listDictionaries(
+    $0.ListDictionariesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listDictionaries, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Dictionary> installDictionary(
+    $0.InstallDictionaryRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$installDictionary, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RemoveDictionaryResponse> removeDictionary(
+    $0.RemoveDictionaryRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$removeDictionary, request, options: options);
+  }
+
   /// Title, description and image of a web page, for a preview of a link in
   /// a note. Only public http(s) addresses are fetched.
   $grpc.ResponseFuture<$0.LinkPreview> getLinkPreview(
@@ -897,6 +943,36 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ListLinkTargets',
           ($0.ListLinkTargetsRequest value) => value.writeToBuffer(),
           $0.ListLinkTargetsResponse.fromBuffer);
+  static final _$checkSpelling =
+      $grpc.ClientMethod<$0.CheckSpellingRequest, $0.CheckSpellingResponse>(
+          '/githeft.v1.Githeft/CheckSpelling',
+          ($0.CheckSpellingRequest value) => value.writeToBuffer(),
+          $0.CheckSpellingResponse.fromBuffer);
+  static final _$suggestSpelling =
+      $grpc.ClientMethod<$0.SuggestSpellingRequest, $0.SuggestSpellingResponse>(
+          '/githeft.v1.Githeft/SuggestSpelling',
+          ($0.SuggestSpellingRequest value) => value.writeToBuffer(),
+          $0.SuggestSpellingResponse.fromBuffer);
+  static final _$addWord =
+      $grpc.ClientMethod<$0.AddWordRequest, $0.AddWordResponse>(
+          '/githeft.v1.Githeft/AddWord',
+          ($0.AddWordRequest value) => value.writeToBuffer(),
+          $0.AddWordResponse.fromBuffer);
+  static final _$listDictionaries = $grpc.ClientMethod<
+          $0.ListDictionariesRequest, $0.ListDictionariesResponse>(
+      '/githeft.v1.Githeft/ListDictionaries',
+      ($0.ListDictionariesRequest value) => value.writeToBuffer(),
+      $0.ListDictionariesResponse.fromBuffer);
+  static final _$installDictionary =
+      $grpc.ClientMethod<$0.InstallDictionaryRequest, $0.Dictionary>(
+          '/githeft.v1.Githeft/InstallDictionary',
+          ($0.InstallDictionaryRequest value) => value.writeToBuffer(),
+          $0.Dictionary.fromBuffer);
+  static final _$removeDictionary = $grpc.ClientMethod<
+          $0.RemoveDictionaryRequest, $0.RemoveDictionaryResponse>(
+      '/githeft.v1.Githeft/RemoveDictionary',
+      ($0.RemoveDictionaryRequest value) => value.writeToBuffer(),
+      $0.RemoveDictionaryResponse.fromBuffer);
   static final _$getLinkPreview =
       $grpc.ClientMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
           '/githeft.v1.Githeft/GetLinkPreview',
@@ -1433,6 +1509,57 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.ListLinkTargetsRequest.fromBuffer(value),
         ($0.ListLinkTargetsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CheckSpellingRequest, $0.CheckSpellingResponse>(
+            'CheckSpelling',
+            checkSpelling_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CheckSpellingRequest.fromBuffer(value),
+            ($0.CheckSpellingResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SuggestSpellingRequest,
+            $0.SuggestSpellingResponse>(
+        'SuggestSpelling',
+        suggestSpelling_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SuggestSpellingRequest.fromBuffer(value),
+        ($0.SuggestSpellingResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.AddWordRequest, $0.AddWordResponse>(
+        'AddWord',
+        addWord_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.AddWordRequest.fromBuffer(value),
+        ($0.AddWordResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListDictionariesRequest,
+            $0.ListDictionariesResponse>(
+        'ListDictionaries',
+        listDictionaries_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListDictionariesRequest.fromBuffer(value),
+        ($0.ListDictionariesResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.InstallDictionaryRequest, $0.Dictionary>(
+        'InstallDictionary',
+        installDictionary_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.InstallDictionaryRequest.fromBuffer(value),
+        ($0.Dictionary value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RemoveDictionaryRequest,
+            $0.RemoveDictionaryResponse>(
+        'RemoveDictionary',
+        removeDictionary_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RemoveDictionaryRequest.fromBuffer(value),
+        ($0.RemoveDictionaryResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.GetLinkPreviewRequest, $0.LinkPreview>(
         'GetLinkPreview',
         getLinkPreview_Pre,
@@ -2074,6 +2201,58 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListLinkTargetsResponse> listLinkTargets(
       $grpc.ServiceCall call, $0.ListLinkTargetsRequest request);
+
+  $async.Future<$0.CheckSpellingResponse> checkSpelling_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.CheckSpellingRequest> $request) async {
+    return checkSpelling($call, await $request);
+  }
+
+  $async.Future<$0.CheckSpellingResponse> checkSpelling(
+      $grpc.ServiceCall call, $0.CheckSpellingRequest request);
+
+  $async.Future<$0.SuggestSpellingResponse> suggestSpelling_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SuggestSpellingRequest> $request) async {
+    return suggestSpelling($call, await $request);
+  }
+
+  $async.Future<$0.SuggestSpellingResponse> suggestSpelling(
+      $grpc.ServiceCall call, $0.SuggestSpellingRequest request);
+
+  $async.Future<$0.AddWordResponse> addWord_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.AddWordRequest> $request) async {
+    return addWord($call, await $request);
+  }
+
+  $async.Future<$0.AddWordResponse> addWord(
+      $grpc.ServiceCall call, $0.AddWordRequest request);
+
+  $async.Future<$0.ListDictionariesResponse> listDictionaries_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListDictionariesRequest> $request) async {
+    return listDictionaries($call, await $request);
+  }
+
+  $async.Future<$0.ListDictionariesResponse> listDictionaries(
+      $grpc.ServiceCall call, $0.ListDictionariesRequest request);
+
+  $async.Future<$0.Dictionary> installDictionary_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.InstallDictionaryRequest> $request) async {
+    return installDictionary($call, await $request);
+  }
+
+  $async.Future<$0.Dictionary> installDictionary(
+      $grpc.ServiceCall call, $0.InstallDictionaryRequest request);
+
+  $async.Future<$0.RemoveDictionaryResponse> removeDictionary_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RemoveDictionaryRequest> $request) async {
+    return removeDictionary($call, await $request);
+  }
+
+  $async.Future<$0.RemoveDictionaryResponse> removeDictionary(
+      $grpc.ServiceCall call, $0.RemoveDictionaryRequest request);
 
   $async.Future<$0.LinkPreview> getLinkPreview_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetLinkPreviewRequest> $request) async {

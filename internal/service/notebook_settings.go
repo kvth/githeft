@@ -68,6 +68,13 @@ type settingsKeys struct {
 	TitleFrom   *string         `yaml:"titleFrom"`
 	FrontMatter frontMatterKeys `yaml:"frontMatter"`
 	Editor      editorKeys      `yaml:"editor"`
+	Spelling    spellingKeys    `yaml:"spelling"`
+}
+
+// spellingKeys are how notes are spell checked.
+type spellingKeys struct {
+	Check     *bool    `yaml:"check"`
+	Languages []string `yaml:"languages"`
 }
 
 type frontMatterKeys struct {

@@ -482,7 +482,7 @@ class Notebook extends $pb.GeneratedMessage {
 
   /// Before pushing, a sync makes the commits saved here since the last
   /// sync one commit (up to the last merge), so the history shows one
-  /// change per sync rather than one per save.
+  /// change per sync rather than one per save. On unless switched off.
   @$pb.TagNumber(17)
   $core.bool get squashCommits => $_getBF(16);
   @$pb.TagNumber(17)
@@ -5881,6 +5881,922 @@ class ListLinkTargetsResponse extends $pb.GeneratedMessage {
   /// Sorted by path.
   @$pb.TagNumber(1)
   $pb.PbList<LinkTarget> get targets => $_getList(0);
+}
+
+class CheckSpellingRequest extends $pb.GeneratedMessage {
+  factory CheckSpellingRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? text,
+    $core.Iterable<$core.String>? languages,
+  }) {
+    final result = CheckSpellingRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (text != null) result.text = text;
+    if (languages != null) result.languages.addAll(languages);
+    return result;
+  }
+
+  CheckSpellingRequest._();
+
+  factory CheckSpellingRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSpellingRequest()..mergeFromBuffer(data, registry);
+  factory CheckSpellingRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSpellingRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckSpellingRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CheckSpellingRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..pPS(4, _omitFieldNames ? '' : 'languages')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSpellingRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSpellingRequest copyWith(void Function(CheckSpellingRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckSpellingRequest))
+          as CheckSpellingRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CheckSpellingRequest() / CheckSpellingRequest.new instead')
+  static CheckSpellingRequest create() => CheckSpellingRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckSpellingRequest._();
+  @$core.override
+  CheckSpellingRequest createEmptyInstance() => CheckSpellingRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckSpellingRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckSpellingRequest>(
+          CheckSpellingRequest.$_createMessage);
+  static CheckSpellingRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// The note, for its language (lang: in its front matter) and its
+  /// folders' spelling settings; it need not exist yet.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// What to check, as the editor has it: the note with or without its
+  /// front matter.
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  /// The languages when neither the note nor its folders name any, like
+  /// en-US or de; empty for English.
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get languages => $_getList(3);
+}
+
+class Misspelling extends $pb.GeneratedMessage {
+  factory Misspelling({
+    $core.int? start,
+    $core.int? end,
+    $core.String? word,
+  }) {
+    final result = Misspelling._();
+    if (start != null) result.start = start;
+    if (end != null) result.end = end;
+    if (word != null) result.word = word;
+    return result;
+  }
+
+  Misspelling._();
+
+  factory Misspelling.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Misspelling()..mergeFromBuffer(data, registry);
+  factory Misspelling.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Misspelling()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Misspelling',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: Misspelling.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'start')
+    ..aI(2, _omitFieldNames ? '' : 'end')
+    ..aOS(3, _omitFieldNames ? '' : 'word')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Misspelling clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Misspelling copyWith(void Function(Misspelling) updates) =>
+      super.copyWith((message) => updates(message as Misspelling))
+          as Misspelling;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Misspelling() / Misspelling.new instead')
+  static Misspelling create() => Misspelling._();
+  static $pb.GeneratedMessage $_createMessage() => Misspelling._();
+  @$core.override
+  Misspelling createEmptyInstance() => Misspelling._();
+  @$core.pragma('dart2js:noInline')
+  static Misspelling getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<Misspelling>(
+          Misspelling.$_createMessage);
+  static Misspelling? _defaultInstance;
+
+  /// Where the word is in the text, in UTF-16 code units.
+  @$pb.TagNumber(1)
+  $core.int get start => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set start($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStart() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStart() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get end => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set end($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEnd() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEnd() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get word => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set word($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWord() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWord() => $_clearField(3);
+}
+
+class CheckSpellingResponse extends $pb.GeneratedMessage {
+  factory CheckSpellingResponse({
+    $core.Iterable<Misspelling>? words,
+    $core.Iterable<$core.String>? languages,
+    $core.Iterable<$core.String>? missing,
+    $core.bool? off,
+  }) {
+    final result = CheckSpellingResponse._();
+    if (words != null) result.words.addAll(words);
+    if (languages != null) result.languages.addAll(languages);
+    if (missing != null) result.missing.addAll(missing);
+    if (off != null) result.off = off;
+    return result;
+  }
+
+  CheckSpellingResponse._();
+
+  factory CheckSpellingResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSpellingResponse()..mergeFromBuffer(data, registry);
+  factory CheckSpellingResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckSpellingResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckSpellingResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: CheckSpellingResponse.$_createMessage)
+    ..pPM<Misspelling>(1, _omitFieldNames ? '' : 'words',
+        subBuilder: Misspelling.$_createMessage)
+    ..pPS(2, _omitFieldNames ? '' : 'languages')
+    ..pPS(3, _omitFieldNames ? '' : 'missing')
+    ..aOB(4, _omitFieldNames ? '' : 'off')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSpellingResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckSpellingResponse copyWith(
+          void Function(CheckSpellingResponse) updates) =>
+      super.copyWith((message) => updates(message as CheckSpellingResponse))
+          as CheckSpellingResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CheckSpellingResponse() / CheckSpellingResponse.new instead')
+  static CheckSpellingResponse create() => CheckSpellingResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CheckSpellingResponse._();
+  @$core.override
+  CheckSpellingResponse createEmptyInstance() => CheckSpellingResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CheckSpellingResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckSpellingResponse>(
+          CheckSpellingResponse.$_createMessage);
+  static CheckSpellingResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Misspelling> get words => $_getList(0);
+
+  /// The dictionaries the text was checked with, and the languages asked
+  /// for that have none on the device (dictionary codes, or the language as
+  /// written when there is no dictionary for it at all).
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get languages => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get missing => $_getList(2);
+
+  /// Spelling is switched off for the note's folder (spelling.check: false).
+  @$pb.TagNumber(4)
+  $core.bool get off => $_getBF(3);
+  @$pb.TagNumber(4)
+  set off($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOff() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOff() => $_clearField(4);
+}
+
+class SuggestSpellingRequest extends $pb.GeneratedMessage {
+  factory SuggestSpellingRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? word,
+    $core.Iterable<$core.String>? languages,
+    $core.String? text,
+  }) {
+    final result = SuggestSpellingRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (word != null) result.word = word;
+    if (languages != null) result.languages.addAll(languages);
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  SuggestSpellingRequest._();
+
+  factory SuggestSpellingRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SuggestSpellingRequest()..mergeFromBuffer(data, registry);
+  factory SuggestSpellingRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SuggestSpellingRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SuggestSpellingRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SuggestSpellingRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'word')
+    ..pPS(4, _omitFieldNames ? '' : 'languages')
+    ..aOS(5, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SuggestSpellingRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SuggestSpellingRequest copyWith(
+          void Function(SuggestSpellingRequest) updates) =>
+      super.copyWith((message) => updates(message as SuggestSpellingRequest))
+          as SuggestSpellingRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SuggestSpellingRequest() / SuggestSpellingRequest.new instead')
+  static SuggestSpellingRequest create() => SuggestSpellingRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SuggestSpellingRequest._();
+  @$core.override
+  SuggestSpellingRequest createEmptyInstance() => SuggestSpellingRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SuggestSpellingRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SuggestSpellingRequest>(
+          SuggestSpellingRequest.$_createMessage);
+  static SuggestSpellingRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get word => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set word($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWord() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWord() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get languages => $_getList(3);
+
+  /// The note's text, for its language when it has front matter.
+  @$pb.TagNumber(5)
+  $core.String get text => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set text($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearText() => $_clearField(5);
+}
+
+class SuggestSpellingResponse extends $pb.GeneratedMessage {
+  factory SuggestSpellingResponse({
+    $core.Iterable<$core.String>? suggestions,
+  }) {
+    final result = SuggestSpellingResponse._();
+    if (suggestions != null) result.suggestions.addAll(suggestions);
+    return result;
+  }
+
+  SuggestSpellingResponse._();
+
+  factory SuggestSpellingResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SuggestSpellingResponse()..mergeFromBuffer(data, registry);
+  factory SuggestSpellingResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SuggestSpellingResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SuggestSpellingResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: SuggestSpellingResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'suggestions')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SuggestSpellingResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SuggestSpellingResponse copyWith(
+          void Function(SuggestSpellingResponse) updates) =>
+      super.copyWith((message) => updates(message as SuggestSpellingResponse))
+          as SuggestSpellingResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SuggestSpellingResponse() / SuggestSpellingResponse.new instead')
+  static SuggestSpellingResponse create() => SuggestSpellingResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SuggestSpellingResponse._();
+  @$core.override
+  SuggestSpellingResponse createEmptyInstance() => SuggestSpellingResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SuggestSpellingResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SuggestSpellingResponse>(
+          SuggestSpellingResponse.$_createMessage);
+  static SuggestSpellingResponse? _defaultInstance;
+
+  /// The likeliest first.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get suggestions => $_getList(0);
+}
+
+class AddWordRequest extends $pb.GeneratedMessage {
+  factory AddWordRequest({
+    $core.String? notebookId,
+    $core.String? word,
+    $core.bool? remove,
+  }) {
+    final result = AddWordRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (word != null) result.word = word;
+    if (remove != null) result.remove = remove;
+    return result;
+  }
+
+  AddWordRequest._();
+
+  factory AddWordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddWordRequest()..mergeFromBuffer(data, registry);
+  factory AddWordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddWordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddWordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: AddWordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'word')
+    ..aOB(3, _omitFieldNames ? '' : 'remove')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddWordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddWordRequest copyWith(void Function(AddWordRequest) updates) =>
+      super.copyWith((message) => updates(message as AddWordRequest))
+          as AddWordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AddWordRequest() / AddWordRequest.new instead')
+  static AddWordRequest create() => AddWordRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AddWordRequest._();
+  @$core.override
+  AddWordRequest createEmptyInstance() => AddWordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AddWordRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AddWordRequest>(
+          AddWordRequest.$_createMessage);
+  static AddWordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get word => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set word($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWord() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWord() => $_clearField(2);
+
+  /// Takes the word out again.
+  @$pb.TagNumber(3)
+  $core.bool get remove => $_getBF(2);
+  @$pb.TagNumber(3)
+  set remove($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemove() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemove() => $_clearField(3);
+}
+
+class AddWordResponse extends $pb.GeneratedMessage {
+  factory AddWordResponse({
+    $core.Iterable<$core.String>? words,
+  }) {
+    final result = AddWordResponse._();
+    if (words != null) result.words.addAll(words);
+    return result;
+  }
+
+  AddWordResponse._();
+
+  factory AddWordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddWordResponse()..mergeFromBuffer(data, registry);
+  factory AddWordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddWordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddWordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: AddWordResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'words')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddWordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddWordResponse copyWith(void Function(AddWordResponse) updates) =>
+      super.copyWith((message) => updates(message as AddWordResponse))
+          as AddWordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AddWordResponse() / AddWordResponse.new instead')
+  static AddWordResponse create() => AddWordResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AddWordResponse._();
+  @$core.override
+  AddWordResponse createEmptyInstance() => AddWordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AddWordResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AddWordResponse>(
+          AddWordResponse.$_createMessage);
+  static AddWordResponse? _defaultInstance;
+
+  /// The notebook's own words now.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get words => $_getList(0);
+}
+
+class ListDictionariesRequest extends $pb.GeneratedMessage {
+  factory ListDictionariesRequest() => ListDictionariesRequest._();
+
+  ListDictionariesRequest._();
+
+  factory ListDictionariesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListDictionariesRequest()..mergeFromBuffer(data, registry);
+  factory ListDictionariesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListDictionariesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListDictionariesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListDictionariesRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListDictionariesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListDictionariesRequest copyWith(
+          void Function(ListDictionariesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListDictionariesRequest))
+          as ListDictionariesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListDictionariesRequest() / ListDictionariesRequest.new instead')
+  static ListDictionariesRequest create() => ListDictionariesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListDictionariesRequest._();
+  @$core.override
+  ListDictionariesRequest createEmptyInstance() => ListDictionariesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListDictionariesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListDictionariesRequest>(
+          ListDictionariesRequest.$_createMessage);
+  static ListDictionariesRequest? _defaultInstance;
+}
+
+class Dictionary extends $pb.GeneratedMessage {
+  factory Dictionary({
+    $core.String? code,
+    $core.String? name,
+    $core.bool? installed,
+    $core.bool? bundled,
+    $fixnum.Int64? size,
+  }) {
+    final result = Dictionary._();
+    if (code != null) result.code = code;
+    if (name != null) result.name = name;
+    if (installed != null) result.installed = installed;
+    if (bundled != null) result.bundled = bundled;
+    if (size != null) result.size = size;
+    return result;
+  }
+
+  Dictionary._();
+
+  factory Dictionary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Dictionary()..mergeFromBuffer(data, registry);
+  factory Dictionary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Dictionary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Dictionary',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: Dictionary.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOB(3, _omitFieldNames ? '' : 'installed')
+    ..aOB(4, _omitFieldNames ? '' : 'bundled')
+    ..aInt64(5, _omitFieldNames ? '' : 'size')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Dictionary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Dictionary copyWith(void Function(Dictionary) updates) =>
+      super.copyWith((message) => updates(message as Dictionary)) as Dictionary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Dictionary() / Dictionary.new instead')
+  static Dictionary create() => Dictionary._();
+  static $pb.GeneratedMessage $_createMessage() => Dictionary._();
+  @$core.override
+  Dictionary createEmptyInstance() => Dictionary._();
+  @$core.pragma('dart2js:noInline')
+  static Dictionary getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Dictionary>(Dictionary.$_createMessage);
+  static Dictionary? _defaultInstance;
+
+  /// Like de-AT; spell.Resolve finds it for a language.
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get installed => $_getBF(2);
+  @$pb.TagNumber(3)
+  set installed($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasInstalled() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearInstalled() => $_clearField(3);
+
+  /// Comes with the app and cannot be removed.
+  @$pb.TagNumber(4)
+  $core.bool get bundled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set bundled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBundled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBundled() => $_clearField(4);
+
+  /// Bytes on the device.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get size => $_getI64(4);
+  @$pb.TagNumber(5)
+  set size($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSize() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSize() => $_clearField(5);
+}
+
+class ListDictionariesResponse extends $pb.GeneratedMessage {
+  factory ListDictionariesResponse({
+    $core.Iterable<Dictionary>? dictionaries,
+  }) {
+    final result = ListDictionariesResponse._();
+    if (dictionaries != null) result.dictionaries.addAll(dictionaries);
+    return result;
+  }
+
+  ListDictionariesResponse._();
+
+  factory ListDictionariesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListDictionariesResponse()..mergeFromBuffer(data, registry);
+  factory ListDictionariesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListDictionariesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListDictionariesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: ListDictionariesResponse.$_createMessage)
+    ..pPM<Dictionary>(1, _omitFieldNames ? '' : 'dictionaries',
+        subBuilder: Dictionary.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListDictionariesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListDictionariesResponse copyWith(
+          void Function(ListDictionariesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListDictionariesResponse))
+          as ListDictionariesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListDictionariesResponse() / ListDictionariesResponse.new instead')
+  static ListDictionariesResponse create() => ListDictionariesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListDictionariesResponse._();
+  @$core.override
+  ListDictionariesResponse createEmptyInstance() =>
+      ListDictionariesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListDictionariesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListDictionariesResponse>(
+          ListDictionariesResponse.$_createMessage);
+  static ListDictionariesResponse? _defaultInstance;
+
+  /// The installed ones first.
+  @$pb.TagNumber(1)
+  $pb.PbList<Dictionary> get dictionaries => $_getList(0);
+}
+
+class InstallDictionaryRequest extends $pb.GeneratedMessage {
+  factory InstallDictionaryRequest({
+    $core.String? code,
+  }) {
+    final result = InstallDictionaryRequest._();
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  InstallDictionaryRequest._();
+
+  factory InstallDictionaryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallDictionaryRequest()..mergeFromBuffer(data, registry);
+  factory InstallDictionaryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallDictionaryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InstallDictionaryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: InstallDictionaryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallDictionaryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallDictionaryRequest copyWith(
+          void Function(InstallDictionaryRequest) updates) =>
+      super.copyWith((message) => updates(message as InstallDictionaryRequest))
+          as InstallDictionaryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use InstallDictionaryRequest() / InstallDictionaryRequest.new instead')
+  static InstallDictionaryRequest create() => InstallDictionaryRequest._();
+  static $pb.GeneratedMessage $_createMessage() => InstallDictionaryRequest._();
+  @$core.override
+  InstallDictionaryRequest createEmptyInstance() =>
+      InstallDictionaryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static InstallDictionaryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<InstallDictionaryRequest>(
+          InstallDictionaryRequest.$_createMessage);
+  static InstallDictionaryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+}
+
+class RemoveDictionaryRequest extends $pb.GeneratedMessage {
+  factory RemoveDictionaryRequest({
+    $core.String? code,
+  }) {
+    final result = RemoveDictionaryRequest._();
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  RemoveDictionaryRequest._();
+
+  factory RemoveDictionaryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveDictionaryRequest()..mergeFromBuffer(data, registry);
+  factory RemoveDictionaryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveDictionaryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveDictionaryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RemoveDictionaryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveDictionaryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveDictionaryRequest copyWith(
+          void Function(RemoveDictionaryRequest) updates) =>
+      super.copyWith((message) => updates(message as RemoveDictionaryRequest))
+          as RemoveDictionaryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveDictionaryRequest() / RemoveDictionaryRequest.new instead')
+  static RemoveDictionaryRequest create() => RemoveDictionaryRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RemoveDictionaryRequest._();
+  @$core.override
+  RemoveDictionaryRequest createEmptyInstance() => RemoveDictionaryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveDictionaryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveDictionaryRequest>(
+          RemoveDictionaryRequest.$_createMessage);
+  static RemoveDictionaryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+}
+
+class RemoveDictionaryResponse extends $pb.GeneratedMessage {
+  factory RemoveDictionaryResponse() => RemoveDictionaryResponse._();
+
+  RemoveDictionaryResponse._();
+
+  factory RemoveDictionaryResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveDictionaryResponse()..mergeFromBuffer(data, registry);
+  factory RemoveDictionaryResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveDictionaryResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveDictionaryResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RemoveDictionaryResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveDictionaryResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveDictionaryResponse copyWith(
+          void Function(RemoveDictionaryResponse) updates) =>
+      super.copyWith((message) => updates(message as RemoveDictionaryResponse))
+          as RemoveDictionaryResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveDictionaryResponse() / RemoveDictionaryResponse.new instead')
+  static RemoveDictionaryResponse create() => RemoveDictionaryResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RemoveDictionaryResponse._();
+  @$core.override
+  RemoveDictionaryResponse createEmptyInstance() =>
+      RemoveDictionaryResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveDictionaryResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveDictionaryResponse>(
+          RemoveDictionaryResponse.$_createMessage);
+  static RemoveDictionaryResponse? _defaultInstance;
 }
 
 class GetLinkGraphRequest extends $pb.GeneratedMessage {

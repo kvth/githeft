@@ -55,6 +55,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     splitView = _prefs.getBool('splitView') ?? true;
     documentMap = _prefs.getBool('documentMap') ?? false;
     wordCount = _prefs.getBool('wordCount') ?? false;
+    spellCheck = _prefs.getBool('spellCheck') ?? true;
     scrollTogether = _prefs.getBool('scrollTogether') ?? true;
     notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
@@ -93,6 +94,37 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The editor counts the words of the note while it is written.
   late bool wordCount;
+
+  /// The editor marks words the dictionaries do not know.
+  late bool spellCheck;
+
+  /// The languages notes are checked in when neither they nor their
+  /// folders name any: chosen in the settings, else the device's.
+  List<String> get spellLanguages {
+    final chosen = _prefs.getStringList('spellLanguages');
+    if (chosen != null && chosen.isNotEmpty) return chosen;
+    final device = [for (final l in WidgetsBinding.instance.platformDispatcher.locales) l.toLanguageTag()];
+    return device.isEmpty ? const ['en'] : device;
+  }
+
+  /// Whether the languages are the device's, not chosen.
+  bool get spellLanguagesFromDevice => (_prefs.getStringList('spellLanguages') ?? const []).isEmpty;
+
+  /// Chooses the languages; empty for the device's.
+  Future<void> setSpellLanguages(List<String> languages) async {
+    if (languages.isEmpty) {
+      await _prefs.remove('spellLanguages');
+    } else {
+      await _prefs.setStringList('spellLanguages', languages);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setSpellCheck(bool v) async {
+    spellCheck = v;
+    await _prefs.setBool('spellCheck', v);
+    notifyListeners();
+  }
 
   /// The text and its preview scroll together: the preview beside the
   /// text follows it, and the other way round, and switching between them
@@ -594,6 +626,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'splitView': '$splitView',
     'documentMap': '$documentMap',
     'wordCount': '$wordCount',
+    'spellCheck': '$spellCheck',
+    if (!spellLanguagesFromDevice) 'spellLanguages': spellLanguages.join(','),
     'scrollTogether': '$scrollTogether',
     'showHidden': '$showHidden',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
@@ -612,6 +646,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
     if (bool.tryParse(app['documentMap'] ?? '') case final v?) await setDocumentMap(v);
     if (bool.tryParse(app['wordCount'] ?? '') case final v?) await setWordCount(v);
+    if (bool.tryParse(app['spellCheck'] ?? '') case final v?) await setSpellCheck(v);
+    if (app['spellLanguages'] case final v?) await setSpellLanguages(v.split(',').where((l) => l.isNotEmpty).toList());
     if (bool.tryParse(app['scrollTogether'] ?? '') case final v?) await setScrollTogether(v);
     if (bool.tryParse(app['showHidden'] ?? '') case final v?) await setShowHidden(v);
     for (final k in ['authorName', 'authorEmail']) {

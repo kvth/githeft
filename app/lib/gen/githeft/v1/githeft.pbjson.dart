@@ -1804,6 +1804,204 @@ final $typed_data.Uint8List listLinkTargetsResponseDescriptor =
         'ChdMaXN0TGlua1RhcmdldHNSZXNwb25zZRIwCgd0YXJnZXRzGAEgAygLMhYuZ2l0aGVmdC52MS'
         '5MaW5rVGFyZ2V0Ugd0YXJnZXRz');
 
+@$core.Deprecated('Use checkSpellingRequestDescriptor instead')
+const CheckSpellingRequest$json = {
+  '1': 'CheckSpellingRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'languages', '3': 4, '4': 3, '5': 9, '10': 'languages'},
+  ],
+};
+
+/// Descriptor for `CheckSpellingRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkSpellingRequestDescriptor = $convert.base64Decode(
+    'ChRDaGVja1NwZWxsaW5nUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZB'
+    'ISCgRwYXRoGAIgASgJUgRwYXRoEhIKBHRleHQYAyABKAlSBHRleHQSHAoJbGFuZ3VhZ2VzGAQg'
+    'AygJUglsYW5ndWFnZXM=');
+
+@$core.Deprecated('Use misspellingDescriptor instead')
+const Misspelling$json = {
+  '1': 'Misspelling',
+  '2': [
+    {'1': 'start', '3': 1, '4': 1, '5': 5, '10': 'start'},
+    {'1': 'end', '3': 2, '4': 1, '5': 5, '10': 'end'},
+    {'1': 'word', '3': 3, '4': 1, '5': 9, '10': 'word'},
+  ],
+};
+
+/// Descriptor for `Misspelling`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List misspellingDescriptor = $convert.base64Decode(
+    'CgtNaXNzcGVsbGluZxIUCgVzdGFydBgBIAEoBVIFc3RhcnQSEAoDZW5kGAIgASgFUgNlbmQSEg'
+    'oEd29yZBgDIAEoCVIEd29yZA==');
+
+@$core.Deprecated('Use checkSpellingResponseDescriptor instead')
+const CheckSpellingResponse$json = {
+  '1': 'CheckSpellingResponse',
+  '2': [
+    {
+      '1': 'words',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Misspelling',
+      '10': 'words'
+    },
+    {'1': 'languages', '3': 2, '4': 3, '5': 9, '10': 'languages'},
+    {'1': 'missing', '3': 3, '4': 3, '5': 9, '10': 'missing'},
+    {'1': 'off', '3': 4, '4': 1, '5': 8, '10': 'off'},
+  ],
+};
+
+/// Descriptor for `CheckSpellingResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkSpellingResponseDescriptor = $convert.base64Decode(
+    'ChVDaGVja1NwZWxsaW5nUmVzcG9uc2USLQoFd29yZHMYASADKAsyFy5naXRoZWZ0LnYxLk1pc3'
+    'NwZWxsaW5nUgV3b3JkcxIcCglsYW5ndWFnZXMYAiADKAlSCWxhbmd1YWdlcxIYCgdtaXNzaW5n'
+    'GAMgAygJUgdtaXNzaW5nEhAKA29mZhgEIAEoCFIDb2Zm');
+
+@$core.Deprecated('Use suggestSpellingRequestDescriptor instead')
+const SuggestSpellingRequest$json = {
+  '1': 'SuggestSpellingRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'word', '3': 3, '4': 1, '5': 9, '10': 'word'},
+    {'1': 'languages', '3': 4, '4': 3, '5': 9, '10': 'languages'},
+    {'1': 'text', '3': 5, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `SuggestSpellingRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List suggestSpellingRequestDescriptor = $convert.base64Decode(
+    'ChZTdWdnZXN0U3BlbGxpbmdSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0'
+    'lkEhIKBHBhdGgYAiABKAlSBHBhdGgSEgoEd29yZBgDIAEoCVIEd29yZBIcCglsYW5ndWFnZXMY'
+    'BCADKAlSCWxhbmd1YWdlcxISCgR0ZXh0GAUgASgJUgR0ZXh0');
+
+@$core.Deprecated('Use suggestSpellingResponseDescriptor instead')
+const SuggestSpellingResponse$json = {
+  '1': 'SuggestSpellingResponse',
+  '2': [
+    {'1': 'suggestions', '3': 1, '4': 3, '5': 9, '10': 'suggestions'},
+  ],
+};
+
+/// Descriptor for `SuggestSpellingResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List suggestSpellingResponseDescriptor =
+    $convert.base64Decode(
+        'ChdTdWdnZXN0U3BlbGxpbmdSZXNwb25zZRIgCgtzdWdnZXN0aW9ucxgBIAMoCVILc3VnZ2VzdG'
+        'lvbnM=');
+
+@$core.Deprecated('Use addWordRequestDescriptor instead')
+const AddWordRequest$json = {
+  '1': 'AddWordRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'word', '3': 2, '4': 1, '5': 9, '10': 'word'},
+    {'1': 'remove', '3': 3, '4': 1, '5': 8, '10': 'remove'},
+  ],
+};
+
+/// Descriptor for `AddWordRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List addWordRequestDescriptor = $convert.base64Decode(
+    'Cg5BZGRXb3JkUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZWJvb2tJZBISCgR3b3'
+    'JkGAIgASgJUgR3b3JkEhYKBnJlbW92ZRgDIAEoCFIGcmVtb3Zl');
+
+@$core.Deprecated('Use addWordResponseDescriptor instead')
+const AddWordResponse$json = {
+  '1': 'AddWordResponse',
+  '2': [
+    {'1': 'words', '3': 1, '4': 3, '5': 9, '10': 'words'},
+  ],
+};
+
+/// Descriptor for `AddWordResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List addWordResponseDescriptor = $convert
+    .base64Decode('Cg9BZGRXb3JkUmVzcG9uc2USFAoFd29yZHMYASADKAlSBXdvcmRz');
+
+@$core.Deprecated('Use listDictionariesRequestDescriptor instead')
+const ListDictionariesRequest$json = {
+  '1': 'ListDictionariesRequest',
+};
+
+/// Descriptor for `ListDictionariesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listDictionariesRequestDescriptor =
+    $convert.base64Decode('ChdMaXN0RGljdGlvbmFyaWVzUmVxdWVzdA==');
+
+@$core.Deprecated('Use dictionaryDescriptor instead')
+const Dictionary$json = {
+  '1': 'Dictionary',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'installed', '3': 3, '4': 1, '5': 8, '10': 'installed'},
+    {'1': 'bundled', '3': 4, '4': 1, '5': 8, '10': 'bundled'},
+    {'1': 'size', '3': 5, '4': 1, '5': 3, '10': 'size'},
+  ],
+};
+
+/// Descriptor for `Dictionary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List dictionaryDescriptor = $convert.base64Decode(
+    'CgpEaWN0aW9uYXJ5EhIKBGNvZGUYASABKAlSBGNvZGUSEgoEbmFtZRgCIAEoCVIEbmFtZRIcCg'
+    'lpbnN0YWxsZWQYAyABKAhSCWluc3RhbGxlZBIYCgdidW5kbGVkGAQgASgIUgdidW5kbGVkEhIK'
+    'BHNpemUYBSABKANSBHNpemU=');
+
+@$core.Deprecated('Use listDictionariesResponseDescriptor instead')
+const ListDictionariesResponse$json = {
+  '1': 'ListDictionariesResponse',
+  '2': [
+    {
+      '1': 'dictionaries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Dictionary',
+      '10': 'dictionaries'
+    },
+  ],
+};
+
+/// Descriptor for `ListDictionariesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listDictionariesResponseDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0RGljdGlvbmFyaWVzUmVzcG9uc2USOgoMZGljdGlvbmFyaWVzGAEgAygLMhYuZ2l0aG'
+        'VmdC52MS5EaWN0aW9uYXJ5UgxkaWN0aW9uYXJpZXM=');
+
+@$core.Deprecated('Use installDictionaryRequestDescriptor instead')
+const InstallDictionaryRequest$json = {
+  '1': 'InstallDictionaryRequest',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+  ],
+};
+
+/// Descriptor for `InstallDictionaryRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List installDictionaryRequestDescriptor =
+    $convert.base64Decode(
+        'ChhJbnN0YWxsRGljdGlvbmFyeVJlcXVlc3QSEgoEY29kZRgBIAEoCVIEY29kZQ==');
+
+@$core.Deprecated('Use removeDictionaryRequestDescriptor instead')
+const RemoveDictionaryRequest$json = {
+  '1': 'RemoveDictionaryRequest',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+  ],
+};
+
+/// Descriptor for `RemoveDictionaryRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeDictionaryRequestDescriptor =
+    $convert.base64Decode(
+        'ChdSZW1vdmVEaWN0aW9uYXJ5UmVxdWVzdBISCgRjb2RlGAEgASgJUgRjb2Rl');
+
+@$core.Deprecated('Use removeDictionaryResponseDescriptor instead')
+const RemoveDictionaryResponse$json = {
+  '1': 'RemoveDictionaryResponse',
+};
+
+/// Descriptor for `RemoveDictionaryResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeDictionaryResponseDescriptor =
+    $convert.base64Decode('ChhSZW1vdmVEaWN0aW9uYXJ5UmVzcG9uc2U=');
+
 @$core.Deprecated('Use getLinkGraphRequestDescriptor instead')
 const GetLinkGraphRequest$json = {
   '1': 'GetLinkGraphRequest',

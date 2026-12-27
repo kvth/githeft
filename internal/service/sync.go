@@ -138,7 +138,7 @@ func (s *Service) Sync(ctx context.Context, req *connect.Request[v1.SyncRequest]
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 	defer cancel()
 	start := time.Now()
-	res, err := b.repo.SyncWith(ctx, remote, signature(nb), gitsync.SyncOptions{Squash: nb.SquashCommits})
+	res, err := b.repo.SyncWith(ctx, remote, signature(nb), gitsync.SyncOptions{Squash: nb.Squash()})
 	b.setStatus(func(st *v1.SyncStatus) {
 		st.ChangedPaths, st.Conflicts = res.Changed, res.Conflicts
 		if err != nil {

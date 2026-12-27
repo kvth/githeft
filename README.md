@@ -27,10 +27,11 @@ editable with any other tool.
   to and why it failed, and the sync button turns red when one failed.
 - **Every change is a commit**; syncing commits leftovers, fetches, merges
   and pushes. Automatic sync after changes, on start and every 10 minutes,
-  or by hand. With **One commit per sync** (Notebook settings), a sync
-  makes the commits saved since the last one a single commit before
-  pushing, its message listing what they were; merges and what was pushed
-  already stay as they are.
+  or by hand. A sync makes the commits saved since the last one a single
+  commit before pushing, its message listing what they were, so the
+  history shows a change per sync rather than one per save; merges and
+  what was pushed already stay as they are. **One commit per sync** in
+  Notebook settings switches that off.
 - **Sync at a glance** — the drawer shows under each notebook how many
   files changed here, and how many commits there are to send and to
   receive (as of the last fetch), or that the last sync failed. **Changes
@@ -82,6 +83,21 @@ editable with any other tool.
   after `![`), as paths from the note's folder; after a `#` it offers the
   headings of that note, or of this one. Arrows and Enter or Tab pick one,
   Escape closes them.
+- **Spelling** — words the dictionaries do not know get a red dotted line;
+  the bar of the word at the cursor offers spellings to put in its place,
+  adds it to the notebook's words or ignores it for now. Code, math, web
+  and mail addresses, link targets, HTML, #tags and @citations are left
+  out, and so are words in capitals or with digits. The notebook's words
+  are in `.githeft-words`, which syncs, the words added on each device
+  kept. Notes are checked in the device's languages or those chosen in
+  Settings → Spelling, unless their folder names others (`spelling:` in
+  `.githeft.yaml`, which can also switch it off) or the note does (`lang:`
+  in its front matter); a word is right when one of them knows it.
+  English comes with the app; Settings → Spelling downloads dictionaries
+  for about ninety more languages (from github.com/wooorm/dictionaries),
+  and a note in a language without one offers to. The core checks with
+  the Hunspell rules of these dictionaries, compounds included, so German
+  words like *Haustürschlüssel* count.
 - **Broken links** — links to notes and files that are not there, and to
   headings or `^blocks` a note does not have, get a red wavy line in the
   editor, and the bar of the link at the cursor says what is wrong.

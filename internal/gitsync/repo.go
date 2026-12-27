@@ -610,6 +610,52 @@ const (
 	LegacySettingsDir = ".githeft"
 )
 
+// WordsFile holds the notebook's own words, which spell checking takes as
+// right: one a line.
+const WordsFile = ".githeft-words"
+
+// Words reads a words file: its lines without blanks, sorted.
+func Words(text string) []string {
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			out = append(out, l)
+		}
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
+}
+
+// MergeWords merges two versions of a words file that started from base:
+// a word is in it if both have it, or one added it.
+func MergeWords(base, ours, theirs string) string {
+	b, o, t := set(Words(base)), set(Words(ours)), set(Words(theirs))
+	var merged []string
+	for w := range o {
+		if t[w] || !b[w] {
+			merged = append(merged, w)
+		}
+	}
+	for w := range t {
+		if !o[w] && !b[w] {
+			merged = append(merged, w)
+		}
+	}
+	sort.Strings(merged)
+	if len(merged) == 0 {
+		return ""
+	}
+	return strings.Join(merged, "\n") + "\n"
+}
+
+func set(words []string) map[string]bool {
+	m := make(map[string]bool, len(words))
+	for _, w := range words {
+		m[w] = true
+	}
+	return m
+}
+
 // IsSettings tells whether the file p holds the app's settings.
 func IsSettings(p string) bool {
 	return path.Base(p) == SettingsFile || strings.HasPrefix(p, LegacySettingsDir+"/")
@@ -704,6 +750,11 @@ func (r *Repo) mergeFile(p string, bh, oh, th plumbing.Hash, stamp string, res *
 		if baseData, err = r.blob(bh); err != nil {
 			return err
 		}
+	}
+	if p == WordsFile {
+		// Words either side added stay, and words either side took out go.
+		res.Changed = append(res.Changed, p)
+		return r.write(p, []byte(MergeWords(string(baseData), string(oursData), string(theirsData))))
 	}
 	if isText(baseData) && isText(oursData) && isText(theirsData) {
 		if merged, ok := notes.Merge(string(baseData), string(oursData), string(theirsData), notes.Options{}); ok {

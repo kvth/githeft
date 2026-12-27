@@ -900,6 +900,21 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Timer? _linksTimer;
   int _linksCheck = 0;
 
+  /// Checks the spelling a moment after typing; the misspelled word at the
+  /// cursor and the suggestions for it; words ignored until the note is
+  /// closed; whether spelling was checked last time (it can be switched
+  /// off).
+  Timer? _spellTimer;
+  int _spellRun = 0;
+  TextRange? _cursorWord;
+  final _suggestions = <String, List<String>?>{};
+  final _ignored = <String>{};
+  bool? _spellWasOn;
+
+  /// The languages with no dictionary that the user was told about, once
+  /// a session.
+  static final _toldMissing = <String>{};
+
   /// The notes and files links can point to, to complete links with, and
   /// when they were loaded; the headings of notes, by path.
   List<LinkTarget>? _targets;
@@ -1063,6 +1078,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _stopPaste?.call();
     _previewTimer?.cancel();
     _linksTimer?.cancel();
+    _spellTimer?.cancel();
     _hovering.dispose();
     _previewText.dispose();
     if (_zen && Device.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -1281,7 +1297,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _last = _text.value;
     }
     if (changed && _finding) _updateMatches(keep: true);
-    if (changed) _checkLinksSoon();
+    if (changed) {
+      _checkLinksSoon();
+      _spellTimer?.cancel();
+      _spellTimer = Timer(const Duration(milliseconds: 800), _checkSpelling);
+    }
     _updateCursorInfo();
     _updateCompletion();
   }
@@ -1316,6 +1336,132 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _updateCursorInfo(always: true);
     } catch (_) {
       // Then nothing is marked.
+    }
+  }
+
+  /// Marks the words the dictionaries do not know.
+  Future<void> _checkSpelling() async {
+    if (!mounted || _loading || _error != null) return;
+    final app = AppScope.read(context);
+    final run = ++_spellRun;
+    if (!app.spellCheck || (_type == NoteType.NOTE_TYPE_CHECKLIST && !_raw)) {
+      if (_text.misspellings.isNotEmpty) _text.setMisspellings(const []);
+      return;
+    }
+    final text = _text.text;
+    try {
+      final res = await app.api.checkSpelling(
+        CheckSpellingRequest(
+          notebookId: widget.notebook.id,
+          path: _path ?? p.posix.join(_folder, 'untitled.md'),
+          text: text,
+          languages: app.spellLanguages,
+        ),
+      );
+      if (!mounted || run != _spellRun || _text.text != text) return;
+      _text.setMisspellings([
+        for (final w in res.words)
+          if (!_ignored.contains(w.word)) TextRange(start: w.start, end: w.end),
+      ]);
+      _updateCursorInfo(always: true);
+      unawaited(_offerDictionaries(res.missing));
+    } catch (_) {
+      // Then nothing is marked.
+    }
+  }
+
+  /// Offers to download the dictionaries the note's languages miss, once.
+  Future<void> _offerDictionaries(List<String> missing) async {
+    final fresh = missing.where(_toldMissing.add).toList();
+    if (fresh.isEmpty || !mounted) return;
+    final state = AppScope.read(context);
+    final code = fresh.first;
+    Dictionary? dict;
+    try {
+      final list = await state.api.listDictionaries(ListDictionariesRequest());
+      dict = list.dictionaries.where((d) => d.code == code).firstOrNull;
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          dict == null
+              ? 'There is no dictionary for "$code", so its spelling is not checked.'
+              : 'No dictionary for ${dict.name} on this device, so its spelling is not checked.',
+        ),
+        action: dict == null
+            ? null
+            : SnackBarAction(
+                label: 'Download',
+                onPressed: () async {
+                  try {
+                    await state.api.installDictionary(InstallDictionaryRequest(code: code), options: state.long);
+                    await _checkSpelling();
+                  } catch (e) {
+                    if (mounted) showError(context, e);
+                  }
+                },
+              ),
+      ),
+    );
+  }
+
+  /// The suggestions for a misspelled word, loaded once.
+  List<String>? _suggestionsFor(String word) {
+    if (_suggestions.containsKey(word)) return _suggestions[word];
+    _suggestions[word] = null;
+    final app = AppScope.read(context);
+    app.api
+        .suggestSpelling(
+          SuggestSpellingRequest(
+            notebookId: widget.notebook.id,
+            path: _path ?? p.posix.join(_folder, 'untitled.md'),
+            word: word,
+            languages: app.spellLanguages,
+            text: _raw ? _text.text : '',
+          ),
+        )
+        .then(
+          (res) {
+            if (!mounted) return;
+            setState(() => _suggestions[word] = res.suggestions);
+          },
+          onError: (_) {
+            if (mounted) setState(() => _suggestions[word] = const []);
+          },
+        );
+    return null;
+  }
+
+  /// Puts [spelling] in place of the misspelled word [at].
+  void _respell(TextRange at, String spelling) {
+    final text = _text.text;
+    if (at.end > text.length) return;
+    _text.value = TextEditingValue(
+      text: text.replaceRange(at.start, at.end, spelling),
+      selection: TextSelection.collapsed(offset: at.start + spelling.length),
+    );
+    _focus.requestFocus();
+  }
+
+  /// Takes a word as right: in the notebook's words, or until the note is
+  /// closed.
+  Future<void> _acceptWord(String word, {required bool keep}) async {
+    _text.setMisspellings([
+      for (final r in _text.misspellings)
+        if (r.end > _text.text.length || r.textInside(_text.text) != word) r,
+    ]);
+    _updateCursorInfo(always: true);
+    if (!keep) {
+      _ignored.add(word);
+      return;
+    }
+    try {
+      await AppScope.read(context).api.addWord(AddWordRequest(notebookId: widget.notebook.id, word: word));
+      _markSaved();
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -1431,10 +1577,12 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final editing = sel.isValid && !_preview && _type != NoteType.NOTE_TYPE_CHECKLIST;
     final link = editing && sel.isCollapsed ? _text.linkAt(sel.baseOffset) : null;
     final inTable = editing && _text.table != null;
-    if (always || link != _cursorLink || inTable != _inTable) {
+    final word = editing && link == null ? _text.misspellingAt(sel) : null;
+    if (always || link != _cursorLink || inTable != _inTable || word != _cursorWord) {
       setState(() {
         _cursorLink = link;
         _inTable = inTable;
+        _cursorWord = word;
       });
     }
   }
@@ -1807,6 +1955,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       }
       unawaited(_loadBacklinks());
       unawaited(_checkLinks());
+      unawaited(_checkSpelling());
     } catch (e) {
       if (mounted && e is GrpcError && e.code == StatusCode.notFound) {
         AppScope.read(context).notesGone(widget.notebook.id, [path]);
@@ -2567,6 +2716,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final spellOn = AppScope.of(context).spellCheck;
+    if (_spellWasOn != null && spellOn != _spellWasOn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkSpelling());
+    }
+    _spellWasOn = spellOn;
     if (_title case final title when title != _toldTitle) {
       _toldTitle = title;
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTitle?.call(title));
@@ -3347,6 +3501,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         if (!_zen && AppScope.of(context).linkPreviews && View.of(context).viewInsets.bottom == 0)
           LinkPreviewStrip(controller: _text),
         // Taps on these bars and the toolbar keep the text focused.
+        if (_cursorWord case final at? when !_zen && at.end <= _text.text.length)
+          TextFieldTapRegion(child: _spellingBar(theme, at)),
         if (_cursorLink case final link? when !_zen)
           TextFieldTapRegion(
             child: Material(
@@ -3449,6 +3605,63 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (href.startsWith('wiki:')) return Uri.decodeComponent(href.substring(5));
     if (href.startsWith('#')) return Uri.decodeComponent(href.substring(1));
     return href.replaceFirst(RegExp(r'^https?://(www\.)?'), '');
+  }
+
+  /// The misspelled word at the cursor: its suggestions to put in its
+  /// place, adding it to the notebook's words, or ignoring it.
+  Widget _spellingBar(ThemeData theme, TextRange at) {
+    final word = at.textInside(_text.text);
+    final suggestions = _suggestionsFor(word);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Row(
+          children: [
+            Icon(Icons.spellcheck, size: 18, color: theme.colorScheme.error),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ScrollConfiguration(
+                // Dragged with the mouse too.
+                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      if (suggestions == null)
+                        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      else if (suggestions.isEmpty)
+                        Text('No suggestions for "$word"', style: theme.textTheme.bodySmall)
+                      else
+                        for (final s in suggestions)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ActionChip(
+                              label: Text(s),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _respell(at, s),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Add "$word" to the notebook\'s words',
+              icon: const Icon(Icons.library_add_outlined),
+              onPressed: () => _acceptWord(word, keep: true),
+            ),
+            IconButton(
+              tooltip: 'Ignore "$word" in this note for now',
+              icon: const Icon(Icons.visibility_off_outlined),
+              onPressed: () => _acceptWord(word, keep: false),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _findBar(ThemeData theme) {

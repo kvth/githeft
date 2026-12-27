@@ -28,8 +28,8 @@ type Notebook struct {
 	// AutoSync syncs after changes and when the app starts.
 	AutoSync bool `json:"autoSync"`
 	// SquashCommits makes the commits saved since the last sync one before
-	// a sync pushes them.
-	SquashCommits bool `json:"squashCommits,omitempty"`
+	// a sync pushes them; unset is on (Squash).
+	SquashCommits *bool `json:"squashCommits,omitempty"`
 	// SettingsOnDevice keeps the note settings below here. Otherwise the
 	// .githeft.yaml in the notebook's root has them, and these only apply while
 	// it has none, as they did before notebooks kept their settings.
@@ -59,6 +59,10 @@ type FrontMatter struct {
 	// YAML lines new notes get.
 	Extra string `json:"extra,omitempty"`
 }
+
+// Squash tells whether a sync makes the commits saved since the last one
+// a single commit before pushing: unless switched off.
+func (n Notebook) Squash() bool { return n.SquashCommits == nil || *n.SquashCommits }
 
 type Remote struct {
 	URL      string `json:"url"`
