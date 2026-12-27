@@ -412,6 +412,19 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$listLinkTargets, request, options: options);
   }
 
+  /// Markdown mistakes, as markdownlint finds them: heading levels skipped,
+  /// mixed bullets, spaces inside ** **, table rows short of cells and the
+  /// like. .markdownlint.yaml (or .json, .jsonc, .yml, or
+  /// .markdownlint-cli2.*) files in the notebook choose the rules, the one
+  /// in a note's folder or the closest above it; without one, a set of
+  /// rules that finds mistakes and leaves style alone.
+  $grpc.ResponseFuture<$0.GetMarkdownProblemsResponse> getMarkdownProblems(
+    $0.GetMarkdownProblemsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getMarkdownProblems, request, options: options);
+  }
+
   /// Spelling: the words of a note the dictionaries do not know, how they
   /// may be spelled, the notebook's own words (in .githeft-words, which
   /// syncs), and the dictionaries on the device: English comes with the
@@ -952,6 +965,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/ListLinkTargets',
           ($0.ListLinkTargetsRequest value) => value.writeToBuffer(),
           $0.ListLinkTargetsResponse.fromBuffer);
+  static final _$getMarkdownProblems = $grpc.ClientMethod<
+          $0.GetMarkdownProblemsRequest, $0.GetMarkdownProblemsResponse>(
+      '/githeft.v1.Githeft/GetMarkdownProblems',
+      ($0.GetMarkdownProblemsRequest value) => value.writeToBuffer(),
+      $0.GetMarkdownProblemsResponse.fromBuffer);
   static final _$checkSpelling =
       $grpc.ClientMethod<$0.CheckSpellingRequest, $0.CheckSpellingResponse>(
           '/githeft.v1.Githeft/CheckSpelling',
@@ -1523,6 +1541,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.ListLinkTargetsRequest.fromBuffer(value),
         ($0.ListLinkTargetsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetMarkdownProblemsRequest,
+            $0.GetMarkdownProblemsResponse>(
+        'GetMarkdownProblems',
+        getMarkdownProblems_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetMarkdownProblemsRequest.fromBuffer(value),
+        ($0.GetMarkdownProblemsResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.CheckSpellingRequest, $0.CheckSpellingResponse>(
             'CheckSpelling',
@@ -2224,6 +2251,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListLinkTargetsResponse> listLinkTargets(
       $grpc.ServiceCall call, $0.ListLinkTargetsRequest request);
+
+  $async.Future<$0.GetMarkdownProblemsResponse> getMarkdownProblems_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetMarkdownProblemsRequest> $request) async {
+    return getMarkdownProblems($call, await $request);
+  }
+
+  $async.Future<$0.GetMarkdownProblemsResponse> getMarkdownProblems(
+      $grpc.ServiceCall call, $0.GetMarkdownProblemsRequest request);
 
   $async.Future<$0.CheckSpellingResponse> checkSpelling_Pre(
       $grpc.ServiceCall $call,

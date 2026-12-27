@@ -5689,6 +5689,438 @@ class GetBrokenLinksResponse extends $pb.GeneratedMessage {
   $pb.PbList<BrokenLink> get links => $_getList(0);
 }
 
+class GetMarkdownProblemsRequest extends $pb.GeneratedMessage {
+  factory GetMarkdownProblemsRequest({
+    $core.String? notebookId,
+    $core.String? path,
+    $core.String? text,
+  }) {
+    final result = GetMarkdownProblemsRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (path != null) result.path = path;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  GetMarkdownProblemsRequest._();
+
+  factory GetMarkdownProblemsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMarkdownProblemsRequest()..mergeFromBuffer(data, registry);
+  factory GetMarkdownProblemsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMarkdownProblemsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMarkdownProblemsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetMarkdownProblemsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMarkdownProblemsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMarkdownProblemsRequest copyWith(
+          void Function(GetMarkdownProblemsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetMarkdownProblemsRequest))
+          as GetMarkdownProblemsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMarkdownProblemsRequest() / GetMarkdownProblemsRequest.new instead')
+  static GetMarkdownProblemsRequest create() => GetMarkdownProblemsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetMarkdownProblemsRequest._();
+  @$core.override
+  GetMarkdownProblemsRequest createEmptyInstance() =>
+      GetMarkdownProblemsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetMarkdownProblemsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMarkdownProblemsRequest>(
+          GetMarkdownProblemsRequest.$_createMessage);
+  static GetMarkdownProblemsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  /// Only this note; empty for every note.
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// The note's text as it is being edited, checked in place of its file.
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class MarkdownProblem extends $pb.GeneratedMessage {
+  factory MarkdownProblem({
+    $core.String? path,
+    $core.int? line,
+    $core.int? start,
+    $core.int? end,
+    $core.String? rule,
+    $core.String? alias,
+    $core.String? message,
+    $core.String? lineText,
+    MarkdownFix? fix,
+  }) {
+    final result = MarkdownProblem._();
+    if (path != null) result.path = path;
+    if (line != null) result.line = line;
+    if (start != null) result.start = start;
+    if (end != null) result.end = end;
+    if (rule != null) result.rule = rule;
+    if (alias != null) result.alias = alias;
+    if (message != null) result.message = message;
+    if (lineText != null) result.lineText = lineText;
+    if (fix != null) result.fix = fix;
+    return result;
+  }
+
+  MarkdownProblem._();
+
+  factory MarkdownProblem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkdownProblem()..mergeFromBuffer(data, registry);
+  factory MarkdownProblem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkdownProblem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkdownProblem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MarkdownProblem.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aI(2, _omitFieldNames ? '' : 'line')
+    ..aI(3, _omitFieldNames ? '' : 'start')
+    ..aI(4, _omitFieldNames ? '' : 'end')
+    ..aOS(5, _omitFieldNames ? '' : 'rule')
+    ..aOS(6, _omitFieldNames ? '' : 'alias')
+    ..aOS(7, _omitFieldNames ? '' : 'message')
+    ..aOS(8, _omitFieldNames ? '' : 'lineText')
+    ..aOM<MarkdownFix>(9, _omitFieldNames ? '' : 'fix',
+        subBuilder: MarkdownFix.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkdownProblem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkdownProblem copyWith(void Function(MarkdownProblem) updates) =>
+      super.copyWith((message) => updates(message as MarkdownProblem))
+          as MarkdownProblem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarkdownProblem() / MarkdownProblem.new instead')
+  static MarkdownProblem create() => MarkdownProblem._();
+  static $pb.GeneratedMessage $_createMessage() => MarkdownProblem._();
+  @$core.override
+  MarkdownProblem createEmptyInstance() => MarkdownProblem._();
+  @$core.pragma('dart2js:noInline')
+  static MarkdownProblem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MarkdownProblem>(
+          MarkdownProblem.$_createMessage);
+  static MarkdownProblem? _defaultInstance;
+
+  /// The note it is in.
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  /// The line (from 0) and where the problem is in it, in UTF-16 code
+  /// units.
+  @$pb.TagNumber(2)
+  $core.int get line => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set line($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLine() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLine() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get start => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set start($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStart() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStart() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get end => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set end($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEnd() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEnd() => $_clearField(4);
+
+  /// The rule, like MD001, its name, like heading-increment, and what is
+  /// wrong.
+  @$pb.TagNumber(5)
+  $core.String get rule => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set rule($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRule() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRule() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get alias => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set alias($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAlias() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAlias() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get message => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set message($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMessage() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMessage() => $_clearField(7);
+
+  /// The line, to show the problem in its place.
+  @$pb.TagNumber(8)
+  $core.String get lineText => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set lineText($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasLineText() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLineText() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  MarkdownFix get fix => $_getN(8);
+  @$pb.TagNumber(9)
+  set fix(MarkdownFix value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasFix() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearFix() => $_clearField(9);
+  @$pb.TagNumber(9)
+  MarkdownFix ensureFix() => $_ensure(8);
+}
+
+/// An edit that mends a problem: the text to put in place of a range of the
+/// note's text (in UTF-16 code units), and what it does, like "Make it
+/// level 3".
+class MarkdownFix extends $pb.GeneratedMessage {
+  factory MarkdownFix({
+    $core.int? start,
+    $core.int? end,
+    $core.String? text,
+    $core.String? title,
+  }) {
+    final result = MarkdownFix._();
+    if (start != null) result.start = start;
+    if (end != null) result.end = end;
+    if (text != null) result.text = text;
+    if (title != null) result.title = title;
+    return result;
+  }
+
+  MarkdownFix._();
+
+  factory MarkdownFix.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkdownFix()..mergeFromBuffer(data, registry);
+  factory MarkdownFix.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkdownFix()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkdownFix',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: MarkdownFix.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'start')
+    ..aI(2, _omitFieldNames ? '' : 'end')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aOS(4, _omitFieldNames ? '' : 'title')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkdownFix clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkdownFix copyWith(void Function(MarkdownFix) updates) =>
+      super.copyWith((message) => updates(message as MarkdownFix))
+          as MarkdownFix;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarkdownFix() / MarkdownFix.new instead')
+  static MarkdownFix create() => MarkdownFix._();
+  static $pb.GeneratedMessage $_createMessage() => MarkdownFix._();
+  @$core.override
+  MarkdownFix createEmptyInstance() => MarkdownFix._();
+  @$core.pragma('dart2js:noInline')
+  static MarkdownFix getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MarkdownFix>(
+          MarkdownFix.$_createMessage);
+  static MarkdownFix? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get start => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set start($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStart() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStart() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get end => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set end($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEnd() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEnd() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get title => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set title($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTitle() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTitle() => $_clearField(4);
+}
+
+class GetMarkdownProblemsResponse extends $pb.GeneratedMessage {
+  factory GetMarkdownProblemsResponse({
+    $core.Iterable<MarkdownProblem>? problems,
+    $core.String? config,
+    $core.String? configError,
+  }) {
+    final result = GetMarkdownProblemsResponse._();
+    if (problems != null) result.problems.addAll(problems);
+    if (config != null) result.config = config;
+    if (configError != null) result.configError = configError;
+    return result;
+  }
+
+  GetMarkdownProblemsResponse._();
+
+  factory GetMarkdownProblemsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMarkdownProblemsResponse()..mergeFromBuffer(data, registry);
+  factory GetMarkdownProblemsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMarkdownProblemsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMarkdownProblemsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: GetMarkdownProblemsResponse.$_createMessage)
+    ..pPM<MarkdownProblem>(1, _omitFieldNames ? '' : 'problems',
+        subBuilder: MarkdownProblem.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'config')
+    ..aOS(3, _omitFieldNames ? '' : 'configError')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMarkdownProblemsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMarkdownProblemsResponse copyWith(
+          void Function(GetMarkdownProblemsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetMarkdownProblemsResponse))
+          as GetMarkdownProblemsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMarkdownProblemsResponse() / GetMarkdownProblemsResponse.new instead')
+  static GetMarkdownProblemsResponse create() =>
+      GetMarkdownProblemsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetMarkdownProblemsResponse._();
+  @$core.override
+  GetMarkdownProblemsResponse createEmptyInstance() =>
+      GetMarkdownProblemsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetMarkdownProblemsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMarkdownProblemsResponse>(
+          GetMarkdownProblemsResponse.$_createMessage);
+  static GetMarkdownProblemsResponse? _defaultInstance;
+
+  /// In the order of the notes' paths and the problems in them.
+  @$pb.TagNumber(1)
+  $pb.PbList<MarkdownProblem> get problems => $_getList(0);
+
+  /// The configuration file the note is checked with (for one note), or
+  /// empty for the built-in rules; and why it could not be read, when it
+  /// could not (the built-in rules are used then).
+  @$pb.TagNumber(2)
+  $core.String get config => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set config($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConfig() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConfig() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get configError => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set configError($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConfigError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConfigError() => $_clearField(3);
+}
+
 class ListLinkTargetsRequest extends $pb.GeneratedMessage {
   factory ListLinkTargetsRequest({
     $core.String? notebookId,

@@ -267,6 +267,8 @@ class _DocumentMapState extends State<DocumentMap> {
                     hover: _hover || _dragStart != null,
                     colors: colors,
                     marks: [
+                      for (final l in widget.controller.markdownProblems)
+                        (widget.controller.lineOf(l.range.start), MarkdownController.lintColor(colors)),
                       for (final h in widget.controller.highlights) (widget.controller.lineOf(h.start), Colors.orange),
                       for (final b in widget.controller.brokenLinks)
                         (widget.controller.lineOf(b.range.start), colors.error),

@@ -36,10 +36,18 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # A monospace font for code and tables; the web has no system fonts.
+  # A monospace font for code and tables, and a serif one for the editor
+  # (Settings → Editing → Font); the web has no system fonts.
   fonts:
     - family: NotoSansMono
       fonts:
         - asset: fonts/NotoSansMono-Regular.ttf
         - asset: fonts/NotoSansMono-Bold.ttf
           weight: 700
+    - family: GitheftSerif
+      fonts:
+        - asset: fonts/GitheftSerif-Regular.ttf
+        - asset: fonts/GitheftSerif-Bold.ttf
+          weight: 700
+        - asset: fonts/GitheftSerif-Italic.ttf
+          style: italic

@@ -8,6 +8,7 @@ import 'package:grpc/grpc_or_grpcweb.dart' show GrpcError;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'gen/githeft/v1/githeft.pbgrpc.dart';
+import 'markdown/code_highlight.dart' show monoFont, monoFallback;
 import 'platform/platform.dart';
 
 /// Turns errors from the core into something to show the user.
@@ -20,6 +21,13 @@ String errorText(Object e) {
 /// .githeft.yaml in any folder, or .githeft/ of older versions.
 bool isSettingsFile(String path) =>
     path == '.githeft.yaml' || path.endsWith('/.githeft.yaml') || path.startsWith('.githeft/');
+
+/// The font of the editor's text: the app's sans serif, a serif or
+/// monospace.
+enum EditorFont { sans, serif, mono }
+
+/// The serif font, bundled as the web has no system fonts.
+const serifFont = 'GitheftSerif';
 
 /// What image captions in the preview show: the alt text ![alt](…), the
 /// title ![…](… "title") or both.
@@ -57,6 +65,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     wordCount = _prefs.getBool('wordCount') ?? false;
     spellCheck = _prefs.getBool('spellCheck') ?? true;
     scrollTogether = _prefs.getBool('scrollTogether') ?? true;
+    editorFont = EditorFont.values.asNameMap()[_prefs.getString('editorFont')] ?? EditorFont.sans;
+    editorFontSize = (_prefs.getDouble('editorFontSize') ?? defaultFontSize).clamp(minFontSize, maxFontSize);
+    editorLineHeight = _prefs.getDouble('editorLineHeight') ?? defaultLineHeight;
+    lineNumbers = _prefs.getBool('lineNumbers') ?? false;
+    wrapColumn = _prefs.getInt('wrapColumn') ?? 0;
+    markdownChecks = _prefs.getBool('markdownChecks') ?? true;
     notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
   }
@@ -97,6 +111,84 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The editor marks words the dictionaries do not know.
   late bool spellCheck;
+
+  /// The editor's font, the size of its text, and how high its lines are
+  /// (as a multiple of the size).
+  late EditorFont editorFont;
+  late double editorFontSize;
+  late double editorLineHeight;
+
+  static const defaultFontSize = 16.0, minFontSize = 10.0, maxFontSize = 32.0;
+  static const defaultLineHeight = 1.5;
+
+  /// The editors number their lines.
+  late bool lineNumbers;
+
+  /// Where the editor wraps lines: after this many characters, or at its
+  /// edge when 0.
+  late int wrapColumn;
+
+  /// The editor marks Markdown mistakes, like skipped heading levels.
+  late bool markdownChecks;
+
+  /// The style of the note editor's text: [base] in the chosen font, size
+  /// and line height.
+  TextStyle editorStyle(TextStyle base) => base.copyWith(
+    fontFamily: switch (editorFont) {
+      EditorFont.sans => base.fontFamily,
+      EditorFont.serif => serifFont,
+      EditorFont.mono => monoFont,
+    },
+    fontFamilyFallback: switch (editorFont) {
+      EditorFont.sans => base.fontFamilyFallback,
+      EditorFont.serif => const ['serif'],
+      EditorFont.mono => monoFallback,
+    },
+    fontSize: editorFontSize,
+    height: editorLineHeight,
+  );
+
+  /// The style of the text file editor: [mono] in the chosen size and line
+  /// height, a little smaller (14 at 16) and tighter (1.4 at 1.5), as
+  /// monospace looks bigger.
+  TextStyle codeStyle(TextStyle mono) =>
+      mono.copyWith(fontSize: editorFontSize * 0.875, height: editorLineHeight * 1.4 / defaultLineHeight);
+
+  Future<void> setEditorFont(EditorFont v) async {
+    editorFont = v;
+    await _prefs.setString('editorFont', v.name);
+    notifyListeners();
+  }
+
+  Future<void> setEditorFontSize(double v) async {
+    editorFontSize = v.clamp(minFontSize, maxFontSize).roundToDouble();
+    await _prefs.setDouble('editorFontSize', editorFontSize);
+    notifyListeners();
+  }
+
+  Future<void> setEditorLineHeight(double v) async {
+    editorLineHeight = v;
+    await _prefs.setDouble('editorLineHeight', v);
+    notifyListeners();
+  }
+
+  Future<void> setLineNumbers(bool v) async {
+    lineNumbers = v;
+    await _prefs.setBool('lineNumbers', v);
+    notifyListeners();
+  }
+
+  Future<void> setWrapColumn(int v) async {
+    wrapColumn = v;
+    await _prefs.setInt('wrapColumn', v);
+    notifyListeners();
+  }
+
+  Future<void> setMarkdownChecks(bool v) async {
+    markdownChecks = v;
+    await _prefs.setBool('markdownChecks', v);
+    notifyListeners();
+  }
 
   /// The languages notes are checked in when neither they nor their
   /// folders name any: chosen in the settings, else the device's.
@@ -645,6 +737,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'spellCheck': '$spellCheck',
     if (!spellLanguagesFromDevice) 'spellLanguages': spellLanguages.join(','),
     'scrollTogether': '$scrollTogether',
+    'editorFont': editorFont.name,
+    'editorFontSize': '$editorFontSize',
+    'editorLineHeight': '$editorLineHeight',
+    'lineNumbers': '$lineNumbers',
+    'wrapColumn': '$wrapColumn',
+    'markdownChecks': '$markdownChecks',
     'showHidden': '$showHidden',
     for (final k in ['authorName', 'authorEmail']) k: ?_prefs.getString(k),
   };
@@ -665,6 +763,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['spellCheck'] ?? '') case final v?) await setSpellCheck(v);
     if (app['spellLanguages'] case final v?) await setSpellLanguages(v.split(',').where((l) => l.isNotEmpty).toList());
     if (bool.tryParse(app['scrollTogether'] ?? '') case final v?) await setScrollTogether(v);
+    if (EditorFont.values.asNameMap()[app['editorFont']] case final v?) await setEditorFont(v);
+    if (double.tryParse(app['editorFontSize'] ?? '') case final v?) await setEditorFontSize(v);
+    if (double.tryParse(app['editorLineHeight'] ?? '') case final v?) await setEditorLineHeight(v);
+    if (bool.tryParse(app['lineNumbers'] ?? '') case final v?) await setLineNumbers(v);
+    if (int.tryParse(app['wrapColumn'] ?? '') case final v?) await setWrapColumn(v);
+    if (bool.tryParse(app['markdownChecks'] ?? '') case final v?) await setMarkdownChecks(v);
     if (bool.tryParse(app['showHidden'] ?? '') case final v?) await setShowHidden(v);
     for (final k in ['authorName', 'authorEmail']) {
       if (app[k] case final v?) await _prefs.setString(k, v);

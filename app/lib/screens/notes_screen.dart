@@ -22,6 +22,7 @@ import 'editor_screen.dart';
 import 'folder_settings_screen.dart';
 import 'graph_screen.dart';
 import 'history_screen.dart';
+import 'markdown_problems_screen.dart';
 import 'notebook_settings_screen.dart';
 import 'settings_file_screen.dart';
 import 'setup_screen.dart';
@@ -1034,6 +1035,13 @@ class _Drawer extends StatelessWidget {
           leading: const Icon(Icons.link_off),
           title: const Text('Broken links'),
           onTap: () => go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BrokenLinksScreen()))),
+        ),
+        ListTile(
+          contentPadding: padding,
+          leading: const Icon(Icons.rule),
+          title: const Text('Markdown problems'),
+          onTap: () =>
+              go(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MarkdownProblemsScreen()))),
         ),
         ListTile(
           contentPadding: padding,

@@ -108,6 +108,13 @@ service Githeft {
   rpc GetBrokenLinks(GetBrokenLinksRequest) returns (GetBrokenLinksResponse);
   // Every note and file a link can point to, to complete links.
   rpc ListLinkTargets(ListLinkTargetsRequest) returns (ListLinkTargetsResponse);
+  // Markdown mistakes, as markdownlint finds them: heading levels skipped,
+  // mixed bullets, spaces inside ** **, table rows short of cells and the
+  // like. .markdownlint.yaml (or .json, .jsonc, .yml, or
+  // .markdownlint-cli2.*) files in the notebook choose the rules, the one
+  // in a note's folder or the closest above it; without one, a set of
+  // rules that finds mistakes and leaves style alone.
+  rpc GetMarkdownProblems(GetMarkdownProblemsRequest) returns (GetMarkdownProblemsResponse);
 
   // Spelling: the words of a note the dictionaries do not know, how they
   // may be spelled, the notebook's own words (in .githeft-words, which
@@ -869,6 +876,52 @@ message BrokenLink {
 message GetBrokenLinksResponse {
   // In the order of the notes' paths and the links in them.
   repeated BrokenLink links = 1;
+}
+
+message GetMarkdownProblemsRequest {
+  string notebook_id = 1;
+  // Only this note; empty for every note.
+  string path = 2;
+  // The note's text as it is being edited, checked in place of its file.
+  optional string text = 3;
+}
+
+message MarkdownProblem {
+  // The note it is in.
+  string path = 1;
+  // The line (from 0) and where the problem is in it, in UTF-16 code
+  // units.
+  int32 line = 2;
+  int32 start = 3;
+  int32 end = 4;
+  // The rule, like MD001, its name, like heading-increment, and what is
+  // wrong.
+  string rule = 5;
+  string alias = 6;
+  string message = 7;
+  // The line, to show the problem in its place.
+  string line_text = 8;
+  optional MarkdownFix fix = 9;
+}
+
+// An edit that mends a problem: the text to put in place of a range of the
+// note's text (in UTF-16 code units), and what it does, like "Make it
+// level 3".
+message MarkdownFix {
+  int32 start = 1;
+  int32 end = 2;
+  string text = 3;
+  string title = 4;
+}
+
+message GetMarkdownProblemsResponse {
+  // In the order of the notes' paths and the problems in them.
+  repeated MarkdownProblem problems = 1;
+  // The configuration file the note is checked with (for one note), or
+  // empty for the built-in rules; and why it could not be read, when it
+  // could not (the built-in rules are used then).
+  string config = 2;
+  string config_error = 3;
 }
 
 message ListLinkTargetsRequest {

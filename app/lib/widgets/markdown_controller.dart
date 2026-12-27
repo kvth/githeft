@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../gen/githeft/v1/githeft.pb.dart' show MarkdownProblem;
 import '../markdown/folding.dart';
 import '../markdown/pandoc.dart' show headingAttributes;
 import '../markdown/syntax.dart' show slugify, taskItems;
@@ -65,6 +66,30 @@ class MarkdownController extends TextEditingController {
     return null;
   }
 
+  /// Markdown mistakes (as markdownlint finds them), marked with a yellow
+  /// wavy line, with what is wrong and how to mend it.
+  List<({TextRange range, MarkdownProblem problem})> _lint = const [];
+
+  List<({TextRange range, MarkdownProblem problem})> get markdownProblems => _lint;
+
+  void setMarkdownProblems(List<({TextRange range, MarkdownProblem problem})> problems) {
+    _lint = problems;
+    notifyListeners();
+  }
+
+  /// The problems around [offset], the narrowest first.
+  List<MarkdownProblem> problemsAt(int offset) {
+    final found = [
+      for (final l in _lint)
+        if (offset >= l.range.start && offset <= l.range.end) l,
+    ]..sort((a, b) => (a.range.end - a.range.start) - (b.range.end - b.range.start));
+    return [for (final l in found) l.problem];
+  }
+
+  /// The colour of the marks of Markdown mistakes.
+  static Color lintColor(ColorScheme colors) =>
+      colors.brightness == Brightness.dark ? const Color(0xFFE6B422) : const Color(0xFFB57F00);
+
   /// Words the dictionaries do not know, marked with a dotted line.
   List<TextRange> _misspelled = const [];
 
@@ -93,7 +118,7 @@ class MarkdownController extends TextEditingController {
   /// while it changes from [old] to [now], until they are looked for again:
   /// those after the change move, those it touches go.
   void _moveMarks(String old, String now) {
-    if (_broken.isEmpty && _misspelled.isEmpty) return;
+    if (_broken.isEmpty && _misspelled.isEmpty && _lint.isEmpty) return;
     final n = min(old.length, now.length);
     var p = 0;
     while (p < n && old.codeUnitAt(p) == now.codeUnitAt(p)) {
@@ -115,6 +140,10 @@ class MarkdownController extends TextEditingController {
         if (move(b.range) case final r?) (range: r, reason: b.reason),
     ];
     _misspelled = [for (final m in _misspelled) ?move(m)];
+    _lint = [
+      for (final l in _lint)
+        if (move(l.range) case final r?) (range: r, problem: l.problem),
+    ];
   }
 
   /// The search matches marked, for the document map.
@@ -578,6 +607,9 @@ class MarkdownController extends TextEditingController {
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
     var marked = _highlights.isEmpty ? spans : _marked(spans, base);
+    if (_lint.isNotEmpty) {
+      marked = _underline(marked, base, [for (final l in _lint) l.range], TextDecorationStyle.wavy, lintColor(colors));
+    }
     if (_broken.isNotEmpty) {
       marked = _underline(marked, base, [for (final b in _broken) b.range], TextDecorationStyle.wavy, colors.error);
     }

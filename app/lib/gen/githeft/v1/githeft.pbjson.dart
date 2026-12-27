@@ -1769,6 +1769,102 @@ final $typed_data.Uint8List getBrokenLinksResponseDescriptor =
         'ChZHZXRCcm9rZW5MaW5rc1Jlc3BvbnNlEiwKBWxpbmtzGAEgAygLMhYuZ2l0aGVmdC52MS5Ccm'
         '9rZW5MaW5rUgVsaW5rcw==');
 
+@$core.Deprecated('Use getMarkdownProblemsRequestDescriptor instead')
+const GetMarkdownProblemsRequest$json = {
+  '1': 'GetMarkdownProblemsRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '9': 0, '10': 'text', '17': true},
+  ],
+  '8': [
+    {'1': '_text'},
+  ],
+};
+
+/// Descriptor for `GetMarkdownProblemsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMarkdownProblemsRequestDescriptor =
+    $convert.base64Decode(
+        'ChpHZXRNYXJrZG93blByb2JsZW1zUmVxdWVzdBIfCgtub3RlYm9va19pZBgBIAEoCVIKbm90ZW'
+        'Jvb2tJZBISCgRwYXRoGAIgASgJUgRwYXRoEhcKBHRleHQYAyABKAlIAFIEdGV4dIgBAUIHCgVf'
+        'dGV4dA==');
+
+@$core.Deprecated('Use markdownProblemDescriptor instead')
+const MarkdownProblem$json = {
+  '1': 'MarkdownProblem',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'line', '3': 2, '4': 1, '5': 5, '10': 'line'},
+    {'1': 'start', '3': 3, '4': 1, '5': 5, '10': 'start'},
+    {'1': 'end', '3': 4, '4': 1, '5': 5, '10': 'end'},
+    {'1': 'rule', '3': 5, '4': 1, '5': 9, '10': 'rule'},
+    {'1': 'alias', '3': 6, '4': 1, '5': 9, '10': 'alias'},
+    {'1': 'message', '3': 7, '4': 1, '5': 9, '10': 'message'},
+    {'1': 'line_text', '3': 8, '4': 1, '5': 9, '10': 'lineText'},
+    {
+      '1': 'fix',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.MarkdownFix',
+      '9': 0,
+      '10': 'fix',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_fix'},
+  ],
+};
+
+/// Descriptor for `MarkdownProblem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markdownProblemDescriptor = $convert.base64Decode(
+    'Cg9NYXJrZG93blByb2JsZW0SEgoEcGF0aBgBIAEoCVIEcGF0aBISCgRsaW5lGAIgASgFUgRsaW'
+    '5lEhQKBXN0YXJ0GAMgASgFUgVzdGFydBIQCgNlbmQYBCABKAVSA2VuZBISCgRydWxlGAUgASgJ'
+    'UgRydWxlEhQKBWFsaWFzGAYgASgJUgVhbGlhcxIYCgdtZXNzYWdlGAcgASgJUgdtZXNzYWdlEh'
+    'sKCWxpbmVfdGV4dBgIIAEoCVIIbGluZVRleHQSLgoDZml4GAkgASgLMhcuZ2l0aGVmdC52MS5N'
+    'YXJrZG93bkZpeEgAUgNmaXiIAQFCBgoEX2ZpeA==');
+
+@$core.Deprecated('Use markdownFixDescriptor instead')
+const MarkdownFix$json = {
+  '1': 'MarkdownFix',
+  '2': [
+    {'1': 'start', '3': 1, '4': 1, '5': 5, '10': 'start'},
+    {'1': 'end', '3': 2, '4': 1, '5': 5, '10': 'end'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'title', '3': 4, '4': 1, '5': 9, '10': 'title'},
+  ],
+};
+
+/// Descriptor for `MarkdownFix`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markdownFixDescriptor = $convert.base64Decode(
+    'CgtNYXJrZG93bkZpeBIUCgVzdGFydBgBIAEoBVIFc3RhcnQSEAoDZW5kGAIgASgFUgNlbmQSEg'
+    'oEdGV4dBgDIAEoCVIEdGV4dBIUCgV0aXRsZRgEIAEoCVIFdGl0bGU=');
+
+@$core.Deprecated('Use getMarkdownProblemsResponseDescriptor instead')
+const GetMarkdownProblemsResponse$json = {
+  '1': 'GetMarkdownProblemsResponse',
+  '2': [
+    {
+      '1': 'problems',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.MarkdownProblem',
+      '10': 'problems'
+    },
+    {'1': 'config', '3': 2, '4': 1, '5': 9, '10': 'config'},
+    {'1': 'config_error', '3': 3, '4': 1, '5': 9, '10': 'configError'},
+  ],
+};
+
+/// Descriptor for `GetMarkdownProblemsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMarkdownProblemsResponseDescriptor =
+    $convert.base64Decode(
+        'ChtHZXRNYXJrZG93blByb2JsZW1zUmVzcG9uc2USNwoIcHJvYmxlbXMYASADKAsyGy5naXRoZW'
+        'Z0LnYxLk1hcmtkb3duUHJvYmxlbVIIcHJvYmxlbXMSFgoGY29uZmlnGAIgASgJUgZjb25maWcS'
+        'IQoMY29uZmlnX2Vycm9yGAMgASgJUgtjb25maWdFcnJvcg==');
+
 @$core.Deprecated('Use listLinkTargetsRequestDescriptor instead')
 const ListLinkTargetsRequest$json = {
   '1': 'ListLinkTargetsRequest',

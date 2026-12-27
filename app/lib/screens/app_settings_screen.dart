@@ -153,6 +153,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     await _loadKeys();
   }
 
+  static const _lineHeights = [1.2, 1.35, 1.5, 1.75, 2.0];
+  static const _wrapColumns = [0, 72, 80, 100, 120];
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -217,6 +220,91 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ),
           ),
           section('Editing'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Font'),
+            subtitle: const Text('Of the text in the editor; code and tables stay in monospace'),
+            trailing: DropdownButton<EditorFont>(
+              value: state.editorFont,
+              onChanged: (v) => v == null ? null : state.setEditorFont(v),
+              items: const [
+                DropdownMenuItem(value: EditorFont.sans, child: Text('Sans serif')),
+                DropdownMenuItem(value: EditorFont.serif, child: Text('Serif')),
+                DropdownMenuItem(value: EditorFont.mono, child: Text('Monospace')),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Text size'),
+            subtitle: const Text('Also Ctrl and + or − in the editor, Ctrl+0 back to 16'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  tooltip: 'Smaller',
+                  onPressed: state.editorFontSize > AppState.minFontSize
+                      ? () => state.setEditorFontSize(state.editorFontSize - 1)
+                      : null,
+                ),
+                SizedBox(width: 28, child: Text('${state.editorFontSize.round()}', textAlign: TextAlign.center)),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Bigger',
+                  onPressed: state.editorFontSize < AppState.maxFontSize
+                      ? () => state.setEditorFontSize(state.editorFontSize + 1)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Line spacing'),
+            subtitle: const Text('How high the lines are, as a multiple of the text size'),
+            trailing: DropdownButton<double>(
+              value: _lineHeights.contains(state.editorLineHeight)
+                  ? state.editorLineHeight
+                  : AppState.defaultLineHeight,
+              onChanged: (v) => v == null ? null : state.setEditorLineHeight(v),
+              items: [
+                for (final h in _lineHeights)
+                  DropdownMenuItem(value: h, child: Text(h == AppState.defaultLineHeight ? '$h (normal)' : '$h')),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Wrap lines'),
+            subtitle: const Text('Long lines go on below, at the edge or after a number of characters'),
+            trailing: DropdownButton<int>(
+              value: _wrapColumns.contains(state.wrapColumn) ? state.wrapColumn : 0,
+              onChanged: (v) => v == null ? null : state.setWrapColumn(v),
+              items: [
+                for (final c in _wrapColumns)
+                  DropdownMenuItem(value: c, child: Text(c == 0 ? 'At the edge' : 'After $c')),
+              ],
+            ),
+          ),
+          toggle(
+            'Line numbers',
+            'Beside the lines of notes and text files; folded lines are skipped',
+            state.lineNumbers,
+            state.setLineNumbers,
+          ),
+          Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'The quick brown fox jumps over the lazy dog.\nZwölf Boxkämpfer jagen Viktor quer über den Sylter Deich.',
+              style: state.editorStyle(theme.textTheme.bodyLarge!),
+            ),
+          ),
           toggle(
             'Close brackets',
             'Typing ( [ or ` adds the closing one; typing * _ ~ = ( [ ` or quotes over selected text wraps it.',
@@ -248,6 +336,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             subtitle: Text(state.spellCheck ? 'Languages, dictionaries and the notebook\'s words' : 'Not checked'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SpellingScreen())),
+          ),
+          toggle(
+            'Markdown checks',
+            'Mistakes like skipped heading levels, mixed bullets or ** bold ** with spaces get a yellow wavy line, '
+                'as markdownlint finds them. A .markdownlint.yaml in the notebook chooses the rules.',
+            state.markdownChecks,
+            state.setMarkdownChecks,
           ),
           toggle(
             'Scroll the preview with the text',

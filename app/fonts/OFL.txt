@@ -1,6 +1,12 @@
 Copyright 2010-2020 Google Inc. and Google LLC (Noto Sans Mono, subset to Latin
 and some symbols for Githeft).
 
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo,
+Tinos and Cousine. Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name
+Liberation. (Githeft Serif: Liberation Serif 2, subset to Latin, Greek,
+Cyrillic and some symbols for Githeft, and renamed as the Reserved Font Names
+require.)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
 PREAMBLE

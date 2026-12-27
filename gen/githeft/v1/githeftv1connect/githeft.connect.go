@@ -131,6 +131,9 @@ const (
 	GitheftGetBrokenLinksProcedure = "/githeft.v1.Githeft/GetBrokenLinks"
 	// GitheftListLinkTargetsProcedure is the fully-qualified name of the Githeft's ListLinkTargets RPC.
 	GitheftListLinkTargetsProcedure = "/githeft.v1.Githeft/ListLinkTargets"
+	// GitheftGetMarkdownProblemsProcedure is the fully-qualified name of the Githeft's
+	// GetMarkdownProblems RPC.
+	GitheftGetMarkdownProblemsProcedure = "/githeft.v1.Githeft/GetMarkdownProblems"
 	// GitheftCheckSpellingProcedure is the fully-qualified name of the Githeft's CheckSpelling RPC.
 	GitheftCheckSpellingProcedure = "/githeft.v1.Githeft/CheckSpelling"
 	// GitheftSuggestSpellingProcedure is the fully-qualified name of the Githeft's SuggestSpelling RPC.
@@ -307,6 +310,13 @@ type GitheftClient interface {
 	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
 	// Every note and file a link can point to, to complete links.
 	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
+	// Markdown mistakes, as markdownlint finds them: heading levels skipped,
+	// mixed bullets, spaces inside ** **, table rows short of cells and the
+	// like. .markdownlint.yaml (or .json, .jsonc, .yml, or
+	// .markdownlint-cli2.*) files in the notebook choose the rules, the one
+	// in a note's folder or the closest above it; without one, a set of
+	// rules that finds mistakes and leaves style alone.
+	GetMarkdownProblems(context.Context, *connect.Request[v1.GetMarkdownProblemsRequest]) (*connect.Response[v1.GetMarkdownProblemsResponse], error)
 	// Spelling: the words of a note the dictionaries do not know, how they
 	// may be spelled, the notebook's own words (in .githeft-words, which
 	// syncs), and the dictionaries on the device: English comes with the
@@ -685,6 +695,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
 			connect.WithClientOptions(opts...),
 		),
+		getMarkdownProblems: connect.NewClient[v1.GetMarkdownProblemsRequest, v1.GetMarkdownProblemsResponse](
+			httpClient,
+			baseURL+GitheftGetMarkdownProblemsProcedure,
+			connect.WithSchema(githeftMethods.ByName("GetMarkdownProblems")),
+			connect.WithClientOptions(opts...),
+		),
 		checkSpelling: connect.NewClient[v1.CheckSpellingRequest, v1.CheckSpellingResponse](
 			httpClient,
 			baseURL+GitheftCheckSpellingProcedure,
@@ -912,90 +928,91 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 
 // githeftClient implements GitheftClient.
 type githeftClient struct {
-	listNotebooks     *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
-	createNotebook    *connect.Client[v1.CreateNotebookRequest, v1.Notebook]
-	updateNotebook    *connect.Client[v1.UpdateNotebookRequest, v1.Notebook]
-	deleteNotebook    *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
-	generateSshKey    *connect.Client[v1.GenerateSshKeyRequest, v1.SshKey]
-	importSshKey      *connect.Client[v1.ImportSshKeyRequest, v1.SshKey]
-	getSshKey         *connect.Client[v1.GetSshKeyRequest, v1.SshKey]
-	listSshKeys       *connect.Client[v1.ListSshKeysRequest, v1.ListSshKeysResponse]
-	renameSshKey      *connect.Client[v1.RenameSshKeyRequest, v1.SshKey]
-	deleteSshKey      *connect.Client[v1.DeleteSshKeyRequest, v1.DeleteSshKeyResponse]
-	listHostKeys      *connect.Client[v1.ListHostKeysRequest, v1.ListHostKeysResponse]
-	testRemote        *connect.Client[v1.TestRemoteRequest, v1.TestRemoteResponse]
-	forgetHostKey     *connect.Client[v1.ForgetHostKeyRequest, v1.ForgetHostKeyResponse]
-	listNotes         *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
-	getNote           *connect.Client[v1.GetNoteRequest, v1.Note]
-	saveNote          *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
-	renameNote        *connect.Client[v1.RenameNoteRequest, v1.RenameNoteResponse]
-	deleteNote        *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
-	moveNotes         *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
-	createFolder      *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
-	renameFolder      *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
-	deleteFolder      *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
-	getFolderSettings *connect.Client[v1.GetFolderSettingsRequest, v1.GetFolderSettingsResponse]
-	setFolderSettings *connect.Client[v1.SetFolderSettingsRequest, v1.GetFolderSettingsResponse]
-	getSettingsFile   *connect.Client[v1.GetSettingsFileRequest, v1.SettingsFile]
-	checkSettingsFile *connect.Client[v1.CheckSettingsFileRequest, v1.SettingsFile]
-	saveSettingsFile  *connect.Client[v1.SaveSettingsFileRequest, v1.SettingsFile]
-	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
-	renameTag         *connect.Client[v1.RenameTagRequest, v1.RenameTagResponse]
-	deleteTag         *connect.Client[v1.DeleteTagRequest, v1.DeleteTagResponse]
-	setTagColor       *connect.Client[v1.SetTagColorRequest, v1.SetTagColorResponse]
-	updateNoteMeta    *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
-	compareNotes      *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
-	resolveConflict   *connect.Client[v1.ResolveConflictRequest, v1.Note]
-	listTrash         *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
-	restoreTrash      *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
-	deleteTrash       *connect.Client[v1.DeleteTrashRequest, v1.DeleteTrashResponse]
-	importKeep        *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
-	addAttachment     *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
-	getFile           *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
-	saveFile          *connect.Client[v1.SaveFileRequest, v1.SaveFileResponse]
-	exportZip         *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
-	resolveLink       *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
-	getBacklinks      *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
-	getLinkGraph      *connect.Client[v1.GetLinkGraphRequest, v1.LinkGraph]
-	getBrokenLinks    *connect.Client[v1.GetBrokenLinksRequest, v1.GetBrokenLinksResponse]
-	listLinkTargets   *connect.Client[v1.ListLinkTargetsRequest, v1.ListLinkTargetsResponse]
-	checkSpelling     *connect.Client[v1.CheckSpellingRequest, v1.CheckSpellingResponse]
-	suggestSpelling   *connect.Client[v1.SuggestSpellingRequest, v1.SuggestSpellingResponse]
-	addWord           *connect.Client[v1.AddWordRequest, v1.AddWordResponse]
-	listDictionaries  *connect.Client[v1.ListDictionariesRequest, v1.ListDictionariesResponse]
-	installDictionary *connect.Client[v1.InstallDictionaryRequest, v1.Dictionary]
-	removeDictionary  *connect.Client[v1.RemoveDictionaryRequest, v1.RemoveDictionaryResponse]
-	getLinkPreview    *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
-	takeShare         *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
-	hostInfo          *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
-	hostLoginStart    *connect.Client[v1.HostLoginStartRequest, v1.HostLoginStartResponse]
-	hostLoginPoll     *connect.Client[v1.HostLoginPollRequest, v1.HostLoginPollResponse]
-	hostListRepos     *connect.Client[v1.HostListReposRequest, v1.HostListReposResponse]
-	hostCreateRepo    *connect.Client[v1.HostCreateRepoRequest, v1.HostRepo]
-	hostAddDeployKey  *connect.Client[v1.HostAddDeployKeyRequest, v1.HostAddDeployKeyResponse]
-	sync              *connect.Client[v1.SyncRequest, v1.SyncStatus]
-	getSyncStatus     *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
-	getSyncPreview    *connect.Client[v1.GetSyncPreviewRequest, v1.SyncPreview]
-	syncAll           *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
-	getStorage        *connect.Client[v1.GetStorageRequest, v1.NotebookStorage]
-	compactNotebook   *connect.Client[v1.CompactNotebookRequest, v1.NotebookStorage]
-	exportSettings    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
-	importSettings    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
-	listCommits       *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
-	fetchHistory      *connect.Client[v1.FetchHistoryRequest, v1.FetchHistoryResponse]
-	getCommit         *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
-	getFileDiff       *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
-	searchHistory     *connect.Client[v1.SearchHistoryRequest, v1.SearchHistoryResponse]
-	compareVersions   *connect.Client[v1.CompareVersionsRequest, v1.CompareVersionsResponse]
-	checkout          *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
-	restore           *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
-	revertCommit      *connect.Client[v1.RevertCommitRequest, v1.RevertCommitResponse]
-	blame             *connect.Client[v1.BlameRequest, v1.BlameResponse]
-	listBranches      *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
-	switchBranch      *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
-	mergeBranch       *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
-	renameBranch      *connect.Client[v1.RenameBranchRequest, v1.RenameBranchResponse]
-	deleteBranch      *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
+	listNotebooks       *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
+	createNotebook      *connect.Client[v1.CreateNotebookRequest, v1.Notebook]
+	updateNotebook      *connect.Client[v1.UpdateNotebookRequest, v1.Notebook]
+	deleteNotebook      *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
+	generateSshKey      *connect.Client[v1.GenerateSshKeyRequest, v1.SshKey]
+	importSshKey        *connect.Client[v1.ImportSshKeyRequest, v1.SshKey]
+	getSshKey           *connect.Client[v1.GetSshKeyRequest, v1.SshKey]
+	listSshKeys         *connect.Client[v1.ListSshKeysRequest, v1.ListSshKeysResponse]
+	renameSshKey        *connect.Client[v1.RenameSshKeyRequest, v1.SshKey]
+	deleteSshKey        *connect.Client[v1.DeleteSshKeyRequest, v1.DeleteSshKeyResponse]
+	listHostKeys        *connect.Client[v1.ListHostKeysRequest, v1.ListHostKeysResponse]
+	testRemote          *connect.Client[v1.TestRemoteRequest, v1.TestRemoteResponse]
+	forgetHostKey       *connect.Client[v1.ForgetHostKeyRequest, v1.ForgetHostKeyResponse]
+	listNotes           *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
+	getNote             *connect.Client[v1.GetNoteRequest, v1.Note]
+	saveNote            *connect.Client[v1.SaveNoteRequest, v1.SaveNoteResponse]
+	renameNote          *connect.Client[v1.RenameNoteRequest, v1.RenameNoteResponse]
+	deleteNote          *connect.Client[v1.DeleteNoteRequest, v1.DeleteNoteResponse]
+	moveNotes           *connect.Client[v1.MoveNotesRequest, v1.MoveNotesResponse]
+	createFolder        *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
+	renameFolder        *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
+	deleteFolder        *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
+	getFolderSettings   *connect.Client[v1.GetFolderSettingsRequest, v1.GetFolderSettingsResponse]
+	setFolderSettings   *connect.Client[v1.SetFolderSettingsRequest, v1.GetFolderSettingsResponse]
+	getSettingsFile     *connect.Client[v1.GetSettingsFileRequest, v1.SettingsFile]
+	checkSettingsFile   *connect.Client[v1.CheckSettingsFileRequest, v1.SettingsFile]
+	saveSettingsFile    *connect.Client[v1.SaveSettingsFileRequest, v1.SettingsFile]
+	listTags            *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
+	renameTag           *connect.Client[v1.RenameTagRequest, v1.RenameTagResponse]
+	deleteTag           *connect.Client[v1.DeleteTagRequest, v1.DeleteTagResponse]
+	setTagColor         *connect.Client[v1.SetTagColorRequest, v1.SetTagColorResponse]
+	updateNoteMeta      *connect.Client[v1.UpdateNoteMetaRequest, v1.Note]
+	compareNotes        *connect.Client[v1.CompareNotesRequest, v1.CompareNotesResponse]
+	resolveConflict     *connect.Client[v1.ResolveConflictRequest, v1.Note]
+	listTrash           *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
+	restoreTrash        *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
+	deleteTrash         *connect.Client[v1.DeleteTrashRequest, v1.DeleteTrashResponse]
+	importKeep          *connect.Client[v1.ImportKeepRequest, v1.ImportKeepResponse]
+	addAttachment       *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
+	getFile             *connect.Client[v1.GetFileRequest, v1.GetFileResponse]
+	saveFile            *connect.Client[v1.SaveFileRequest, v1.SaveFileResponse]
+	exportZip           *connect.Client[v1.ExportZipRequest, v1.ExportZipResponse]
+	resolveLink         *connect.Client[v1.ResolveLinkRequest, v1.ResolveLinkResponse]
+	getBacklinks        *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
+	getLinkGraph        *connect.Client[v1.GetLinkGraphRequest, v1.LinkGraph]
+	getBrokenLinks      *connect.Client[v1.GetBrokenLinksRequest, v1.GetBrokenLinksResponse]
+	listLinkTargets     *connect.Client[v1.ListLinkTargetsRequest, v1.ListLinkTargetsResponse]
+	getMarkdownProblems *connect.Client[v1.GetMarkdownProblemsRequest, v1.GetMarkdownProblemsResponse]
+	checkSpelling       *connect.Client[v1.CheckSpellingRequest, v1.CheckSpellingResponse]
+	suggestSpelling     *connect.Client[v1.SuggestSpellingRequest, v1.SuggestSpellingResponse]
+	addWord             *connect.Client[v1.AddWordRequest, v1.AddWordResponse]
+	listDictionaries    *connect.Client[v1.ListDictionariesRequest, v1.ListDictionariesResponse]
+	installDictionary   *connect.Client[v1.InstallDictionaryRequest, v1.Dictionary]
+	removeDictionary    *connect.Client[v1.RemoveDictionaryRequest, v1.RemoveDictionaryResponse]
+	getLinkPreview      *connect.Client[v1.GetLinkPreviewRequest, v1.LinkPreview]
+	takeShare           *connect.Client[v1.TakeShareRequest, v1.TakeShareResponse]
+	hostInfo            *connect.Client[v1.HostInfoRequest, v1.HostInfoResponse]
+	hostLoginStart      *connect.Client[v1.HostLoginStartRequest, v1.HostLoginStartResponse]
+	hostLoginPoll       *connect.Client[v1.HostLoginPollRequest, v1.HostLoginPollResponse]
+	hostListRepos       *connect.Client[v1.HostListReposRequest, v1.HostListReposResponse]
+	hostCreateRepo      *connect.Client[v1.HostCreateRepoRequest, v1.HostRepo]
+	hostAddDeployKey    *connect.Client[v1.HostAddDeployKeyRequest, v1.HostAddDeployKeyResponse]
+	sync                *connect.Client[v1.SyncRequest, v1.SyncStatus]
+	getSyncStatus       *connect.Client[v1.GetSyncStatusRequest, v1.SyncStatus]
+	getSyncPreview      *connect.Client[v1.GetSyncPreviewRequest, v1.SyncPreview]
+	syncAll             *connect.Client[v1.SyncAllRequest, v1.SyncAllResponse]
+	getStorage          *connect.Client[v1.GetStorageRequest, v1.NotebookStorage]
+	compactNotebook     *connect.Client[v1.CompactNotebookRequest, v1.NotebookStorage]
+	exportSettings      *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
+	importSettings      *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	listCommits         *connect.Client[v1.ListCommitsRequest, v1.ListCommitsResponse]
+	fetchHistory        *connect.Client[v1.FetchHistoryRequest, v1.FetchHistoryResponse]
+	getCommit           *connect.Client[v1.GetCommitRequest, v1.GetCommitResponse]
+	getFileDiff         *connect.Client[v1.GetFileDiffRequest, v1.GetFileDiffResponse]
+	searchHistory       *connect.Client[v1.SearchHistoryRequest, v1.SearchHistoryResponse]
+	compareVersions     *connect.Client[v1.CompareVersionsRequest, v1.CompareVersionsResponse]
+	checkout            *connect.Client[v1.CheckoutRequest, v1.CheckoutResponse]
+	restore             *connect.Client[v1.RestoreRequest, v1.RestoreResponse]
+	revertCommit        *connect.Client[v1.RevertCommitRequest, v1.RevertCommitResponse]
+	blame               *connect.Client[v1.BlameRequest, v1.BlameResponse]
+	listBranches        *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
+	switchBranch        *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
+	mergeBranch         *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
+	renameBranch        *connect.Client[v1.RenameBranchRequest, v1.RenameBranchResponse]
+	deleteBranch        *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
 }
 
 // ListNotebooks calls githeft.v1.Githeft.ListNotebooks.
@@ -1231,6 +1248,11 @@ func (c *githeftClient) GetBrokenLinks(ctx context.Context, req *connect.Request
 // ListLinkTargets calls githeft.v1.Githeft.ListLinkTargets.
 func (c *githeftClient) ListLinkTargets(ctx context.Context, req *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error) {
 	return c.listLinkTargets.CallUnary(ctx, req)
+}
+
+// GetMarkdownProblems calls githeft.v1.Githeft.GetMarkdownProblems.
+func (c *githeftClient) GetMarkdownProblems(ctx context.Context, req *connect.Request[v1.GetMarkdownProblemsRequest]) (*connect.Response[v1.GetMarkdownProblemsResponse], error) {
+	return c.getMarkdownProblems.CallUnary(ctx, req)
 }
 
 // CheckSpelling calls githeft.v1.Githeft.CheckSpelling.
@@ -1514,6 +1536,13 @@ type GitheftHandler interface {
 	GetBrokenLinks(context.Context, *connect.Request[v1.GetBrokenLinksRequest]) (*connect.Response[v1.GetBrokenLinksResponse], error)
 	// Every note and file a link can point to, to complete links.
 	ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error)
+	// Markdown mistakes, as markdownlint finds them: heading levels skipped,
+	// mixed bullets, spaces inside ** **, table rows short of cells and the
+	// like. .markdownlint.yaml (or .json, .jsonc, .yml, or
+	// .markdownlint-cli2.*) files in the notebook choose the rules, the one
+	// in a note's folder or the closest above it; without one, a set of
+	// rules that finds mistakes and leaves style alone.
+	GetMarkdownProblems(context.Context, *connect.Request[v1.GetMarkdownProblemsRequest]) (*connect.Response[v1.GetMarkdownProblemsResponse], error)
 	// Spelling: the words of a note the dictionaries do not know, how they
 	// may be spelled, the notebook's own words (in .githeft-words, which
 	// syncs), and the dictionaries on the device: English comes with the
@@ -1888,6 +1917,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("ListLinkTargets")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftGetMarkdownProblemsHandler := connect.NewUnaryHandler(
+		GitheftGetMarkdownProblemsProcedure,
+		svc.GetMarkdownProblems,
+		connect.WithSchema(githeftMethods.ByName("GetMarkdownProblems")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftCheckSpellingHandler := connect.NewUnaryHandler(
 		GitheftCheckSpellingProcedure,
 		svc.CheckSpelling,
@@ -2206,6 +2241,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftGetBrokenLinksHandler.ServeHTTP(w, r)
 		case GitheftListLinkTargetsProcedure:
 			githeftListLinkTargetsHandler.ServeHTTP(w, r)
+		case GitheftGetMarkdownProblemsProcedure:
+			githeftGetMarkdownProblemsHandler.ServeHTTP(w, r)
 		case GitheftCheckSpellingProcedure:
 			githeftCheckSpellingHandler.ServeHTTP(w, r)
 		case GitheftSuggestSpellingProcedure:
@@ -2475,6 +2512,10 @@ func (UnimplementedGitheftHandler) GetBrokenLinks(context.Context, *connect.Requ
 
 func (UnimplementedGitheftHandler) ListLinkTargets(context.Context, *connect.Request[v1.ListLinkTargetsRequest]) (*connect.Response[v1.ListLinkTargetsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.ListLinkTargets is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) GetMarkdownProblems(context.Context, *connect.Request[v1.GetMarkdownProblemsRequest]) (*connect.Response[v1.GetMarkdownProblemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.GetMarkdownProblems is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) CheckSpelling(context.Context, *connect.Request[v1.CheckSpellingRequest]) (*connect.Response[v1.CheckSpellingResponse], error) {

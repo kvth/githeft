@@ -11,6 +11,7 @@ import '../markdown/code_highlight.dart' show monoFont, monoFallback;
 import '../state.dart';
 import '../widgets/code_editing.dart';
 import '../widgets/file_view.dart';
+import '../widgets/line_numbers.dart';
 import '../widgets/menu_entry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/notebook_files.dart' show FileMenuButton;
@@ -46,6 +47,7 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
   late final CodeEditingController _text = CodeEditingController(text: widget.content.text, language: _language);
   final _undo = UndoHistoryController();
   final _focus = FocusNode();
+  final _scroll = ScrollController();
   final _find = TextEditingController();
   final _findFocus = FocusNode();
 
@@ -82,6 +84,7 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
     _text.dispose();
     _undo.dispose();
     _focus.dispose();
+    _scroll.dispose();
     _find.dispose();
     _findFocus.dispose();
     super.dispose();
@@ -254,12 +257,14 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mono = theme.textTheme.bodyMedium!.copyWith(
-      fontFamily: monoFont,
-      fontFamilyFallback: monoFallback,
-      fontSize: 14,
-      height: 1.4,
+    final app = AppScope.of(context);
+    final mono = app.codeStyle(
+      theme.textTheme.bodyMedium!.copyWith(fontFamily: monoFont, fontFamilyFallback: monoFallback),
     );
+    final numberStyle = mono.copyWith(height: 1, color: theme.colorScheme.onSurfaceVariant);
+    final numbers = app.lineNumbers
+        ? LineNumbers.widthFor('\n'.allMatches(_text.text).length + 1, numberStyle, MediaQuery.textScalerOf(context))
+        : 0.0;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -340,28 +345,45 @@ class _TextFileScreenState extends State<TextFileScreen> with WidgetsBindingObse
                 Expanded(
                   child: _table
                       ? CsvTableView(text: _text.text, tabs: p.extension(widget.path).toLowerCase() == '.tsv')
-                      : ParagraphClicks(
-                          controller: _text,
-                          child: TextField(
-                            controller: _text,
-                            focusNode: _focus,
-                            undoController: _undo,
-                            expands: true,
-                            maxLines: null,
-                            minLines: null,
-                            keyboardType: TextInputType.multiline,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            inputFormatters: [AutoIndentFormatter()],
-                            textAlignVertical: TextAlignVertical.top,
-                            style: mono,
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      : Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ParagraphClicks(
+                                controller: _text,
+                                child: TextField(
+                                  controller: _text,
+                                  focusNode: _focus,
+                                  undoController: _undo,
+                                  scrollController: _scroll,
+                                  expands: true,
+                                  maxLines: null,
+                                  minLines: null,
+                                  keyboardType: TextInputType.multiline,
+                                  autocorrect: false,
+                                  enableSuggestions: false,
+                                  smartDashesType: SmartDashesType.disabled,
+                                  smartQuotesType: SmartQuotesType.disabled,
+                                  inputFormatters: [AutoIndentFormatter()],
+                                  textAlignVertical: TextAlignVertical.top,
+                                  style: mono,
+                                  decoration: InputDecoration(
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.fromLTRB(16 + numbers, 12, 16, 24),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (app.lineNumbers)
+                              Positioned.fill(
+                                child: LineNumbers(
+                                  controller: _text,
+                                  focus: _focus,
+                                  scroll: _scroll,
+                                  style: numberStyle,
+                                  right: 12,
+                                ),
+                              ),
+                          ],
                         ),
                 ),
                 if (!_table) _toolbar(theme),

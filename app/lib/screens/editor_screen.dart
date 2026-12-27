@@ -26,6 +26,7 @@ import '../widgets/checklist_editor.dart';
 import '../widgets/document_map.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/fold_gutter.dart';
+import '../widgets/line_numbers.dart';
 import '../widgets/link_completion.dart';
 import '../widgets/link_preview.dart';
 import '../widgets/menu_entry.dart';
@@ -849,8 +850,15 @@ class NoteReference {
 }
 
 class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
-  /// The room left of the text, for the fold arrows.
-  static const _gutter = 20.0;
+  /// The room left of the text for the fold arrows, and left of them for
+  /// the line numbers when they are on.
+  static const _foldGutter = 20.0;
+  double _numbersWidth = 0;
+  double get _gutter => _foldGutter + _numbersWidth;
+
+  /// How wide [AppState.wrapColumn] characters of text are, for the style
+  /// it was measured in.
+  (TextStyle, TextScaler, int, double)? _columnWidth;
 
   final _text = MarkdownController();
   final _focus = FocusNode();
@@ -899,6 +907,13 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Looks for broken links in the note a moment after typing.
   Timer? _linksTimer;
   int _linksCheck = 0;
+
+  /// The Markdown checks: which run is the latest, the text it checked
+  /// (which the fixes are for), and the problems at the cursor.
+  int _lintCheck = 0;
+  String? _lintText;
+  List<MarkdownProblem> _cursorProblems = const [];
+  bool? _lintWasOn;
 
   /// Checks the spelling a moment after typing; the misspelled word at the
   /// cursor and the suggestions for it; words ignored until the note is
@@ -1117,8 +1132,12 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       ? ('preview', _previewScroll)
       : ('text', _textScroll);
 
-  /// The width of the scrolled view, which wraps the lines.
-  static double _viewWidth(ScrollPosition position) => position.context.storageContext.size?.width ?? 0;
+  /// The width of the scrolled view, which wraps the lines. From its render
+  /// object, as this is also asked while the editor closes, during a build.
+  static double _viewWidth(ScrollPosition position) => switch (position.context.storageContext.findRenderObject()) {
+    final RenderBox box when box.hasSize => box.size.width,
+    _ => 0,
+  };
 
   /// Keeps where the note is scrolled to, to come back there next time.
   void _rememberPosition() {
@@ -1309,7 +1328,68 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Looks for broken links a moment after the typing stopped.
   void _checkLinksSoon() {
     _linksTimer?.cancel();
-    _linksTimer = Timer(const Duration(milliseconds: 800), _checkLinks);
+    _linksTimer = Timer(const Duration(milliseconds: 800), () {
+      _checkLinks();
+      _checkMarkdown();
+    });
+  }
+
+  /// Marks the Markdown mistakes of the text, as markdownlint finds them.
+  Future<void> _checkMarkdown() async {
+    if (!mounted || _loading || _error != null) return;
+    final app = AppScope.read(context);
+    final check = ++_lintCheck;
+    if (!app.markdownChecks || (_type == NoteType.NOTE_TYPE_CHECKLIST && !_raw)) {
+      if (_text.markdownProblems.isNotEmpty) _text.setMarkdownProblems(const []);
+      _updateCursorInfo();
+      return;
+    }
+    final text = _text.text;
+    try {
+      final res = await app.api.getMarkdownProblems(
+        GetMarkdownProblemsRequest(
+          notebookId: widget.notebook.id,
+          path: _path ?? p.posix.join(_folder, 'untitled.md'),
+          text: text,
+        ),
+      );
+      if (!mounted || check != _lintCheck || _text.text != text) return;
+      final starts = _text.lineStarts;
+      _lintText = text;
+      _text.setMarkdownProblems([
+        for (final m in res.problems)
+          if (m.line < starts.length)
+            if ((starts[m.line] + m.start, starts[m.line] + m.end) case (final a, final b))
+              // An empty range (a missing line break) marks what is before it.
+              (
+                range: a < b
+                    ? TextRange(start: a, end: min(b, text.length))
+                    : TextRange(start: max(0, a - 1), end: min(max(a, 1), text.length)),
+                problem: m,
+              ),
+      ]);
+      _updateCursorInfo(always: true);
+    } catch (_) {
+      // Then nothing is marked.
+    }
+  }
+
+  /// Mends a problem as its fix says, after checking again when the text
+  /// changed since it was found.
+  Future<void> _applyFix(MarkdownProblem problem) async {
+    var fix = problem.hasFix() ? problem.fix : null;
+    if (_text.text != _lintText) {
+      await _checkMarkdown();
+      final at = _text.selection.isValid ? _text.selection.baseOffset : 0;
+      fix = _text.problemsAt(at).where((p) => p.rule == problem.rule && p.hasFix()).map((p) => p.fix).firstOrNull;
+    }
+    final text = _text.text;
+    if (fix == null || !mounted || fix.end > text.length || fix.start > fix.end) return;
+    _text.value = TextEditingValue(
+      text: text.replaceRange(fix.start, fix.end, fix.text),
+      selection: TextSelection.collapsed(offset: fix.start + fix.text.length),
+    );
+    _focus.requestFocus();
   }
 
   /// Marks the links of the text that find nothing.
@@ -1578,11 +1658,17 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final link = editing && sel.isCollapsed ? _text.linkAt(sel.baseOffset) : null;
     final inTable = editing && _text.table != null;
     final word = editing && link == null ? _text.misspellingAt(sel) : null;
-    if (always || link != _cursorLink || inTable != _inTable || word != _cursorWord) {
+    final problems = editing && sel.isCollapsed ? _text.problemsAt(sel.baseOffset) : const <MarkdownProblem>[];
+    if (always ||
+        link != _cursorLink ||
+        inTable != _inTable ||
+        word != _cursorWord ||
+        !listEquals(problems, _cursorProblems)) {
       setState(() {
         _cursorLink = link;
         _inTable = inTable;
         _cursorWord = word;
+        _cursorProblems = problems;
       });
     }
   }
@@ -1610,6 +1696,19 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       // Then it is text.
     }
     editable?.pasteText(SelectionChangedCause.keyboard);
+  }
+
+  /// Makes the editor's text a point bigger (1) or smaller (-1), or the
+  /// usual size (0).
+  void _zoomText(int step) {
+    final app = AppScope.read(context);
+    final size = step == 0 ? AppState.defaultFontSize : app.editorFontSize + step;
+    unawaited(app.setEditorFontSize(size));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(duration: const Duration(seconds: 1), content: Text('Text size ${app.editorFontSize.round()}')),
+      );
   }
 
   /// Tab and Shift+Tab move between table cells and indent list items,
@@ -1955,6 +2054,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       }
       unawaited(_loadBacklinks());
       unawaited(_checkLinks());
+      unawaited(_checkMarkdown());
       unawaited(_checkSpelling());
     } catch (e) {
       if (mounted && e is GrpcError && e.code == StatusCode.notFound) {
@@ -2721,6 +2821,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkSpelling());
     }
     _spellWasOn = spellOn;
+    final lintOn = AppScope.of(context).markdownChecks;
+    if (_lintWasOn != null && lintOn != _lintWasOn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkMarkdown());
+    }
+    _lintWasOn = lintOn;
     if (_title case final title when title != _toldTitle) {
       _toldTitle = title;
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTitle?.call(title));
@@ -2745,6 +2850,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => _text.wrap('*'),
             const SingleActivator(LogicalKeyboardKey.keyE, control: true): () => _setPreview(!_preview),
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _insertNoteLink,
+            // The text size, as in code editors.
+            for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd])
+              SingleActivator(key, control: true): () => _zoomText(1),
+            const SingleActivator(LogicalKeyboardKey.equal, control: true, shift: true): () => _zoomText(1),
+            for (final key in [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
+              SingleActivator(key, control: true): () => _zoomText(-1),
+            for (final key in [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0])
+              SingleActivator(key, control: true): () => _zoomText(0),
             // Folding, as in code editors: Ctrl+Shift+[ and ], with Alt
             // too for everything.
             for (final key in [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.braceLeft])
@@ -3362,7 +3475,36 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final android = Device.isAndroid;
     final app = AppScope.of(context);
-    Widget field = Listener(
+    final style = app.editorStyle(theme.textTheme.bodyLarge!);
+    final scaler = MediaQuery.textScalerOf(context);
+    final numberStyle = style.copyWith(
+      fontSize: style.fontSize! * 0.8,
+      height: 1,
+      color: theme.colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.normal,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    _numbersWidth = app.lineNumbers ? LineNumbers.widthFor(_text.lineStarts.length, numberStyle, scaler) : 0;
+    // The room right of the text: to wrap after the chosen number of
+    // characters, or at the edge.
+    double rightOf(double width) {
+      if (app.wrapColumn <= 0) return 16;
+      var measured = _columnWidth;
+      if (measured == null || measured.$1 != style || measured.$2 != scaler || measured.$3 != app.wrapColumn) {
+        // As wide as so many characters of ordinary text are on average.
+        const sample = 'The quick brown fox jumps over the lazy dog, then ';
+        final painter = TextPainter(
+          text: TextSpan(text: sample, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout();
+        measured = _columnWidth = (style, scaler, app.wrapColumn, painter.width / sample.length * app.wrapColumn);
+        painter.dispose();
+      }
+      return max(16.0, width - _gutter - measured.$4 - 3);
+    }
+
+    Widget fieldWith(double right) => Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: _onPointerUp,
       child: Focus(
@@ -3382,7 +3524,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             textAlignVertical: TextAlignVertical.top,
-            style: theme.textTheme.bodyLarge,
+            style: style,
             // The text's box is only as high as the text, which the room for
             // the front matter above it pushes down: the editor clips it
             // instead, where it ends.
@@ -3407,7 +3549,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             decoration: InputDecoration(
               border: InputBorder.none,
               // On the left, room for the fold arrows.
-              contentPadding: const EdgeInsets.fromLTRB(_gutter, 12, 16, 16),
+              contentPadding: EdgeInsets.fromLTRB(_gutter, 12, right, 16),
               hintText: _path != null
                   ? null
                   : _type == NoteType.NOTE_TYPE_JOURNAL
@@ -3418,20 +3560,27 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (app.documentMap) {
-      // The map is the scroll bar.
-      field = ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false), child: field);
-    }
-    final textField = field;
-    field = LayoutBuilder(
+    Widget field = LayoutBuilder(
       builder: (context, constraints) {
+        final right = rightOf(constraints.maxWidth);
         // Within the padding, less the room for the cursor at the end.
-        _text.wrapWidth = constraints.maxWidth - _gutter - 16 - 3;
+        _text.wrapWidth = constraints.maxWidth - _gutter - right - 3;
+        var textField = fieldWith(right);
+        if (app.documentMap) {
+          // The map is the scroll bar.
+          textField = ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: textField,
+          );
+        }
         return MouseRegion(
           onEnter: (_) => _hovering.value = true,
           onExit: (_) => _hovering.value = false,
           child: Stack(
             key: _fieldKey,
+            // All of the room, also when nothing in it has a size (no
+            // front matter above the text).
+            fit: StackFit.expand,
             children: [
               Positioned.fill(child: ClipRect(child: textField)),
               Positioned.fill(
@@ -3442,13 +3591,24 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                   background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
                 ),
               ),
+              if (app.lineNumbers)
+                Positioned.fill(
+                  child: LineNumbers(
+                    controller: _text,
+                    focus: _focus,
+                    scroll: _textScroll,
+                    style: numberStyle,
+                    right: _foldGutter,
+                    hidden: _text.hiddenLines,
+                  ),
+                ),
               Positioned.fill(
                 child: FoldGutter(
                   controller: _text,
                   focus: _focus,
                   scroll: _textScroll,
                   hovering: _hovering,
-                  width: _gutter,
+                  width: _foldGutter,
                 ),
               ),
               // Where the text starts, below the field's padding.
@@ -3553,6 +3713,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
               ),
             ),
           ),
+        if (_cursorProblems.isNotEmpty && !_zen) TextFieldTapRegion(child: _lintBar(theme, _cursorProblems)),
         if (_inTable && !_zen) TextFieldTapRegion(child: _TableBar(controller: _text)),
         if (!_zen)
           TextFieldTapRegion(
@@ -3658,6 +3819,67 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
               icon: const Icon(Icons.visibility_off_outlined),
               onPressed: () => _acceptWord(word, keep: false),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What is wrong at the cursor (the first two problems), each with its
+  /// fix and a link to the rule's description.
+  Widget _lintBar(ThemeData theme, List<MarkdownProblem> problems) {
+    final color = MarkdownController.lintColor(theme.colorScheme);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final problem in problems.take(2))
+              Row(
+                children: [
+                  Icon(Icons.rule, size: 18, color: color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: problem.message),
+                          TextSpan(
+                            text: '  ${problem.rule} ${problem.alias}',
+                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  if (problem.hasFix())
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: ActionChip(
+                        avatar: const Icon(Icons.auto_fix_high, size: 16),
+                        label: Text(problem.fix.title.isEmpty ? 'Fix' : problem.fix.title),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _applyFix(problem),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'About ${problem.rule} (markdownlint\'s description)',
+                    icon: const Icon(Icons.help_outline, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => launchUrl(
+                      Uri.parse(
+                        'https://github.com/DavidAnson/markdownlint/blob/main/doc/${problem.rule.toLowerCase()}.md',
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

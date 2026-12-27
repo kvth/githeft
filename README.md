@@ -80,6 +80,13 @@ editable with any other tool.
   whole note in small beside the text as code editors show it: headings
   and code in their colours, folded parts left out, search matches and
   broken links marked. Tap it to go there, drag the slider to scroll.
+- **Editor text** (Settings → Editing) — the font of the text (sans
+  serif, serif or monospace; code and tables stay in monospace), its size
+  (also Ctrl and + or − in the editor, Ctrl+0 back to 16), the line
+  spacing, and where long lines wrap: at the editor's edge, or after 72,
+  80, 100 or 120 characters as code editors do. **Line numbers** go beside
+  the lines, one per line however it wraps, folded lines left out. The
+  text file editor takes the size, spacing and numbers too.
 - **Word count** — the editor's menu counts words, characters with and
   without spaces, paragraphs and lines of the note and of the selection,
   and the time to read it; switched on, the count shows below the text
@@ -109,6 +116,23 @@ editable with any other tool.
   editor, and the bar of the link at the cursor says what is wrong.
   **Broken links** in the drawer lists them for the whole notebook; a tap
   opens the note with the link selected.
+- **Markdown checks** — mistakes in the Markdown get a yellow wavy line,
+  as markdownlint finds them in code editors: a heading level skipped
+  (`#` then `###`), lists mixing `-` and `*`, items of a level indented
+  unlike each other, `** bold **` with spaces (which is not bold), spaces
+  in `[ link text ]`, links written `(text)[link]` or going nowhere, `#Heading`
+  without its space, two sibling headings alike, references without a
+  definition and definitions nothing uses, table rows with too many or too
+  few cells. The bar of the problem at the cursor says what is wrong and
+  mends most of them in a tap (Make it level 2, Use -, Remove the spaces).
+  **Markdown problems** in the drawer lists them for the whole notebook,
+  by rule. A `.markdownlint.yaml` (or `.json`, `.jsonc`, `.yml`) in the
+  notebook, the closest one above a note, chooses the rules as it does for
+  markdownlint, among them line length, blank lines around headings and
+  bare web addresses, which are off without one; comments like
+  `<!-- markdownlint-disable-next-line MD001 -->` switch rules off in a
+  note. Settings → Editing switches the checks off. The rules are listed in
+  [docs/markdown-checks.md](docs/markdown-checks.md).
 - **Notes in tabs** — select notes in the list and Open puts each in a tab;
   a note link or backlink opens in a new tab (a note open already is
   switched to), + opens another one. The tabs along the top switch between
