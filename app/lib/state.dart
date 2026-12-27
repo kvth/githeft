@@ -334,6 +334,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return res;
   }
 
+  /// Gives the branch [name] the name [to], with [remote] on the remote
+  /// too; the open notebook goes on showing and syncing it when it is the
+  /// current one.
+  Future<void> renameBranch(String name, String to, {required bool remote}) async {
+    final nb = current!;
+    final shown = name == branch;
+    final res = await api.renameBranch(
+      RenameBranchRequest(notebookId: nb.id, name: name, newName: to, remote: remote),
+      options: long,
+    );
+    if (shown && nb.hasRemote()) updated(nb.deepCopy()..remote.branch = to);
+    if (current?.id != nb.id) return;
+    status = res.status;
+    notifyListeners();
+  }
+
   /// Something changed locally: sync a moment later, so several quick
   /// changes go out together.
   void changed() {

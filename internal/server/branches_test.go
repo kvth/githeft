@@ -107,3 +107,75 @@ func TestBranchesOverGRPC(t *testing.T) {
 		t.Errorf("after delete %v", list.Msg.Branches)
 	}
 }
+
+func TestRenameAndCompareBranchesOverGRPC(t *testing.T) {
+	ctx := context.Background()
+	bare := filepath.Join(t.TempDir(), "remote.git")
+	if _, err := git.PlainInit(bare, true); err != nil {
+		t.Fatal(err)
+	}
+	api := client(t, t.TempDir())
+	nb, err := api.CreateNotebook(ctx, connect.NewRequest(&v1.CreateNotebookRequest{
+		Name:   "Notes",
+		Source: &v1.CreateNotebookRequest_CloneRemote{CloneRemote: &v1.Remote{Url: "file://" + bare, AuthType: v1.AuthType_AUTH_TYPE_NONE}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := nb.Msg.Id
+	save := func(path, text string) {
+		t.Helper()
+		if _, err := api.SaveNote(ctx, connect.NewRequest(&v1.SaveNoteRequest{NotebookId: id, Path: path, Content: text, Raw: true})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("", "# A\n")
+	if _, err := api.Sync(ctx, connect.NewRequest(&v1.SyncRequest{NotebookId: id})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := api.SwitchBranch(ctx, connect.NewRequest(&v1.SwitchBranchRequest{NotebookId: id, Name: "idea", CreateMissing: true})); err != nil {
+		t.Fatal(err)
+	}
+	save("", "# Idea\n")
+	if _, err := api.Sync(ctx, connect.NewRequest(&v1.SyncRequest{NotebookId: id})); err != nil {
+		t.Fatal(err)
+	}
+
+	rename := func(name, to string) (*connect.Response[v1.RenameBranchResponse], error) {
+		return api.RenameBranch(ctx, connect.NewRequest(&v1.RenameBranchRequest{NotebookId: id, Name: name, NewName: to, Remote: true}))
+	}
+	if _, err := rename("idea", "main"); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("taken name: %v", err)
+	}
+	if _, err := rename("idea", "a b"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("bad name: %v", err)
+	}
+	res, err := rename("idea", "plan")
+	if err != nil || res.Msg.Status.Branch != "plan" {
+		t.Fatalf("rename %v %v", res, err)
+	}
+	nbs, _ := api.ListNotebooks(ctx, connect.NewRequest(&v1.ListNotebooksRequest{}))
+	if b := nbs.Msg.Notebooks[0].Remote.Branch; b != "plan" {
+		t.Errorf("stored branch %q", b)
+	}
+	list, _ := api.ListBranches(ctx, connect.NewRequest(&v1.ListBranchesRequest{NotebookId: id, Fetch: true}))
+	if len(list.Msg.Branches) != 2 || list.Msg.Branches[1].Name != "plan" || !list.Msg.Branches[1].Remote || !list.Msg.Branches[1].Current {
+		t.Errorf("branches %v", list.Msg.Branches)
+	}
+
+	cmp, err := api.CompareVersions(ctx, connect.NewRequest(&v1.CompareVersionsRequest{NotebookId: id, From: "main", To: "plan"}))
+	if err != nil || len(cmp.Msg.Files) != 1 || len(cmp.Msg.OnlyFrom) != 0 || len(cmp.Msg.OnlyTo) != 1 {
+		t.Fatalf("compare %v %v", cmp, err)
+	}
+	if c := cmp.Msg.OnlyTo[0]; c.Origin != v1.CommitOrigin_COMMIT_ORIGIN_APP || c.Files != 1 {
+		t.Errorf("commit only on plan %+v", c)
+	}
+	manual, err := api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id, Origin: v1.CommitOrigin_COMMIT_ORIGIN_MANUAL}))
+	if err != nil || len(manual.Msg.Commits) != 0 {
+		t.Errorf("by hand %v %v", manual, err)
+	}
+	app, err := api.ListCommits(ctx, connect.NewRequest(&v1.ListCommitsRequest{NotebookId: id, Origin: v1.CommitOrigin_COMMIT_ORIGIN_APP}))
+	if err != nil || len(app.Msg.Commits) == 0 {
+		t.Errorf("by the app %v %v", app, err)
+	}
+}

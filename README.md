@@ -29,9 +29,11 @@ editable with any other tool.
   and pushes. Automatic sync after changes, on start and every 10 minutes,
   or by hand. A sync makes the commits saved since the last one a single
   commit before pushing, its message listing what they were, so the
-  history shows a change per sync rather than one per save; merges and
-  what was pushed already stay as they are. **One commit per sync** in
-  Notebook settings switches that off.
+  history shows a change per sync rather than one per save; merges,
+  commits made by hand and what was pushed already stay as they are.
+  **One commit per sync** in Notebook settings switches that off. Githeft
+  names itself the committer of its commits (the author stays yours), so
+  they can be told from commits made with git by hand.
 - **Sync at a glance** — the drawer shows under each notebook how many
   files changed here, and how many commits there are to send and to
   receive (as of the last fetch), or that the last sync failed. **Changes
@@ -39,10 +41,14 @@ editable with any other tool.
   what it has and lists what a sync would do: the files changed and not
   committed yet, the commits to send and the commits coming in, each one
   open to see its changes; offline, it says so and shows what is known.
-- **Branches** — a notebook shows one branch and syncs that one. Switch to
-  any branch here or on the remote, start new ones, merge one into another
-  (the same line-by-line merge as syncing) and delete them here or on the
-  remote. Switching commits the changes to the branch they were made on.
+- **Branches** — a notebook shows one branch and syncs that one; its name
+  is under the notebook's in the title bar, a tap away from the list.
+  Switch to any branch here or on the remote, start new ones, merge one
+  into another (the same line-by-line merge as syncing), compare any two,
+  rename them and delete them, here or on the remote too. Switching
+  commits the changes to the branch they were made on. The remote's
+  default branch keeps its name there; git hosts change that on their
+  site.
 - **No lost edits** — when two devices changed the same note, the edits are
   merged: the front matter key by key (tags each side added or removed, the
   later modified date), the rest line by line. If they touch the same lines,
@@ -302,7 +308,11 @@ editable with any other tool.
   the note's folder and linked from it (images are shown in the preview);
   files dropped onto a folder are stored there under their own name.
 - **History** — every commit of the notebook or of one note, with the
-  files it changed, their changed lines and images before and after. A
+  files it changed, their changed lines and images before and after, each
+  marked **auto** (made by Githeft, here or on another device) or
+  **manual** (made by hand with git); the filter button shows only one
+  kind. Commits from before Githeft marked its own are told by its
+  wording of their messages. A
   note's history goes on past renames and moves, under the names it had,
   and an old version comes back under its name now. Any file can be read
   as it was then and brought back, or the whole notebook restored to an
@@ -320,8 +330,9 @@ editable with any other tool.
   (also before its renames): the way to find text that was deleted.
   **Compare** any two versions: hold a commit in the history and tap
   another (or Now), or Compare with now on a commit, a file's change or
-  an old version, or Compare with current on a branch. It lists the files
-  that differ, renames and moves found, each line by line.
+  an old version, or Compare with current or Compare with… on a branch.
+  It lists the commits only one side has and the files that differ,
+  renames and moves found, each line by line.
   Browsing an older commit
   checks it out: the notebook shows that version read only and stops
   syncing until you go back to the latest. Notebooks on GitHub, GitLab,

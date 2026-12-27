@@ -377,6 +377,33 @@ class ImportResult extends $pb.ProtobufEnum {
   const ImportResult._(super.value, super.name);
 }
 
+class CommitOrigin extends $pb.ProtobufEnum {
+  static const CommitOrigin COMMIT_ORIGIN_UNSPECIFIED =
+      CommitOrigin._(0, _omitEnumNames ? '' : 'COMMIT_ORIGIN_UNSPECIFIED');
+
+  /// Made by Githeft as notes changed, synced, merged or were restored. It
+  /// names itself the committer; older commits are told by their messages.
+  static const CommitOrigin COMMIT_ORIGIN_APP =
+      CommitOrigin._(1, _omitEnumNames ? '' : 'COMMIT_ORIGIN_APP');
+
+  /// Made by hand, outside Githeft.
+  static const CommitOrigin COMMIT_ORIGIN_MANUAL =
+      CommitOrigin._(2, _omitEnumNames ? '' : 'COMMIT_ORIGIN_MANUAL');
+
+  static const $core.List<CommitOrigin> values = <CommitOrigin>[
+    COMMIT_ORIGIN_UNSPECIFIED,
+    COMMIT_ORIGIN_APP,
+    COMMIT_ORIGIN_MANUAL,
+  ];
+
+  static final $core.List<CommitOrigin?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CommitOrigin? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommitOrigin._(super.value, super.name);
+}
+
 class ChangeType extends $pb.ProtobufEnum {
   static const ChangeType CHANGE_TYPE_UNSPECIFIED =
       ChangeType._(0, _omitEnumNames ? '' : 'CHANGE_TYPE_UNSPECIFIED');

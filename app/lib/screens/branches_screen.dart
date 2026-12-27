@@ -123,6 +123,69 @@ class _BranchesScreenState extends State<BranchesScreen> {
     await _load(fetch: false);
   }
 
+  Future<void> _rename(Branch b) async {
+    final state = AppScope.read(context);
+    final onRemote = b.remote && state.current!.hasRemote();
+    final res = await showDialog<(String, bool)>(
+      context: context,
+      builder: (_) => _RenameDialog(branch: b, onRemote: onRemote),
+    );
+    if (res == null || !mounted) return;
+    final (to, remote) = res;
+    if (to == b.name) return;
+    final done = await _run(() async {
+      await state.renameBranch(b.name, to, remote: remote);
+      return true;
+    });
+    if (done == null || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Renamed ${b.name} to $to${onRemote && !remote ? ' on this device' : ''}')));
+    await _load(fetch: false);
+  }
+
+  /// Compares [b] with another branch picked from the list: what [b] has
+  /// that the other does not.
+  Future<void> _compareWith(Branch b) async {
+    final others = [
+      for (final o in _branches)
+        if (o.name != b.name && o.hasTip()) o,
+    ]..sort((x, y) => x.current ? -1 : (y.current ? 1 : 0));
+    final other = await showDialog<Branch>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Compare ${b.name} with'),
+        children: [
+          for (final o in others)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, o),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  o.current ? Icons.check_circle_outline : (o.local ? Icons.call_split : Icons.cloud_outlined),
+                ),
+                title: Text(o.name),
+                subtitle: Text(
+                  [
+                    if (o.current) 'shown now',
+                    if (!o.local) 'only on the remote',
+                    formatDateTime(fromUnix(o.tip.time)),
+                  ].join(' · '),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (other == null || !mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CompareScreen(from: other.name, to: b.name),
+      ),
+    );
+  }
+
   Future<void> _delete(Branch b) async {
     final state = AppScope.read(context);
     // Commits only this branch has are gone with it, unless the remote
@@ -218,8 +281,12 @@ class _BranchesScreenState extends State<BranchesScreen> {
                 enabled: !_busy,
                 canMerge: state.checkedOut == null,
                 onTap: () => b.current ? Navigator.pop(context) : _switch(b.name),
+                canCompareWithOthers:
+                    b.hasTip() && _branches.where((o) => o.hasTip() && o.name != b.name).length > (b.current ? 0 : 1),
                 onMerge: () => _merge(b),
                 onDelete: () => _delete(b),
+                onRename: () => _rename(b),
+                onCompareWith: () => _compareWith(b),
                 onCompare: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -247,15 +314,21 @@ class _BranchTile extends StatelessWidget {
     required this.branch,
     required this.enabled,
     required this.canMerge,
+    required this.canCompareWithOthers,
     required this.onTap,
     required this.onMerge,
     required this.onDelete,
+    required this.onRename,
     required this.onCompare,
+    required this.onCompareWith,
   });
 
   final Branch branch;
-  final bool enabled, canMerge;
-  final VoidCallback onTap, onMerge, onDelete, onCompare;
+
+  /// [canCompareWithOthers]: there are branches to compare with besides the
+  /// current one.
+  final bool enabled, canMerge, canCompareWithOthers;
+  final VoidCallback onTap, onMerge, onDelete, onRename, onCompare, onCompareWith;
 
   @override
   Widget build(BuildContext context) {
@@ -293,27 +366,100 @@ class _BranchTile extends StatelessWidget {
       ),
       isThreeLine: where.isNotEmpty,
       onTap: onTap,
-      trailing: b.current
-          ? null
-          : PopupMenuButton<String>(
-              enabled: enabled,
-              tooltip: 'More',
-              onSelected: (v) => switch (v) {
-                'merge' => onMerge(),
-                'compare' => onCompare(),
-                _ => onDelete(),
-              },
-              itemBuilder: (_) => [
-                if (tip != null)
-                  const PopupMenuItem(value: 'compare', child: MenuEntry(Icons.compare_arrows, 'Compare with current')),
-                if (canMerge)
-                  const PopupMenuItem(value: 'merge', child: MenuEntry(Icons.call_merge, 'Merge into current')),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: MenuEntry(Icons.delete_outline, 'Delete', destructive: true),
-                ),
-              ],
+      trailing: PopupMenuButton<String>(
+        enabled: enabled,
+        tooltip: 'More',
+        onSelected: (v) => switch (v) {
+          'merge' => onMerge(),
+          'compare' => onCompare(),
+          'compareWith' => onCompareWith(),
+          'rename' => onRename(),
+          _ => onDelete(),
+        },
+        itemBuilder: (_) => [
+          if (tip != null && !b.current)
+            const PopupMenuItem(value: 'compare', child: MenuEntry(Icons.compare_arrows, 'Compare with current')),
+          if (canCompareWithOthers)
+            const PopupMenuItem(value: 'compareWith', child: MenuEntry(Icons.difference_outlined, 'Compare with…')),
+          if (canMerge && !b.current)
+            const PopupMenuItem(value: 'merge', child: MenuEntry(Icons.call_merge, 'Merge into current')),
+          const PopupMenuItem(value: 'rename', child: MenuEntry(Icons.drive_file_rename_outline, 'Rename')),
+          if (!b.current)
+            const PopupMenuItem(value: 'delete', child: MenuEntry(Icons.delete_outline, 'Delete', destructive: true)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for a branch's new name and, when it is on the remote, whether to
+/// rename it there too. Pops the name and that choice.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.branch, required this.onRemote});
+
+  final Branch branch;
+
+  /// The branch is on the notebook's remote.
+  final bool onRemote;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _name = TextEditingController(text: widget.branch.name);
+  bool _remote = true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final name = _name.text.trim();
+    // A branch only on the remote is renamed there.
+    if (name.isNotEmpty) Navigator.pop(context, (name, widget.onRemote && (_remote || !widget.branch.local)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final b = widget.branch;
+    return AlertDialog(
+      title: Text('Rename ${b.name}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'New name'),
+            onSubmitted: (_) => _done(),
+          ),
+          if (widget.onRemote && b.local) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _remote,
+              onChanged: (v) => setState(() => _remote = v ?? true),
+              title: const Text('On the remote too'),
+              subtitle: Text(
+                _remote
+                    ? 'Other devices that show this branch put it back under the old name when they sync, '
+                          'until they switch to the new one.'
+                    : 'The remote keeps it as ${b.name}; syncing it puts it there under the new name as well.',
+                style: theme.textTheme.bodySmall,
+              ),
             ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _done, child: const Text('Rename')),
+      ],
     );
   }
 }

@@ -49,17 +49,22 @@ type CommitInfo struct {
 	// In the history of one file, its path in this commit, which differs
 	// from the one asked for before a rename.
 	Path string
+	// ByApp commits Githeft made; the others someone made by hand.
+	ByApp     bool
+	Committer Signature
 }
 
 func describe(c *object.Commit) CommitInfo {
 	msg := strings.TrimSpace(c.Message)
 	subject, body, _ := strings.Cut(msg, "\n")
 	info := CommitInfo{
-		Hash:    c.Hash.String(),
-		Subject: strings.TrimSpace(subject),
-		Body:    strings.TrimSpace(body),
-		Author:  Signature{Name: c.Author.Name, Email: c.Author.Email},
-		When:    c.Author.When,
+		Hash:      c.Hash.String(),
+		Subject:   strings.TrimSpace(subject),
+		Body:      strings.TrimSpace(body),
+		Author:    Signature{Name: c.Author.Name, Email: c.Author.Email},
+		When:      c.Author.When,
+		ByApp:     ByApp(c),
+		Committer: Signature{Name: c.Committer.Name, Email: c.Committer.Email},
 	}
 	for _, p := range c.ParentHashes {
 		info.Parents = append(info.Parents, p.String())
@@ -121,10 +126,11 @@ func (r *Repo) onRemote() (seen map[plumbing.Hash]bool, complete bool) {
 
 // Log lists commits newest first, from the latest commit of the branch
 // even while an older one is checked out. With file set, only those that
-// changed it, following it to the names it had before renames and moves.
-// offset and limit page through them; more tells whether there are older
+// changed it, following it to the names it had before renames and moves;
+// by picks those Githeft made or those made by hand. offset and limit page
+// through them; more tells whether there are older
 // ones.
-func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more bool, err error) {
+func (r *Repo) Log(file string, by Origin, offset, limit int) (commits []CommitInfo, more bool, err error) {
 	defer r.lock()()
 	ref, err := r.repo.Reference(plumbing.NewBranchReferenceName(r.Branch()), true)
 	if errors.Is(err, plumbing.ErrReferenceNotFound) {
@@ -150,6 +156,9 @@ func (r *Repo) Log(file string, offset, limit int) (commits []CommitInfo, more b
 				// Older commits know it by its old name.
 				name = before
 			}
+		}
+		if !by.has(c) {
+			return nil
 		}
 		if n++; n <= offset {
 			return nil

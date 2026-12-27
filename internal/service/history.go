@@ -48,6 +48,13 @@ func commitToProto(c gitsync.CommitInfo, nb config.Notebook) *v1.Commit {
 		Deletions: int32(c.Deletions),
 		Files:     int32(c.Files),
 		Path:      c.Path,
+		Origin:    v1.CommitOrigin_COMMIT_ORIGIN_MANUAL,
+	}
+	if c.ByApp {
+		p.Origin = v1.CommitOrigin_COMMIT_ORIGIN_APP
+	}
+	if c.Committer != c.Author {
+		p.Committer = &v1.Author{Name: c.Committer.Name, Email: c.Committer.Email}
 	}
 	if w, ok := web(nb); ok && !c.Local {
 		p.WebUrl = w.Commit(c.Hash)
@@ -102,7 +109,11 @@ func (s *Service) ListCommits(ctx context.Context, req *connect.Request[v1.ListC
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
-	commits, more, err := b.repo.Log(file, max(0, int(m.Offset)), limit)
+	by := map[v1.CommitOrigin]gitsync.Origin{
+		v1.CommitOrigin_COMMIT_ORIGIN_APP:    gitsync.AppOrigin,
+		v1.CommitOrigin_COMMIT_ORIGIN_MANUAL: gitsync.ManualOrigin,
+	}[m.Origin]
+	commits, more, err := b.repo.Log(file, by, max(0, int(m.Offset)), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +239,17 @@ func (s *Service) CompareVersions(ctx context.Context, req *connect.Request[v1.C
 	for _, ch := range changes {
 		res.Files = append(res.Files, changeToProto(ch, res.To, nb))
 	}
+	onlyFrom, onlyTo, moreFrom, moreTo, err := b.repo.Between(req.Msg.From, req.Msg.To, 50)
+	if err != nil {
+		return nil, historyError(err)
+	}
+	for _, c := range onlyFrom {
+		res.OnlyFrom = append(res.OnlyFrom, commitToProto(c, nb))
+	}
+	for _, c := range onlyTo {
+		res.OnlyTo = append(res.OnlyTo, commitToProto(c, nb))
+	}
+	res.MoreOnlyFrom, res.MoreOnlyTo = moreFrom, moreTo
 	return ok(res)
 }
 

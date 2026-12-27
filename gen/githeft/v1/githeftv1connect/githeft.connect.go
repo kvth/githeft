@@ -205,6 +205,8 @@ const (
 	GitheftSwitchBranchProcedure = "/githeft.v1.Githeft/SwitchBranch"
 	// GitheftMergeBranchProcedure is the fully-qualified name of the Githeft's MergeBranch RPC.
 	GitheftMergeBranchProcedure = "/githeft.v1.Githeft/MergeBranch"
+	// GitheftRenameBranchProcedure is the fully-qualified name of the Githeft's RenameBranch RPC.
+	GitheftRenameBranchProcedure = "/githeft.v1.Githeft/RenameBranch"
 	// GitheftDeleteBranchProcedure is the fully-qualified name of the Githeft's DeleteBranch RPC.
 	GitheftDeleteBranchProcedure = "/githeft.v1.Githeft/DeleteBranch"
 )
@@ -384,6 +386,9 @@ type GitheftClient interface {
 	SwitchBranch(context.Context, *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error)
 	// Merges another branch into the current one, the way a sync merges.
 	MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error)
+	// Renames a branch here and, with remote, on the remote too; the current
+	// one keeps being shown and synced under its new name.
+	RenameBranch(context.Context, *connect.Request[v1.RenameBranchRequest]) (*connect.Response[v1.RenameBranchResponse], error)
 	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 }
 
@@ -890,6 +895,12 @@ func NewGitheftClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			connect.WithSchema(githeftMethods.ByName("MergeBranch")),
 			connect.WithClientOptions(opts...),
 		),
+		renameBranch: connect.NewClient[v1.RenameBranchRequest, v1.RenameBranchResponse](
+			httpClient,
+			baseURL+GitheftRenameBranchProcedure,
+			connect.WithSchema(githeftMethods.ByName("RenameBranch")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteBranch: connect.NewClient[v1.DeleteBranchRequest, v1.DeleteBranchResponse](
 			httpClient,
 			baseURL+GitheftDeleteBranchProcedure,
@@ -983,6 +994,7 @@ type githeftClient struct {
 	listBranches      *connect.Client[v1.ListBranchesRequest, v1.ListBranchesResponse]
 	switchBranch      *connect.Client[v1.SwitchBranchRequest, v1.SwitchBranchResponse]
 	mergeBranch       *connect.Client[v1.MergeBranchRequest, v1.MergeBranchResponse]
+	renameBranch      *connect.Client[v1.RenameBranchRequest, v1.RenameBranchResponse]
 	deleteBranch      *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
 }
 
@@ -1396,6 +1408,11 @@ func (c *githeftClient) MergeBranch(ctx context.Context, req *connect.Request[v1
 	return c.mergeBranch.CallUnary(ctx, req)
 }
 
+// RenameBranch calls githeft.v1.Githeft.RenameBranch.
+func (c *githeftClient) RenameBranch(ctx context.Context, req *connect.Request[v1.RenameBranchRequest]) (*connect.Response[v1.RenameBranchResponse], error) {
+	return c.renameBranch.CallUnary(ctx, req)
+}
+
 // DeleteBranch calls githeft.v1.Githeft.DeleteBranch.
 func (c *githeftClient) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
 	return c.deleteBranch.CallUnary(ctx, req)
@@ -1576,6 +1593,9 @@ type GitheftHandler interface {
 	SwitchBranch(context.Context, *connect.Request[v1.SwitchBranchRequest]) (*connect.Response[v1.SwitchBranchResponse], error)
 	// Merges another branch into the current one, the way a sync merges.
 	MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error)
+	// Renames a branch here and, with remote, on the remote too; the current
+	// one keeps being shown and synced under its new name.
+	RenameBranch(context.Context, *connect.Request[v1.RenameBranchRequest]) (*connect.Response[v1.RenameBranchResponse], error)
 	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 }
 
@@ -2078,6 +2098,12 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 		connect.WithSchema(githeftMethods.ByName("MergeBranch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	githeftRenameBranchHandler := connect.NewUnaryHandler(
+		GitheftRenameBranchProcedure,
+		svc.RenameBranch,
+		connect.WithSchema(githeftMethods.ByName("RenameBranch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	githeftDeleteBranchHandler := connect.NewUnaryHandler(
 		GitheftDeleteBranchProcedure,
 		svc.DeleteBranch,
@@ -2250,6 +2276,8 @@ func NewGitheftHandler(svc GitheftHandler, opts ...connect.HandlerOption) (strin
 			githeftSwitchBranchHandler.ServeHTTP(w, r)
 		case GitheftMergeBranchProcedure:
 			githeftMergeBranchHandler.ServeHTTP(w, r)
+		case GitheftRenameBranchProcedure:
+			githeftRenameBranchHandler.ServeHTTP(w, r)
 		case GitheftDeleteBranchProcedure:
 			githeftDeleteBranchHandler.ServeHTTP(w, r)
 		default:
@@ -2587,6 +2615,10 @@ func (UnimplementedGitheftHandler) SwitchBranch(context.Context, *connect.Reques
 
 func (UnimplementedGitheftHandler) MergeBranch(context.Context, *connect.Request[v1.MergeBranchRequest]) (*connect.Response[v1.MergeBranchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.MergeBranch is not implemented"))
+}
+
+func (UnimplementedGitheftHandler) RenameBranch(context.Context, *connect.Request[v1.RenameBranchRequest]) (*connect.Response[v1.RenameBranchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("githeft.v1.Githeft.RenameBranch is not implemented"))
 }
 
 func (UnimplementedGitheftHandler) DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {

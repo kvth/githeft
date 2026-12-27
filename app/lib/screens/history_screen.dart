@@ -159,6 +159,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   /// The version picked to compare with the next one tapped.
   Commit? _compareFrom;
 
+  /// Only the commits Githeft made, or only those made by hand.
+  CommitOrigin _origin = CommitOrigin.COMMIT_ORIGIN_UNSPECIFIED;
+
   /// Finding a text in the history: the field shows while [_searching];
   /// [_found] is null until a search ran.
   bool _searching = false;
@@ -316,7 +319,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     setState(() => _loading = true);
     try {
       final res = await state.api.listCommits(
-        ListCommitsRequest(notebookId: state.current!.id, path: widget.path ?? '', offset: older ? _commits.length : 0),
+        ListCommitsRequest(
+          notebookId: state.current!.id,
+          path: widget.path ?? '',
+          offset: older ? _commits.length : 0,
+          origin: _origin,
+        ),
       );
       if (!mounted) return;
       setState(() {
@@ -407,7 +415,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   children: [
                     const Text('History'),
                     Text(
-                      path ?? nb.name,
+                      [
+                        path ?? nb.name,
+                        if (_origin == CommitOrigin.COMMIT_ORIGIN_APP) 'auto commits',
+                        if (_origin == CommitOrigin.COMMIT_ORIGIN_MANUAL) 'manual commits',
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -420,6 +432,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
               icon: const Icon(Icons.search),
               onPressed: _searching ? _search : () => setState(() => _searching = true),
             ),
+            if (!_searching)
+              PopupMenuButton<CommitOrigin>(
+                tooltip: 'Which commits',
+                icon: Icon(
+                  _origin == CommitOrigin.COMMIT_ORIGIN_UNSPECIFIED ? Icons.filter_list : Icons.filter_list_alt,
+                ),
+                onSelected: (o) {
+                  setState(() {
+                    _origin = o;
+                    _expanded.clear();
+                    _compareFrom = null;
+                  });
+                  _load();
+                },
+                itemBuilder: (_) => [
+                  for (final (o, icon, label) in const [
+                    (CommitOrigin.COMMIT_ORIGIN_UNSPECIFIED, Icons.commit, 'All commits'),
+                    (CommitOrigin.COMMIT_ORIGIN_APP, autoCommitIcon, 'Auto: made by Githeft'),
+                    (CommitOrigin.COMMIT_ORIGIN_MANUAL, manualCommitIcon, 'Manual: made by hand'),
+                  ])
+                    PopupMenuItem(
+                      value: o,
+                      child: MenuEntry(icon, label, checked: o == _origin),
+                    ),
+                ],
+              ),
             if (path != null && !_searching)
               IconButton(
                 tooltip: 'This version',
@@ -527,7 +565,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       if (_commits.isEmpty && !_loading) {
                         return Padding(
                           padding: const EdgeInsets.all(32),
-                          child: Center(child: Text(path == null ? 'No commits yet' : 'No commits of this file yet')),
+                          child: Center(
+                            child: Text(switch (_origin) {
+                              CommitOrigin.COMMIT_ORIGIN_APP => 'No commits made by Githeft',
+                              CommitOrigin.COMMIT_ORIGIN_MANUAL => 'No commits made by hand',
+                              _ => path == null ? 'No commits yet' : 'No commits of this file yet',
+                            }),
+                          ),
                         );
                       }
                       return const SizedBox(height: 24);
@@ -584,8 +628,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-/// A commit in a list: its message, author, time and hash, and how many
-/// lines it changed.
+const autoCommitIcon = Icons.smart_toy_outlined, manualCommitIcon = Icons.person_outline;
+
+/// Whether Githeft made the commit or someone by hand, as a word and an
+/// icon; manual commits stand out.
+InlineSpan commitOrigin(ThemeData theme, Commit c) {
+  final manual = c.origin == CommitOrigin.COMMIT_ORIGIN_MANUAL;
+  final color = manual ? theme.colorScheme.tertiary : theme.colorScheme.onSurfaceVariant;
+  return TextSpan(
+    children: [
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 3),
+          child: Icon(manual ? manualCommitIcon : autoCommitIcon, size: 14, color: color),
+        ),
+      ),
+      TextSpan(
+        text: manual ? 'manual' : 'auto',
+        style: TextStyle(color: color, fontWeight: manual ? FontWeight.w600 : null),
+      ),
+    ],
+  );
+}
+
+/// A commit in a list: its message, author, time and hash, whether Githeft
+/// made it, and how many lines it changed.
 class CommitTile extends StatelessWidget {
   const CommitTile({
     super.key,
@@ -630,15 +698,25 @@ class CommitTile extends StatelessWidget {
         color: shown ? theme.colorScheme.primary : null,
       ),
       title: Text(c.subject.isEmpty ? '(no message)' : c.subject, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          c.author.name,
-          formatDateTime(fromUnix(c.time)),
-          shortHash(c.hash),
-          if (wholeNotebook && c.files > 1) '${c.files} files',
-          if (shown) 'shown now',
-          if (c.local) 'not synced yet',
-        ].where((s) => s.isNotEmpty).join(' · '),
+      subtitle: Text.rich(
+        TextSpan(
+          children: [
+            if (c.origin != CommitOrigin.COMMIT_ORIGIN_UNSPECIFIED) ...[
+              commitOrigin(theme, c),
+              const TextSpan(text: ' · '),
+            ],
+            TextSpan(
+              text: [
+                c.author.name,
+                formatDateTime(fromUnix(c.time)),
+                shortHash(c.hash),
+                if (wholeNotebook && c.files > 1) '${c.files} files',
+                if (shown) 'shown now',
+                if (c.local) 'not synced yet',
+              ].where((s) => s.isNotEmpty).join(' · '),
+            ),
+          ],
+        ),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -1020,6 +1098,22 @@ class _CommitScreenState extends State<CommitScreen> {
                           style: theme.textTheme.bodyMedium,
                         ),
                         Text(formatDateTime(fromUnix(c.time)), style: theme.textTheme.bodyMedium),
+                        if (c.origin != CommitOrigin.COMMIT_ORIGIN_UNSPECIFIED)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                commitOrigin(theme, c),
+                                TextSpan(
+                                  text: switch (c.origin) {
+                                    CommitOrigin.COMMIT_ORIGIN_APP => ': made by Githeft',
+                                    _ when c.hasCommitter() => ': made by hand, committed by ${c.committer.name}',
+                                    _ => ': made by hand, outside Githeft',
+                                  },
+                                ),
+                              ],
+                            ),
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         const SizedBox(height: 4),
                         Row(
                           children: [

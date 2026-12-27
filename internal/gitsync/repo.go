@@ -276,7 +276,7 @@ func (r *Repo) stage(wt *git.Worktree, paths []string) error {
 
 func (r *Repo) commit(wt *git.Worktree, msg string, author Signature, parents []plumbing.Hash) error {
 	sig := author.object()
-	_, err := wt.Commit(msg, &git.CommitOptions{Author: sig, Committer: sig, Parents: parents})
+	_, err := wt.Commit(msg, &git.CommitOptions{Author: sig, Committer: committer(sig), Parents: parents})
 	if errors.Is(err, git.ErrEmptyCommit) {
 		return nil
 	}
@@ -731,7 +731,7 @@ func (r *Repo) merge(ours, theirs *object.Commit, msg string, author Signature, 
 	}
 	sig := author.object()
 	_, err = wt.Commit(msg, &git.CommitOptions{
-		Author: sig, Committer: sig, Parents: []plumbing.Hash{ours.Hash, theirs.Hash}, AllowEmptyCommits: true,
+		Author: sig, Committer: committer(sig), Parents: []plumbing.Hash{ours.Hash, theirs.Hash}, AllowEmptyCommits: true,
 	})
 	return err
 }

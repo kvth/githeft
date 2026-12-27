@@ -542,7 +542,16 @@ class _NotesScreenState extends State<NotesScreen> {
                         ),
                         onChanged: (_) => _reload(),
                       )
-                    : Text(_title),
+                    : state.branch.isEmpty
+                    ? Text(_title)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          _BranchLabel(branch: state.branch, olderVersion: state.checkedOut != null),
+                        ],
+                      ),
                 actions: [
                   IconButton(
                     tooltip: _searching ? 'Close search' : 'Search',
@@ -1246,4 +1255,46 @@ void showSearchHelp(BuildContext context, TextEditingController search, VoidCall
       );
     },
   );
+}
+
+/// The branch the notebook shows, under the title; tapping it opens the
+/// branches.
+class _BranchLabel extends StatelessWidget {
+  const _BranchLabel({required this.branch, required this.olderVersion});
+
+  final String branch;
+
+  /// An older commit of it is shown.
+  final bool olderVersion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Tooltip(
+      message: 'Branches',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BranchesScreen())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.call_split, size: 14, color: style?.color),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  olderVersion ? '$branch · older version' : branch,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

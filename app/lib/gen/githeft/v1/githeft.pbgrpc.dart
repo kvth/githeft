@@ -701,6 +701,15 @@ class GitheftClient extends $grpc.Client {
     return $createUnaryCall(_$mergeBranch, request, options: options);
   }
 
+  /// Renames a branch here and, with remote, on the remote too; the current
+  /// one keeps being shown and synced under its new name.
+  $grpc.ResponseFuture<$0.RenameBranchResponse> renameBranch(
+    $0.RenameBranchRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$renameBranch, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.DeleteBranchResponse> deleteBranch(
     $0.DeleteBranchRequest request, {
     $grpc.CallOptions? options,
@@ -1116,6 +1125,11 @@ class GitheftClient extends $grpc.Client {
           '/githeft.v1.Githeft/MergeBranch',
           ($0.MergeBranchRequest value) => value.writeToBuffer(),
           $0.MergeBranchResponse.fromBuffer);
+  static final _$renameBranch =
+      $grpc.ClientMethod<$0.RenameBranchRequest, $0.RenameBranchResponse>(
+          '/githeft.v1.Githeft/RenameBranch',
+          ($0.RenameBranchRequest value) => value.writeToBuffer(),
+          $0.RenameBranchResponse.fromBuffer);
   static final _$deleteBranch =
       $grpc.ClientMethod<$0.DeleteBranchRequest, $0.DeleteBranchResponse>(
           '/githeft.v1.Githeft/DeleteBranch',
@@ -1799,6 +1813,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.MergeBranchRequest.fromBuffer(value),
             ($0.MergeBranchResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.RenameBranchRequest, $0.RenameBranchResponse>(
+            'RenameBranch',
+            renameBranch_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.RenameBranchRequest.fromBuffer(value),
+            ($0.RenameBranchResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.DeleteBranchRequest, $0.DeleteBranchResponse>(
             'DeleteBranch',
@@ -2497,6 +2520,15 @@ abstract class GitheftServiceBase extends $grpc.Service {
 
   $async.Future<$0.MergeBranchResponse> mergeBranch(
       $grpc.ServiceCall call, $0.MergeBranchRequest request);
+
+  $async.Future<$0.RenameBranchResponse> renameBranch_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RenameBranchRequest> $request) async {
+    return renameBranch($call, await $request);
+  }
+
+  $async.Future<$0.RenameBranchResponse> renameBranch(
+      $grpc.ServiceCall call, $0.RenameBranchRequest request);
 
   $async.Future<$0.DeleteBranchResponse> deleteBranch_Pre(
       $grpc.ServiceCall $call,

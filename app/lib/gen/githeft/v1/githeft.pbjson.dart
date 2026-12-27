@@ -221,6 +221,21 @@ final $typed_data.Uint8List importResultDescriptor = $convert.base64Decode(
     'U1VMVF9PUEVORUQQAxIZChVJTVBPUlRfUkVTVUxUX1NLSVBQRUQQBBIYChRJTVBPUlRfUkVTVU'
     'xUX0ZBSUxFRBAF');
 
+@$core.Deprecated('Use commitOriginDescriptor instead')
+const CommitOrigin$json = {
+  '1': 'CommitOrigin',
+  '2': [
+    {'1': 'COMMIT_ORIGIN_UNSPECIFIED', '2': 0},
+    {'1': 'COMMIT_ORIGIN_APP', '2': 1},
+    {'1': 'COMMIT_ORIGIN_MANUAL', '2': 2},
+  ],
+};
+
+/// Descriptor for `CommitOrigin`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List commitOriginDescriptor = $convert.base64Decode(
+    'CgxDb21taXRPcmlnaW4SHQoZQ09NTUlUX09SSUdJTl9VTlNQRUNJRklFRBAAEhUKEUNPTU1JVF'
+    '9PUklHSU5fQVBQEAESGAoUQ09NTUlUX09SSUdJTl9NQU5VQUwQAg==');
+
 @$core.Deprecated('Use changeTypeDescriptor instead')
 const ChangeType$json = {
   '1': 'ChangeType',
@@ -3366,6 +3381,22 @@ const Commit$json = {
     {'1': 'deletions', '3': 10, '4': 1, '5': 5, '10': 'deletions'},
     {'1': 'files', '3': 11, '4': 1, '5': 5, '10': 'files'},
     {'1': 'path', '3': 12, '4': 1, '5': 9, '10': 'path'},
+    {
+      '1': 'origin',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.CommitOrigin',
+      '10': 'origin'
+    },
+    {
+      '1': 'committer',
+      '3': 14,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.Author',
+      '10': 'committer'
+    },
   ],
 };
 
@@ -3376,7 +3407,9 @@ final $typed_data.Uint8List commitDescriptor = $convert.base64Decode(
     'BmF1dGhvchISCgR0aW1lGAUgASgDUgR0aW1lEhgKB3BhcmVudHMYBiADKAlSB3BhcmVudHMSFA'
     'oFbG9jYWwYByABKAhSBWxvY2FsEhcKB3dlYl91cmwYCCABKAlSBndlYlVybBIcCglhZGRpdGlv'
     'bnMYCSABKAVSCWFkZGl0aW9ucxIcCglkZWxldGlvbnMYCiABKAVSCWRlbGV0aW9ucxIUCgVmaW'
-    'xlcxgLIAEoBVIFZmlsZXMSEgoEcGF0aBgMIAEoCVIEcGF0aA==');
+    'xlcxgLIAEoBVIFZmlsZXMSEgoEcGF0aBgMIAEoCVIEcGF0aBIwCgZvcmlnaW4YDSABKA4yGC5n'
+    'aXRoZWZ0LnYxLkNvbW1pdE9yaWdpblIGb3JpZ2luEjAKCWNvbW1pdHRlchgOIAEoCzISLmdpdG'
+    'hlZnQudjEuQXV0aG9yUgljb21taXR0ZXI=');
 
 @$core.Deprecated('Use blameRequestDescriptor instead')
 const BlameRequest$json = {
@@ -3447,6 +3480,14 @@ const ListCommitsRequest$json = {
     {'1': 'path', '3': 2, '4': 1, '5': 9, '10': 'path'},
     {'1': 'offset', '3': 3, '4': 1, '5': 5, '10': 'offset'},
     {'1': 'limit', '3': 4, '4': 1, '5': 5, '10': 'limit'},
+    {
+      '1': 'origin',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.githeft.v1.CommitOrigin',
+      '10': 'origin'
+    },
   ],
 };
 
@@ -3454,7 +3495,8 @@ const ListCommitsRequest$json = {
 final $typed_data.Uint8List listCommitsRequestDescriptor = $convert.base64Decode(
     'ChJMaXN0Q29tbWl0c1JlcXVlc3QSHwoLbm90ZWJvb2tfaWQYASABKAlSCm5vdGVib29rSWQSEg'
     'oEcGF0aBgCIAEoCVIEcGF0aBIWCgZvZmZzZXQYAyABKAVSBm9mZnNldBIUCgVsaW1pdBgEIAEo'
-    'BVIFbGltaXQ=');
+    'BVIFbGltaXQSMAoGb3JpZ2luGAUgASgOMhguZ2l0aGVmdC52MS5Db21taXRPcmlnaW5SBm9yaW'
+    'dpbg==');
 
 @$core.Deprecated('Use listCommitsResponseDescriptor instead')
 const ListCommitsResponse$json = {
@@ -3750,6 +3792,24 @@ const CompareVersionsResponse$json = {
       '6': '.githeft.v1.FileChange',
       '10': 'files'
     },
+    {
+      '1': 'only_from',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'onlyFrom'
+    },
+    {'1': 'more_only_from', '3': 5, '4': 1, '5': 8, '10': 'moreOnlyFrom'},
+    {
+      '1': 'only_to',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.githeft.v1.Commit',
+      '10': 'onlyTo'
+    },
+    {'1': 'more_only_to', '3': 7, '4': 1, '5': 8, '10': 'moreOnlyTo'},
   ],
 };
 
@@ -3757,7 +3817,10 @@ const CompareVersionsResponse$json = {
 final $typed_data.Uint8List compareVersionsResponseDescriptor = $convert.base64Decode(
     'ChdDb21wYXJlVmVyc2lvbnNSZXNwb25zZRImCgRmcm9tGAEgASgLMhIuZ2l0aGVmdC52MS5Db2'
     '1taXRSBGZyb20SIgoCdG8YAiABKAsyEi5naXRoZWZ0LnYxLkNvbW1pdFICdG8SLAoFZmlsZXMY'
-    'AyADKAsyFi5naXRoZWZ0LnYxLkZpbGVDaGFuZ2VSBWZpbGVz');
+    'AyADKAsyFi5naXRoZWZ0LnYxLkZpbGVDaGFuZ2VSBWZpbGVzEi8KCW9ubHlfZnJvbRgEIAMoCz'
+    'ISLmdpdGhlZnQudjEuQ29tbWl0Ughvbmx5RnJvbRIkCg5tb3JlX29ubHlfZnJvbRgFIAEoCFIM'
+    'bW9yZU9ubHlGcm9tEisKB29ubHlfdG8YBiADKAsyEi5naXRoZWZ0LnYxLkNvbW1pdFIGb25seV'
+    'RvEiAKDG1vcmVfb25seV90bxgHIAEoCFIKbW9yZU9ubHlUbw==');
 
 @$core.Deprecated('Use searchHistoryRequestDescriptor instead')
 const SearchHistoryRequest$json = {
@@ -3987,6 +4050,43 @@ final $typed_data.Uint8List mergeBranchResponseDescriptor = $convert.base64Decod
     'ChNNZXJnZUJyYW5jaFJlc3BvbnNlEiMKDWNoYW5nZWRfcGF0aHMYASADKAlSDGNoYW5nZWRQYX'
     'RocxIcCgljb25mbGljdHMYAiADKAlSCWNvbmZsaWN0cxIuCgZzdGF0dXMYAyABKAsyFi5naXRo'
     'ZWZ0LnYxLlN5bmNTdGF0dXNSBnN0YXR1cw==');
+
+@$core.Deprecated('Use renameBranchRequestDescriptor instead')
+const RenameBranchRequest$json = {
+  '1': 'RenameBranchRequest',
+  '2': [
+    {'1': 'notebook_id', '3': 1, '4': 1, '5': 9, '10': 'notebookId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'new_name', '3': 3, '4': 1, '5': 9, '10': 'newName'},
+    {'1': 'remote', '3': 4, '4': 1, '5': 8, '10': 'remote'},
+  ],
+};
+
+/// Descriptor for `RenameBranchRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameBranchRequestDescriptor = $convert.base64Decode(
+    'ChNSZW5hbWVCcmFuY2hSZXF1ZXN0Eh8KC25vdGVib29rX2lkGAEgASgJUgpub3RlYm9va0lkEh'
+    'IKBG5hbWUYAiABKAlSBG5hbWUSGQoIbmV3X25hbWUYAyABKAlSB25ld05hbWUSFgoGcmVtb3Rl'
+    'GAQgASgIUgZyZW1vdGU=');
+
+@$core.Deprecated('Use renameBranchResponseDescriptor instead')
+const RenameBranchResponse$json = {
+  '1': 'RenameBranchResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.githeft.v1.SyncStatus',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `RenameBranchResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameBranchResponseDescriptor = $convert.base64Decode(
+    'ChRSZW5hbWVCcmFuY2hSZXNwb25zZRIuCgZzdGF0dXMYASABKAsyFi5naXRoZWZ0LnYxLlN5bm'
+    'NTdGF0dXNSBnN0YXR1cw==');
 
 @$core.Deprecated('Use deleteBranchRequestDescriptor instead')
 const DeleteBranchRequest$json = {

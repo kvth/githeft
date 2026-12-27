@@ -195,6 +195,9 @@ service Githeft {
   rpc SwitchBranch(SwitchBranchRequest) returns (SwitchBranchResponse);
   // Merges another branch into the current one, the way a sync merges.
   rpc MergeBranch(MergeBranchRequest) returns (MergeBranchResponse);
+  // Renames a branch here and, with remote, on the remote too; the current
+  // one keeps being shown and synced under its new name.
+  rpc RenameBranch(RenameBranchRequest) returns (RenameBranchResponse);
   rpc DeleteBranch(DeleteBranchRequest) returns (DeleteBranchResponse);
 }
 
@@ -1535,6 +1538,20 @@ message Commit {
   // In the history of one file, its path at this commit, which differs
   // from the one asked for before it was renamed or moved.
   string path = 12;
+  // Whether Githeft made it, on this device or another, or someone by hand
+  // with another git tool.
+  CommitOrigin origin = 13;
+  // Who made the commit, when not the author; Githeft for its own.
+  Author committer = 14;
+}
+
+enum CommitOrigin {
+  COMMIT_ORIGIN_UNSPECIFIED = 0;
+  // Made by Githeft as notes changed, synced, merged or were restored. It
+  // names itself the committer; older commits are told by their messages.
+  COMMIT_ORIGIN_APP = 1;
+  // Made by hand, outside Githeft.
+  COMMIT_ORIGIN_MANUAL = 2;
 }
 
 message BlameRequest {
@@ -1572,6 +1589,9 @@ message ListCommitsRequest {
   int32 offset = 3;
   // At most that many; 0 means 50.
   int32 limit = 4;
+  // Only the commits Githeft made, or only those made by hand; unspecified
+  // for all.
+  CommitOrigin origin = 5;
 }
 
 message ListCommitsResponse {
@@ -1709,6 +1729,12 @@ message CompareVersionsResponse {
   Commit to = 2;
   // What changed from one to the other, sorted by path, with renames.
   repeated FileChange files = 3;
+  // The commits only from has and only to has, newest first, at most 50
+  // each; more when there are others.
+  repeated Commit only_from = 4;
+  bool more_only_from = 5;
+  repeated Commit only_to = 6;
+  bool more_only_to = 7;
 }
 
 message SearchHistoryRequest {
@@ -1803,6 +1829,18 @@ message MergeBranchResponse {
   // Conflict copies, as a sync makes them.
   repeated string conflicts = 2;
   SyncStatus status = 3;
+}
+
+message RenameBranchRequest {
+  string notebook_id = 1;
+  string name = 2;
+  string new_name = 3;
+  // Rename it on the remote too, when it is there.
+  bool remote = 4;
+}
+
+message RenameBranchResponse {
+  SyncStatus status = 1;
 }
 
 message DeleteBranchRequest {

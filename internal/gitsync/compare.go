@@ -73,6 +73,45 @@ func (r *Repo) Compare(from, to string) (CommitInfo, CommitInfo, []Change, error
 	return r.described(a), r.described(b), out, nil
 }
 
+// Between lists the commits only from has and only to has (see version),
+// newest first, at most limit each; more tells there are others.
+func (r *Repo) Between(from, to string, limit int) (onlyFrom, onlyTo []CommitInfo, moreFrom, moreTo bool, err error) {
+	defer r.lock()()
+	a, err := r.version(from)
+	if err != nil {
+		return nil, nil, false, false, err
+	}
+	b, err := r.version(to)
+	if err != nil {
+		return nil, nil, false, false, err
+	}
+	var remote map[plumbing.Hash]bool
+	complete := true
+	if r.RemoteURL() != "" {
+		remote, complete = r.onRemote()
+	}
+	list := func(has, not plumbing.Hash) ([]CommitInfo, bool, error) {
+		commits, more := r.only(has, not, limit)
+		var out []CommitInfo
+		for _, c := range commits {
+			info := describe(c)
+			info.Local = remote != nil && complete && !remote[c.Hash]
+			if !r.cutOff(c) {
+				if err := r.count(&info, c, ""); err != nil {
+					return nil, false, err
+				}
+			}
+			out = append(out, info)
+		}
+		return out, more, nil
+	}
+	if onlyFrom, moreFrom, err = list(a.Hash, b.Hash); err != nil {
+		return nil, nil, false, false, err
+	}
+	onlyTo, moreTo, err = list(b.Hash, a.Hash)
+	return onlyFrom, onlyTo, moreFrom, moreTo, err
+}
+
 // CompareFile compares a file between two versions line by line; oldPath
 // is its path in from when it was renamed or moved between them.
 func (r *Repo) CompareFile(from, to, file, oldPath string, whole bool) (Change, []Line, error) {

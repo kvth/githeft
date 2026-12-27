@@ -10,8 +10,8 @@ import (
 )
 
 // squash makes the commits of the branch that the remote does not have
-// one commit: those since the remote's latest commit or the last merge,
-// whichever is newer. The files stay as they are; only the history
+// one commit: those since the remote's latest commit, the last merge or
+// the last commit made by hand, whichever is newer. The files stay as they are; only the history
 // changes, and only where it was never pushed.
 func (r *Repo) squash() error {
 	local, remote := r.tips()
@@ -29,8 +29,8 @@ func (r *Repo) squash() error {
 		if err != nil {
 			return err
 		}
-		if len(c.ParentHashes) != 1 {
-			break // a merge stays
+		if len(c.ParentHashes) != 1 || !ByApp(c) {
+			break // a merge stays, and so do commits made by hand
 		}
 		chain = append(chain, c)
 		h = c.ParentHashes[0]
@@ -53,11 +53,9 @@ func (r *Repo) squash() error {
 	if err != nil {
 		return err
 	}
-	committer := newest.Committer
-	committer.When = time.Now()
 	c := &object.Commit{
 		Author:       newest.Author,
-		Committer:    committer,
+		Committer:    *committer(&object.Signature{Email: newest.Author.Email, When: time.Now()}),
 		Message:      squashMessage(chain, changed),
 		TreeHash:     newest.TreeHash,
 		ParentHashes: []plumbing.Hash{base},

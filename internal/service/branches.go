@@ -20,8 +20,10 @@ func branchError(err error) error {
 	switch {
 	case errors.Is(err, gitsync.ErrNoBranch):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, gitsync.ErrCurrentBranch), errors.Is(err, gitsync.ErrDetached):
+	case errors.Is(err, gitsync.ErrCurrentBranch), errors.Is(err, gitsync.ErrDetached), errors.Is(err, gitsync.ErrDefaultBranch):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, gitsync.ErrBranchExists):
+		return connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	return err
 }
@@ -132,6 +134,53 @@ func (s *Service) MergeBranch(ctx context.Context, req *connect.Request[v1.Merge
 		Conflicts:    res.Conflicts,
 		Status:       b.fill(b.currentStatus(), nb),
 	})
+}
+
+func (s *Service) RenameBranch(ctx context.Context, req *connect.Request[v1.RenameBranchRequest]) (*connect.Response[v1.RenameBranchResponse], error) {
+	m := req.Msg
+	nb, b, err := s.notebook(m.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	name, newName := strings.TrimSpace(m.Name), strings.TrimSpace(m.NewName)
+	if err := gitsync.ValidBranch(newName); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	var remote *gitsync.Remote
+	if m.Remote && nb.Remote != nil {
+		r, err := s.remote(nb.Remote)
+		if err != nil {
+			return nil, err
+		}
+		remote = &r
+		// The remote's branches as they are now: the new name may be taken
+		// there, and the branch gets its latest commits.
+		if err := s.fetch(ctx, nb, b); err != nil {
+			return nil, gitError(err)
+		}
+	}
+	current := name == b.repo.Branch()
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := b.repo.RenameBranch(ctx, name, newName, remote); err != nil {
+		if errors.Is(err, gitsync.ErrNoBranch) || errors.Is(err, gitsync.ErrBranchExists) || errors.Is(err, gitsync.ErrDefaultBranch) {
+			return nil, branchError(err)
+		}
+		return nil, gitError(err)
+	}
+	if current {
+		s.mu.Lock()
+		if stored, ok := s.cfg.Find(nb.ID); ok && stored.Remote != nil {
+			stored.Remote.Branch = newName
+			err = s.saveConfig()
+		}
+		s.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		nb, _, _ = s.notebook(nb.ID)
+	}
+	return ok(&v1.RenameBranchResponse{Status: b.fill(b.currentStatus(), nb)})
 }
 
 func (s *Service) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {

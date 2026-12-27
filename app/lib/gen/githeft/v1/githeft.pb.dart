@@ -12304,6 +12304,8 @@ class Commit extends $pb.GeneratedMessage {
     $core.int? deletions,
     $core.int? files,
     $core.String? path,
+    CommitOrigin? origin,
+    Author? committer,
   }) {
     final result = Commit._();
     if (hash != null) result.hash = hash;
@@ -12318,6 +12320,8 @@ class Commit extends $pb.GeneratedMessage {
     if (deletions != null) result.deletions = deletions;
     if (files != null) result.files = files;
     if (path != null) result.path = path;
+    if (origin != null) result.origin = origin;
+    if (committer != null) result.committer = committer;
     return result;
   }
 
@@ -12347,6 +12351,10 @@ class Commit extends $pb.GeneratedMessage {
     ..aI(10, _omitFieldNames ? '' : 'deletions')
     ..aI(11, _omitFieldNames ? '' : 'files')
     ..aOS(12, _omitFieldNames ? '' : 'path')
+    ..aE<CommitOrigin>(13, _omitFieldNames ? '' : 'origin',
+        enumValues: CommitOrigin.values)
+    ..aOM<Author>(14, _omitFieldNames ? '' : 'committer',
+        subBuilder: Author.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12482,6 +12490,29 @@ class Commit extends $pb.GeneratedMessage {
   $core.bool hasPath() => $_has(11);
   @$pb.TagNumber(12)
   void clearPath() => $_clearField(12);
+
+  /// Whether Githeft made it, on this device or another, or someone by hand
+  /// with another git tool.
+  @$pb.TagNumber(13)
+  CommitOrigin get origin => $_getN(12);
+  @$pb.TagNumber(13)
+  set origin(CommitOrigin value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasOrigin() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearOrigin() => $_clearField(13);
+
+  /// Who made the commit, when not the author; Githeft for its own.
+  @$pb.TagNumber(14)
+  Author get committer => $_getN(13);
+  @$pb.TagNumber(14)
+  set committer(Author value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasCommitter() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearCommitter() => $_clearField(14);
+  @$pb.TagNumber(14)
+  Author ensureCommitter() => $_ensure(13);
 }
 
 class BlameRequest extends $pb.GeneratedMessage {
@@ -12741,12 +12772,14 @@ class ListCommitsRequest extends $pb.GeneratedMessage {
     $core.String? path,
     $core.int? offset,
     $core.int? limit,
+    CommitOrigin? origin,
   }) {
     final result = ListCommitsRequest._();
     if (notebookId != null) result.notebookId = notebookId;
     if (path != null) result.path = path;
     if (offset != null) result.offset = offset;
     if (limit != null) result.limit = limit;
+    if (origin != null) result.origin = origin;
     return result;
   }
 
@@ -12767,6 +12800,8 @@ class ListCommitsRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'path')
     ..aI(3, _omitFieldNames ? '' : 'offset')
     ..aI(4, _omitFieldNames ? '' : 'limit')
+    ..aE<CommitOrigin>(5, _omitFieldNames ? '' : 'origin',
+        enumValues: CommitOrigin.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12829,6 +12864,17 @@ class ListCommitsRequest extends $pb.GeneratedMessage {
   $core.bool hasLimit() => $_has(3);
   @$pb.TagNumber(4)
   void clearLimit() => $_clearField(4);
+
+  /// Only the commits Githeft made, or only those made by hand; unspecified
+  /// for all.
+  @$pb.TagNumber(5)
+  CommitOrigin get origin => $_getN(4);
+  @$pb.TagNumber(5)
+  set origin(CommitOrigin value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOrigin() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOrigin() => $_clearField(5);
 }
 
 class ListCommitsResponse extends $pb.GeneratedMessage {
@@ -13974,11 +14020,19 @@ class CompareVersionsResponse extends $pb.GeneratedMessage {
     Commit? from,
     Commit? to,
     $core.Iterable<FileChange>? files,
+    $core.Iterable<Commit>? onlyFrom,
+    $core.bool? moreOnlyFrom,
+    $core.Iterable<Commit>? onlyTo,
+    $core.bool? moreOnlyTo,
   }) {
     final result = CompareVersionsResponse._();
     if (from != null) result.from = from;
     if (to != null) result.to = to;
     if (files != null) result.files.addAll(files);
+    if (onlyFrom != null) result.onlyFrom.addAll(onlyFrom);
+    if (moreOnlyFrom != null) result.moreOnlyFrom = moreOnlyFrom;
+    if (onlyTo != null) result.onlyTo.addAll(onlyTo);
+    if (moreOnlyTo != null) result.moreOnlyTo = moreOnlyTo;
     return result;
   }
 
@@ -14001,6 +14055,12 @@ class CompareVersionsResponse extends $pb.GeneratedMessage {
         subBuilder: Commit.$_createMessage)
     ..pPM<FileChange>(3, _omitFieldNames ? '' : 'files',
         subBuilder: FileChange.$_createMessage)
+    ..pPM<Commit>(4, _omitFieldNames ? '' : 'onlyFrom',
+        subBuilder: Commit.$_createMessage)
+    ..aOB(5, _omitFieldNames ? '' : 'moreOnlyFrom')
+    ..pPM<Commit>(6, _omitFieldNames ? '' : 'onlyTo',
+        subBuilder: Commit.$_createMessage)
+    ..aOB(7, _omitFieldNames ? '' : 'moreOnlyTo')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -14052,6 +14112,32 @@ class CompareVersionsResponse extends $pb.GeneratedMessage {
   /// What changed from one to the other, sorted by path, with renames.
   @$pb.TagNumber(3)
   $pb.PbList<FileChange> get files => $_getList(2);
+
+  /// The commits only from has and only to has, newest first, at most 50
+  /// each; more when there are others.
+  @$pb.TagNumber(4)
+  $pb.PbList<Commit> get onlyFrom => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $core.bool get moreOnlyFrom => $_getBF(4);
+  @$pb.TagNumber(5)
+  set moreOnlyFrom($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMoreOnlyFrom() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMoreOnlyFrom() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<Commit> get onlyTo => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.bool get moreOnlyTo => $_getBF(6);
+  @$pb.TagNumber(7)
+  set moreOnlyTo($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMoreOnlyTo() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMoreOnlyTo() => $_clearField(7);
 }
 
 class SearchHistoryRequest extends $pb.GeneratedMessage {
@@ -15032,6 +15118,162 @@ class MergeBranchResponse extends $pb.GeneratedMessage {
   void clearStatus() => $_clearField(3);
   @$pb.TagNumber(3)
   SyncStatus ensureStatus() => $_ensure(2);
+}
+
+class RenameBranchRequest extends $pb.GeneratedMessage {
+  factory RenameBranchRequest({
+    $core.String? notebookId,
+    $core.String? name,
+    $core.String? newName,
+    $core.bool? remote,
+  }) {
+    final result = RenameBranchRequest._();
+    if (notebookId != null) result.notebookId = notebookId;
+    if (name != null) result.name = name;
+    if (newName != null) result.newName = newName;
+    if (remote != null) result.remote = remote;
+    return result;
+  }
+
+  RenameBranchRequest._();
+
+  factory RenameBranchRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameBranchRequest()..mergeFromBuffer(data, registry);
+  factory RenameBranchRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameBranchRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameBranchRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameBranchRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'notebookId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'newName')
+    ..aOB(4, _omitFieldNames ? '' : 'remote')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameBranchRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameBranchRequest copyWith(void Function(RenameBranchRequest) updates) =>
+      super.copyWith((message) => updates(message as RenameBranchRequest))
+          as RenameBranchRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RenameBranchRequest() / RenameBranchRequest.new instead')
+  static RenameBranchRequest create() => RenameBranchRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RenameBranchRequest._();
+  @$core.override
+  RenameBranchRequest createEmptyInstance() => RenameBranchRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RenameBranchRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameBranchRequest>(
+          RenameBranchRequest.$_createMessage);
+  static RenameBranchRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get notebookId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set notebookId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNotebookId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNotebookId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get newName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set newName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNewName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNewName() => $_clearField(3);
+
+  /// Rename it on the remote too, when it is there.
+  @$pb.TagNumber(4)
+  $core.bool get remote => $_getBF(3);
+  @$pb.TagNumber(4)
+  set remote($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRemote() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRemote() => $_clearField(4);
+}
+
+class RenameBranchResponse extends $pb.GeneratedMessage {
+  factory RenameBranchResponse({
+    SyncStatus? status,
+  }) {
+    final result = RenameBranchResponse._();
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  RenameBranchResponse._();
+
+  factory RenameBranchResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameBranchResponse()..mergeFromBuffer(data, registry);
+  factory RenameBranchResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameBranchResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameBranchResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'githeft.v1'),
+      createEmptyInstance: RenameBranchResponse.$_createMessage)
+    ..aOM<SyncStatus>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: SyncStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameBranchResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameBranchResponse copyWith(void Function(RenameBranchResponse) updates) =>
+      super.copyWith((message) => updates(message as RenameBranchResponse))
+          as RenameBranchResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RenameBranchResponse() / RenameBranchResponse.new instead')
+  static RenameBranchResponse create() => RenameBranchResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RenameBranchResponse._();
+  @$core.override
+  RenameBranchResponse createEmptyInstance() => RenameBranchResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RenameBranchResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameBranchResponse>(
+          RenameBranchResponse.$_createMessage);
+  static RenameBranchResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SyncStatus get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(SyncStatus value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SyncStatus ensureStatus() => $_ensure(0);
 }
 
 class DeleteBranchRequest extends $pb.GeneratedMessage {

@@ -12,13 +12,20 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/go-git/go-git/v5/plumbing/transport"
 )
 
 // ErrNoBranch is returned for branches that are neither here nor on the
-// remote; ErrCurrentBranch for deleting or merging the checked out one.
+// remote; ErrCurrentBranch for deleting or merging the checked out one;
+// ErrBranchExists for renaming one to a name another has, and
+// ErrDefaultBranch for renaming the remote's default branch there, which
+// git hosts refuse.
 var (
 	ErrNoBranch      = errors.New("no such branch")
 	ErrCurrentBranch = errors.New("that is the current branch")
+	ErrBranchExists  = errors.New("a branch with that name exists")
+	ErrDefaultBranch = errors.New("it is the remote's default branch, which the remote does not let go of; " +
+		"make another branch the default on the git host first, or rename it only on this device")
 )
 
 // Branch is a branch of the notebook, here, on the remote or both.
@@ -239,6 +246,100 @@ func (r *Repo) MergeBranch(name string, author Signature) (SyncResult, error) {
 	}
 	_, err := r.integrate(plumbing.NewBranchReferenceName(current), theirs, "Merge branch "+name+" into "+current, author, &res)
 	return res, err
+}
+
+// RenameBranch gives a branch another name here and, with remote set, on
+// the remote too, where it then has the remote's commits as of the last
+// fetch. The current branch stays checked out under its new name.
+func (r *Repo) RenameBranch(ctx context.Context, name, newName string, remote *Remote) error {
+	if err := ValidBranch(newName); err != nil {
+		return err
+	}
+	defer r.lock()()
+	if newName == name {
+		return nil
+	}
+	ref, newRef := plumbing.NewBranchReferenceName(name), plumbing.NewBranchReferenceName(newName)
+	remoteRef, newRemoteRef := plumbing.NewRemoteReferenceName(remoteName, name), plumbing.NewRemoteReferenceName(remoteName, newName)
+	local, errLocal := r.repo.Reference(ref, false)
+	remoteTip, errRemote := r.repo.Reference(remoteRef, false)
+	current := name == r.Branch()
+	// A new branch without commits has no reference yet.
+	if errLocal != nil && !current && (remote == nil || errRemote != nil) {
+		return fmt.Errorf("%s: %w", name, ErrNoBranch)
+	}
+	for _, n := range []plumbing.ReferenceName{newRef, newRemoteRef} {
+		if _, err := r.repo.Reference(n, false); err == nil {
+			return fmt.Errorf("%s: %w", newName, ErrBranchExists)
+		}
+	}
+	if remote != nil && errRemote == nil {
+		auth, err := remote.Auth.method(remote.URL, r.Hosts)
+		if err != nil {
+			return err
+		}
+		if r.remoteHead(ctx, auth) == name {
+			return fmt.Errorf("%s: %w", name, ErrDefaultBranch)
+		}
+		err = r.repo.PushContext(ctx, &git.PushOptions{
+			RemoteName: remoteName,
+			Auth:       auth,
+			RefSpecs:   []config.RefSpec{config.RefSpec(remoteRef.String() + ":" + newRef.String()), config.RefSpec(":" + ref.String())},
+		})
+		if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+			// The remote may have taken the new name and kept the old one:
+			// leave it as it was.
+			r.repo.PushContext(ctx, &git.PushOptions{RemoteName: remoteName, Auth: auth, RefSpecs: []config.RefSpec{config.RefSpec(":" + newRef.String())}})
+			r.repo.Storer.SetReference(remoteTip)
+			r.repo.Storer.RemoveReference(newRemoteRef)
+			return fmt.Errorf("rename on the remote: %w", explainAuth(err, remote.Auth))
+		}
+		if err := r.repo.Storer.SetReference(plumbing.NewHashReference(newRemoteRef, remoteTip.Hash())); err != nil {
+			return err
+		}
+		if err := r.repo.Storer.RemoveReference(remoteRef); err != nil && !errors.Is(err, plumbing.ErrReferenceNotFound) {
+			return err
+		}
+	}
+	if errLocal == nil {
+		if err := r.repo.Storer.SetReference(plumbing.NewHashReference(newRef, local.Hash())); err != nil {
+			return err
+		}
+		if err := r.repo.Storer.RemoveReference(ref); err != nil {
+			return err
+		}
+		if err := r.repo.DeleteBranch(name); err != nil && !errors.Is(err, git.ErrBranchNotFound) {
+			return err
+		}
+		r.track(newName)
+	}
+	for _, n := range []plumbing.ReferenceName{plumbing.HEAD, returnRef} {
+		if s, err := r.repo.Reference(n, false); err == nil && s.Type() == plumbing.SymbolicReference && s.Target() == ref {
+			if err := r.repo.Storer.SetReference(plumbing.NewSymbolicReference(n, newRef)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// remoteHead asks the remote for its default branch; "" when it does not
+// tell.
+func (r *Repo) remoteHead(ctx context.Context, auth transport.AuthMethod) string {
+	rem, err := r.repo.Remote(remoteName)
+	if err != nil {
+		return ""
+	}
+	refs, err := rem.ListContext(ctx, &git.ListOptions{Auth: auth})
+	if err != nil {
+		return ""
+	}
+	for _, ref := range refs {
+		if ref.Name() == plumbing.HEAD && ref.Type() == plumbing.SymbolicReference {
+			return ref.Target().Short()
+		}
+	}
+	return ""
 }
 
 // DeleteBranch deletes a branch here and, with remote set, on the remote

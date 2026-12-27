@@ -30,6 +30,9 @@ class _CompareScreenState extends State<CompareScreen> {
   CompareVersionsResponse? _res;
   String? _error;
 
+  /// The lists of commits only one side has, unfolded past the first few.
+  final _unfolded = <bool>{};
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +56,40 @@ class _CompareScreenState extends State<CompareScreen> {
     }
   }
 
+  /// The commits only [rev] has, the first few until unfolded.
+  List<Widget> _onlyIn(ThemeData theme, String rev, List<Commit> commits, bool more, {required bool toSide}) {
+    if (commits.isEmpty) return const [];
+    const few = 3;
+    final unfolded = _unfolded.contains(toSide);
+    final shown = unfolded ? commits : commits.take(few);
+    final count = more ? '${commits.length}+' : '${commits.length}';
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Text(
+          'Only in ${versionLabel(rev)}: $count ${commits.length == 1 && !more ? 'commit' : 'commits'}',
+          style: theme.textTheme.titleSmall,
+        ),
+      ),
+      for (final c in shown)
+        CommitTile(
+          commit: c,
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CommitScreen(hash: c.hash))),
+        ),
+      if (!unfolded && commits.length > few)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: TextButton(
+              onPressed: () => setState(() => _unfolded.add(toSide)),
+              child: Text(more ? 'Show the latest ${commits.length}' : 'Show all ${commits.length}'),
+            ),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -70,7 +107,19 @@ class _CompareScreenState extends State<CompareScreen> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Compare'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Compare'),
+            Text(
+              '${versionLabel(_from)} → ${versionLabel(_to)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'The other way round',
@@ -79,6 +128,7 @@ class _CompareScreenState extends State<CompareScreen> {
               final from = _from;
               _from = _to;
               _to = from;
+              _unfolded.clear();
               _load();
             },
           ),
@@ -95,6 +145,9 @@ class _CompareScreenState extends State<CompareScreen> {
                 version('From', _from, res.from),
                 version('To', _to, res.to),
                 const Divider(),
+                ..._onlyIn(theme, _to, res.onlyTo, res.moreOnlyTo, toSide: true),
+                ..._onlyIn(theme, _from, res.onlyFrom, res.moreOnlyFrom, toSide: false),
+                if (res.onlyFrom.isNotEmpty || res.onlyTo.isNotEmpty) const Divider(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Text(switch (res.files.length) {

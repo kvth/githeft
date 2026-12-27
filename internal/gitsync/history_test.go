@@ -17,7 +17,7 @@ func (d *device) commit(msg string, paths ...string) {
 
 func (d *device) log(file string) []CommitInfo {
 	d.t.Helper()
-	commits, _, err := d.repo.Log(file, 0, 100)
+	commits, _, err := d.repo.Log(file, AnyOrigin, 0, 100)
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestHistory(t *testing.T) {
 	if got := counts(a.log("note.md")); !slices.Equal(got, []count{{1, 1, 1}, {8, 0, 1}}) {
 		t.Errorf("note counts %v", got)
 	}
-	page, more, err := a.repo.Log("", 1, 1)
+	page, more, err := a.repo.Log("", AnyOrigin, 1, 1)
 	if err != nil || len(page) != 1 || page[0].Subject != "Updated note" || !more {
 		t.Errorf("page %v %v %v", subjects(page), more, err)
 	}
@@ -223,7 +223,7 @@ func TestHistoryFollowsRenames(t *testing.T) {
 		t.Errorf("move: %+v", c)
 	}
 	// Pages keep following the old names.
-	page, more, err := a.repo.Log("sub/renamed.md", 3, 1)
+	page, more, err := a.repo.Log("sub/renamed.md", AnyOrigin, 3, 1)
 	if err != nil || len(page) != 1 || page[0].Path != "other.md" || !more {
 		t.Errorf("page %+v %v %v", page, more, err)
 	}
