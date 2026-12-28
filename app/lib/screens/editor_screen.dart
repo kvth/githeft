@@ -3529,10 +3529,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             // the front matter above it pushes down: the editor clips it
             // instead, where it ends.
             clipBehavior: Clip.none,
-            // Each line as high as its text, so folded lines take no room:
-            // a strut too small to count (StrutStyle.disabled would take
-            // the text's size, and its height, as the least).
-            strutStyle: const StrutStyle(fontSize: 0.1, height: 1, leading: 0),
+            // Each line as high as its text, so folded lines take no room.
+            strutStyle: const _NoStrut(),
             inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
             // Images the keyboard inserts, like screenshots from its
             // clipboard.
@@ -3659,7 +3657,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         // The view's: the EditorScreen's scaffold takes the keyboard out of
         // the MediaQuery.
         if (!_zen && AppScope.of(context).linkPreviews && View.of(context).viewInsets.bottom == 0)
-          LinkPreviewStrip(controller: _text),
+          LinkPreviewStrip(controller: _text, scroll: _textScroll),
         // Taps on these bars and the toolbar keep the text focused.
         if (_cursorWord case final at? when !_zen && at.end <= _text.text.length)
           TextFieldTapRegion(child: _spellingBar(theme, at)),
@@ -3932,6 +3930,23 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
 /// The text's scrolling, with [inset] of room above the text for what
 /// scrolls with it, like the front matter: it starts at minus [inset].
+/// No strut at all, which only a font size of 0 gives, and StrutStyle
+/// does not allow: StrutStyle.disabled takes the text's size, and its
+/// height, as the least; a strut merely too small to count puts the
+/// cursor around the baseline instead of along the text.
+class _NoStrut extends StrutStyle {
+  const _NoStrut() : super(height: 1, leading: 0);
+
+  @override
+  double? get fontSize => 0;
+
+  @override
+  StrutStyle inheritFromTextStyle(TextStyle? other) => this;
+
+  @override
+  StrutStyle merge(StrutStyle? other) => this;
+}
+
 class _InsetScrollController extends ScrollController {
   double _inset = 0;
   double get inset => _inset;

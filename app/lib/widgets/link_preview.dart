@@ -136,20 +136,26 @@ class LinkPreviewCard extends StatelessWidget {
 
 /// Previews of the links in the text of [controller], in a row that
 /// scrolls sideways. It follows the text a moment after typing stops, so
-/// half-typed addresses are not fetched.
+/// half-typed addresses are not fetched. It shows only once the text is
+/// scrolled to its end, by [scroll], so it takes no room from the text
+/// while reading.
 class LinkPreviewStrip extends StatefulWidget {
-  const LinkPreviewStrip({super.key, required this.controller});
+  const LinkPreviewStrip({super.key, required this.controller, required this.scroll});
 
   final TextEditingController controller;
+  final ScrollController scroll;
 
   @override
   State<LinkPreviewStrip> createState() => _LinkPreviewStripState();
 }
 
 class _LinkPreviewStripState extends State<LinkPreviewStrip> {
+  static const _height = 72.0;
+
   List<String> _links = const [];
   String _text = '';
   Timer? _wait;
+  bool _atEnd = false;
 
   @override
   void initState() {
@@ -157,16 +163,36 @@ class _LinkPreviewStripState extends State<LinkPreviewStrip> {
     _text = widget.controller.text;
     _links = webLinks(_text);
     widget.controller.addListener(_changed);
+    widget.scroll.addListener(_scrolled);
+    _scrolledLater();
+  }
+
+  @override
+  void didUpdateWidget(LinkPreviewStrip old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_changed);
+      widget.controller.addListener(_changed);
+    }
+    if (old.scroll != widget.scroll) {
+      old.scroll.removeListener(_scrolled);
+      widget.scroll.addListener(_scrolled);
+    }
+    // The editor's size may have changed, and with it the scrolling.
+    _scrolledLater();
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_changed);
+    widget.scroll.removeListener(_scrolled);
     _wait?.cancel();
     super.dispose();
   }
 
   void _changed() {
+    // Text changes how far there is to scroll without scrolling.
+    _scrolledLater();
     if (widget.controller.text == _text) return;
     _text = widget.controller.text;
     _wait?.cancel();
@@ -176,11 +202,32 @@ class _LinkPreviewStripState extends State<LinkPreviewStrip> {
     });
   }
 
+  void _scrolledLater() => WidgetsBinding.instance.addPostFrameCallback((_) => _scrolled());
+
+  /// Shows the strip at the end of the text. Once shown it stays while
+  /// only the text it took the room of is out of view, so it does not
+  /// flicker as it comes and goes.
+  void _scrolled() {
+    if (!mounted || !widget.scroll.hasClients) return;
+    final p = widget.scroll.position;
+    if (!p.hasContentDimensions) return;
+    final atEnd = p.extentAfter <= (_atEnd ? _height + 8 : 1);
+    if (atEnd == _atEnd) return;
+    setState(() => _atEnd = atEnd);
+    if (!atEnd || _links.isEmpty) return;
+    // The text keeps its end in view above the strip.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.scroll.hasClients) return;
+      final p = widget.scroll.position;
+      if (p.hasContentDimensions && p.extentAfter > 0) p.jumpTo(p.maxScrollExtent);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_links.isEmpty) return const SizedBox.shrink();
+    if (_links.isEmpty || !_atEnd) return const SizedBox.shrink();
     return SizedBox(
-      height: 72,
+      height: _height,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
