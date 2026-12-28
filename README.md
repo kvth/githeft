@@ -153,7 +153,14 @@ editable with any other tool.
   and Back closes it before the note.
 - **Writing Markdown** — the toolbar does headings (again for smaller ones),
   strikethrough, lists and their indentation (also Tab and Shift+Tab), code
-  blocks, tables, lines and a table of contents. Its arrows move lines up and
+  blocks, tables, lines and a table of contents. Holding the code block
+  button (or a right click) offers the languages chosen in Settings →
+  Editing, and any other highlight.js knows (Terraform's HCL too); a tap
+  starts a block in the language picked last, after the block the cursor
+  is in rather than inside it, and held in a block it changes that block's
+  language. Code is coloured in its language while you write, the front
+  matter as YAML, and code blocks and tables too wide for the text scroll
+  sideways with a scrollbar instead of wrapping. Its arrows move lines up and
   down (also Alt and up or down; Alt+Shift copies them): a list item with its
   sub-items past the whole item next to it, and in a table the row; the
   front matter stays in place. Moving and indenting number numbered lists

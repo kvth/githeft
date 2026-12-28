@@ -788,9 +788,10 @@ class _DisplayMath extends StatelessWidget {
   );
 }
 
-/// A code block with its language's colours, scrolling sideways, with a
-/// button that copies the code.
-class CodeBlock extends StatelessWidget {
+/// A code block with its language's colours, scrolling sideways with a
+/// scrollbar when its lines are too long, with a button that copies the
+/// code.
+class CodeBlock extends StatefulWidget {
   const CodeBlock({super.key, required this.code, required this.language, required this.style});
 
   final String code;
@@ -798,21 +799,52 @@ class CodeBlock extends StatelessWidget {
   final TextStyle style;
 
   @override
+  State<CodeBlock> createState() => _CodeBlockState();
+}
+
+class _CodeBlockState extends State<CodeBlock> {
+  final _sideways = ScrollController();
+
+  @override
+  void dispose() {
+    _sideways.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final CodeBlock(:code, :language, :style) = widget;
     final theme = Theme.of(context);
-    final label = language == null || language!.isEmpty ? null : language;
+    final label = language == null || language.isEmpty ? null : language;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Scrollbar(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.fromLTRB(12, label == null ? 12 : 26, 48, 12),
-              child: SelectableText.rich(
-                highlightedCode(code, language, style.copyWith(backgroundColor: Colors.transparent), theme.brightness),
+          // Without the screen's insets, which would lift the scrollbar
+          // into the code on phones with a gesture bar.
+          MediaQuery.removePadding(
+            context: context,
+            removeLeft: true,
+            removeTop: true,
+            removeRight: true,
+            removeBottom: true,
+            child: Scrollbar(
+              controller: _sideways,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _sideways,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.fromLTRB(12, label == null ? 12 : 26, 48, 12),
+                child: SelectableText.rich(
+                  highlightedCode(
+                    code,
+                    language,
+                    style.copyWith(backgroundColor: Colors.transparent),
+                    theme.brightness,
+                  ),
+                ),
               ),
             ),
           ),

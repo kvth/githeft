@@ -6,6 +6,7 @@ import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/remote_form.dart' show ImportKeyDialog, newSshKeyName, sshKeyName, sshKeyUsers;
 import '../widgets/settings_transfer.dart';
+import 'code_languages_screen.dart';
 import 'notebook_settings_screen.dart';
 import 'setup_screen.dart' show AuthorFields, SetupScreen;
 import 'spelling_screen.dart';
@@ -304,6 +305,18 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               'The quick brown fox jumps over the lazy dog.\nZwölf Boxkämpfer jagen Viktor quer über den Sylter Deich.',
               style: state.editorStyle(theme.textTheme.bodyLarge!),
             ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Code block languages'),
+            subtitle: Text(
+              state.codeLanguages.isEmpty
+                  ? 'Holding the code block button offers only other languages'
+                  : 'Holding the code block button offers ${state.codeLanguages.take(5).join(', ')}'
+                        '${state.codeLanguages.length > 5 ? ', …' : ''}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CodeLanguagesScreen())),
           ),
           toggle(
             'Close brackets',

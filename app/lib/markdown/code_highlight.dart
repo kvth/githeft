@@ -4,18 +4,46 @@ import 'dart:convert' show HtmlEscape, HtmlEscapeMode;
 import 'package:flutter/material.dart';
 import 'package:highlighting/highlighting.dart' as hl;
 import 'package:highlighting/languages/all.dart';
+// ignore: implementation_imports
+import 'package:highlighting/src/language.dart' show Language;
+
+import 'hcl_language.dart';
 
 /// Syntax highlighting of code blocks with the languages of highlight.js,
 /// in GitHub's colours.
 
+/// highlight.js's languages and the ones added here.
+final Map<String, Language> _languages = () {
+  hl.highlight.registerLanguage(hcl);
+  return {...builtinLanguages, hcl.id: hcl};
+}();
+
+/// Names code fences use that highlight.js knows by others, or that are
+/// near enough to one it has.
+const _moreAliases = {
+  'zsh': 'bash',
+  'fish': 'bash',
+  'jsonc': 'json',
+  'json5': 'json',
+  'vue': 'xml',
+  'svelte': 'xml',
+  'mjs': 'javascript',
+  'cjs': 'javascript',
+  'mts': 'typescript',
+  'cts': 'typescript',
+};
+
 /// Language ids by their ids and aliases, in lower case.
 final Map<String, String> _ids = () {
   final ids = <String, String>{};
-  for (final MapEntry(:key, :value) in builtinLanguages.entries) {
+  for (final MapEntry(:key, :value) in _languages.entries) {
     ids[key.toLowerCase()] = key;
     for (final a in value.aliases) {
       ids.putIfAbsent(a.toLowerCase(), () => key);
     }
+  }
+  for (final MapEntry(:key, :value) in _moreAliases.entries) {
+    ids.putIfAbsent(key, () => value);
   }
   return ids;
 }();
@@ -23,6 +51,32 @@ final Map<String, String> _ids = () {
 /// The id of a language named in a code fence (```js), or null when there
 /// is none of that name.
 String? languageId(String? name) => name == null || name.isEmpty ? null : _ids[name.toLowerCase()];
+
+/// The name a language is known by, like "C++" for cpp, or null for a
+/// name no language has.
+String? languageName(String fenceName) {
+  final id = languageId(fenceName);
+  return id == null ? null : _languages[id]?.name ?? id;
+}
+
+/// Every language to choose from for a code block: its id (what goes
+/// after the fence), its name and the other names it goes by, by name.
+List<({String id, String name, List<String> aliases})> get codeLanguages {
+  final out = [
+    for (final MapEntry(:key, :value) in _languages.entries)
+      (
+        id: key,
+        name: value.name ?? key,
+        aliases: [
+          ...value.aliases,
+          for (final MapEntry(key: alias, value: of) in _moreAliases.entries)
+            if (of == key) alias,
+        ],
+      ),
+  ];
+  out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return out;
+}
 
 /// Highlighting a long block on every rebuild would lag; recent ones are
 /// kept.
@@ -45,7 +99,7 @@ hl.Node? _highlight(String code, String? language) {
     node = null;
   }
   _cache[key] = node;
-  if (_cache.length > 64) _cache.remove(_cache.keys.first);
+  if (_cache.length > 128) _cache.remove(_cache.keys.first);
   return node;
 }
 
@@ -64,6 +118,35 @@ TextSpan highlightedCode(String code, String? language, TextStyle base, Brightne
   }
 
   return TextSpan(style: base, children: [span(root)]);
+}
+
+/// The code's lines, each as flat runs of text with their colours over
+/// [base], or null for an unknown language: for the editor, which colours
+/// a code block line by line but has to highlight it whole, as strings and
+/// comments go on over lines.
+List<List<TextSpan>>? highlightedLines(String code, String? language, TextStyle base, Brightness brightness) {
+  final root = _highlight(code, language);
+  if (root == null) return null;
+  final theme = brightness == Brightness.dark ? _dark : _light;
+  final lines = <List<TextSpan>>[[]];
+  void walk(hl.Node node, TextStyle style) {
+    if (node.value case final value?) {
+      final parts = value.split('\n');
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0) lines.add([]);
+        if (parts[i].isNotEmpty) lines.last.add(TextSpan(text: parts[i], style: style));
+      }
+      return;
+    }
+    final own = node.className == null ? null : _style(theme, node.className!);
+    final s = own == null ? style : style.merge(own);
+    for (final c in node.children) {
+      walk(c, s);
+    }
+  }
+
+  walk(root, base);
+  return lines;
 }
 
 /// The code as HTML with hljs-… classes for [highlightCss], or escaped

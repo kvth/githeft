@@ -7,7 +7,15 @@ import '../markdown/folding.dart';
 import '../markdown/pandoc.dart' show headingAttributes;
 import '../markdown/syntax.dart' show slugify, taskItems;
 import '../markdown/table_editing.dart';
-import '../markdown/code_highlight.dart' show monoFont, monoFallback;
+import '../markdown/code_highlight.dart' show highlightedLines, monoFont, monoFallback;
+
+/// What a list item is: "- item", "1. item" or "- [ ] item".
+enum ListKind { bullet, numbered, checkbox }
+
+/// The list item the cursor is on: its kind, whether its box is ticked
+/// (all those of the selection), and whether it can be indented or
+/// outdented.
+typedef ListItem = ({ListKind kind, bool checked, bool canIndent, bool canOutdent});
 
 /// A text controller that colours Markdown syntax while keeping the text
 /// exactly as typed: the editor works on the raw file content.
@@ -526,35 +534,53 @@ class MarkdownController extends TextEditingController {
       );
     }
     final colors = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final muted = base.copyWith(color: colors.onSurfaceVariant);
     final mono = tableStyle(base);
     final spans = <InlineSpan>[];
 
     final lines = text.split('\n');
-    final tables = _tableLines(lines);
-    final small = _wideTables(lines, tables, mono, MediaQuery.textScalerOf(context), hidden);
-    var inFence = false;
-    var inFront = lines.isNotEmpty && lines.first.trimRight() == '---';
+    final front = _frontMatter(lines);
+    final blocks = codeBlocks(lines);
+    // The block each line of code is in, and the lines of the fences.
+    final codeOf = <int, int>{};
+    final fences = <int>{};
+    for (final (k, b) in blocks.indexed) {
+      fences.add(b.open);
+      if (b.close case final c?) fences.add(c);
+      for (var j = b.open + 1; j < (b.close ?? lines.length); j++) {
+        codeOf[j] = k;
+      }
+    }
+    final tables = _tableLines(lines)
+      ..removeWhere((i) => i <= (front?.end ?? -1) || fences.contains(i) || codeOf.containsKey(i));
+    final code = [for (final b in blocks) _codeSpans(lines, b, mono, brightness)];
+    // The front matter is YAML, coloured as such between its dashes.
+    final yaml = front == null || front.last < 1
+        ? null
+        : highlightedLines(lines.sublist(1, front.last + 1).join('\n'), 'yaml', muted, brightness);
+    final small = _wideTables(lines, tables, blocks, code, mono, MediaQuery.textScalerOf(context), hidden);
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       final nl = i < lines.length - 1 ? '\n' : '';
       if (hidden != null && hidden[i]) {
-        // Still followed, for where code blocks and the front matter end.
-        if (inFront && i > 0 && (line.trimRight() == '---' || line.trimRight() == '...')) {
-          inFront = false;
-        } else if (!inFront && (line.trimLeft().startsWith('```') || line.trimLeft().startsWith('~~~'))) {
-          inFence = !inFence;
-        }
         spans.add(TextSpan(text: line + nl, style: hiddenStyle));
         continue;
       }
-      if (inFront) {
-        spans.add(TextSpan(text: line + nl, style: muted));
-        if (i > 0 && (line.trimRight() == '---' || line.trimRight() == '...')) inFront = false;
+      if (front != null && i <= front.end) {
+        if (i > 0 && i <= front.last && yaml != null) {
+          spans.addAll(yaml[i - 1]);
+          if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: muted));
+        } else {
+          spans.add(TextSpan(text: line + nl, style: muted));
+        }
         continue;
       }
-      if (line.trimLeft().startsWith('```') || line.trimLeft().startsWith('~~~')) {
-        inFence = !inFence;
+      if (small[i] case final style?) {
+        spans.add(TextSpan(text: line + nl, style: style));
+        continue;
+      }
+      if (fences.contains(i)) {
         spans.add(
           TextSpan(
             text: line + nl,
@@ -563,12 +589,13 @@ class MarkdownController extends TextEditingController {
         );
         continue;
       }
-      if (inFence) {
-        spans.add(TextSpan(text: line + nl, style: mono));
-        continue;
-      }
-      if (small[i] case final style?) {
-        spans.add(TextSpan(text: line + nl, style: style));
+      if (codeOf[i] case final k?) {
+        if (code[k] case final coloured?) {
+          spans.addAll(coloured[i - blocks[k].open - 1]);
+          if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: mono));
+        } else {
+          spans.add(TextSpan(text: line + nl, style: mono));
+        }
         continue;
       }
       if (tables.contains(i)) {
@@ -672,6 +699,8 @@ class MarkdownController extends TextEditingController {
   Map<int, TextStyle> _wideTables(
     List<String> lines,
     Set<int> tables,
+    List<CodeBlockLines> blocks,
+    List<List<List<TextSpan>>?> code,
     TextStyle mono,
     TextScaler scaler,
     List<bool>? hidden,
@@ -679,7 +708,7 @@ class MarkdownController extends TextEditingController {
     final width = wrapWidth;
     final found = <WideTable>[];
     final styles = <int, TextStyle>{};
-    if (width == null || width <= 0 || tables.isEmpty) {
+    if (width == null || width <= 0 || (tables.isEmpty && blocks.isEmpty)) {
       wideTables = const [];
       return styles;
     }
@@ -701,6 +730,38 @@ class MarkdownController extends TextEditingController {
       starts.add(offset);
       offset += l.length + 1;
     }
+    // Lines i to last as a strip when one of them is too wide, with the
+    // spans of code's lines.
+    void strip(int i, int last, List<List<TextSpan>>? rows) {
+      var widest = 0.0;
+      for (var j = i; j <= last; j++) {
+        widest = max(widest, measure(lines[j]));
+      }
+      if (widest <= width) return;
+      // Small enough for the rows to fit, with room for rounding.
+      final size = mono.fontSize! * width / widest * 0.9;
+      final scaled = scaler.scale(size);
+      final small = mono.copyWith(
+        fontSize: size,
+        letterSpacing: (mono.letterSpacing ?? 0) * size / mono.fontSize!,
+        color: const Color(0x00000000),
+        leadingDistribution: TextLeadingDistribution.even,
+      );
+      for (var j = i; j <= last; j++) {
+        final height = j == last ? rowHeight + tableBarSpace : rowHeight;
+        styles[j] = small.copyWith(height: height / scaled);
+      }
+      found.add(
+        WideTable(
+          start: starts[i],
+          end: starts[last] + lines[last].length,
+          rowHeight: rowHeight,
+          style: mono,
+          lines: rows,
+        ),
+      );
+    }
+
     bool shown(int i) => tables.contains(i) && (hidden == null || !hidden[i]);
     while (i < lines.length) {
       if (!shown(i)) {
@@ -711,32 +772,139 @@ class MarkdownController extends TextEditingController {
       while (shown(last + 1)) {
         last++;
       }
-      var widest = 0.0;
-      for (var j = i; j <= last; j++) {
-        widest = max(widest, measure(lines[j]));
-      }
-      if (widest > width) {
-        // Small enough for the rows to fit, with room for rounding.
-        final size = mono.fontSize! * width / widest * 0.9;
-        final scaled = scaler.scale(size);
-        final small = mono.copyWith(
-          fontSize: size,
-          letterSpacing: (mono.letterSpacing ?? 0) * size / mono.fontSize!,
-          color: const Color(0x00000000),
-          leadingDistribution: TextLeadingDistribution.even,
-        );
-        for (var j = i; j <= last; j++) {
-          final height = j == last ? rowHeight + tableBarSpace : rowHeight;
-          styles[j] = small.copyWith(height: height / scaled);
-        }
-        found.add(
-          WideTable(start: starts[i], end: starts[last] + lines[last].length, rowHeight: rowHeight, style: mono),
-        );
-      }
+      strip(i, last, null);
       i = last + 1;
     }
+    // Code blocks scroll sideways as a whole rather than wrap their lines;
+    // folded ones stay folded.
+    for (final (k, b) in blocks.indexed) {
+      final first = b.open + 1, last = (b.close ?? lines.length) - 1;
+      if (last < first || (hidden != null && hidden.sublist(first, last + 1).any((h) => h))) continue;
+      strip(
+        first,
+        last,
+        code[k] ??
+            [
+              for (var j = first; j <= last; j++) [TextSpan(text: lines[j], style: mono)],
+            ],
+      );
+    }
+    found.sort((a, b) => a.start - b.start);
     wideTables = found;
     return styles;
+  }
+
+  /// Code blocks longer than this are not coloured in the editor.
+  static const _codeLimit = 20000;
+
+  /// The lines of a code block coloured in its language, or null for
+  /// none, an unknown one or a very long block.
+  static List<List<TextSpan>>? _codeSpans(List<String> lines, CodeBlockLines b, TextStyle mono, Brightness brightness) {
+    if (b.language.isEmpty) return null;
+    final end = b.close ?? lines.length;
+    if (end <= b.open + 1) return null;
+    final code = lines.sublist(b.open + 1, end).join('\n');
+    if (code.length > _codeLimit) return null;
+    return highlightedLines(code, b.language, mono, brightness);
+  }
+
+  /// The front matter: [end] is its closing line (or the last line, when it
+  /// does not close), [last] the last line of YAML in it.
+  static ({int end, int last})? _frontMatter(List<String> lines) {
+    if (lines.isEmpty || lines.first.trimRight() != '---') return null;
+    for (var i = 1; i < lines.length; i++) {
+      final l = lines[i].trimRight();
+      if (l == '---' || l == '...') return (end: i, last: i - 1);
+    }
+    return (end: lines.length - 1, last: lines.length - 1);
+  }
+
+  static final _fenceInfo = RegExp(r'^(\s*(?:`{3,}|~{3,}))[ \t]*(\S*)(.*)$');
+
+  /// The language named after a code fence (```python, ``` python
+  /// title="x", ```{.python}), or "" for none.
+  static String fenceLanguage(String line) {
+    final m = _fenceInfo.firstMatch(line);
+    if (m == null) return '';
+    final word = m.group(2)!;
+    if (word.startsWith('{')) {
+      return RegExp(r'^\{[^}]*?\.([^\s.}]+)').firstMatch(word + m.group(3)!)?.group(1) ?? '';
+    }
+    return word;
+  }
+
+  /// The fenced code blocks of [lines], after the front matter: the lines
+  /// of their fences (the closing one null for a block that goes on to the
+  /// end) and the language named.
+  static List<CodeBlockLines> codeBlocks(List<String> lines) {
+    final out = <CodeBlockLines>[];
+    final from = (_frontMatter(lines)?.end ?? -1) + 1;
+    int? open;
+    String? fence;
+    for (var i = from; i < lines.length; i++) {
+      final m = _fence.firstMatch(lines[i]);
+      if (m == null) continue;
+      if (open == null) {
+        open = i;
+        fence = m[1]!;
+      } else if (m[1]![0] == fence![0] && m[1]!.length >= fence.length && lines[i].trim() == m[1]) {
+        // Closed by a fence of the same kind, as long or longer, alone.
+        out.add((open: open, close: i, language: fenceLanguage(lines[open])));
+        open = null;
+      }
+    }
+    if (open != null) out.add((open: open, close: null, language: fenceLanguage(lines[open])));
+    return out;
+  }
+
+  /// The code block [offset] is in (its fences included): where its
+  /// opening fence's line starts, where it ends (its closing fence's line,
+  /// or the text) and the language it names.
+  ({int fenceStart, int end, String language})? codeBlockAt(int offset) {
+    if (offset < 0 || offset > text.length) return null;
+    final lines = text.split('\n');
+    final starts = lineStarts;
+    final line = _lineOf(starts, offset);
+    for (final b in codeBlocks(lines)) {
+      if (line >= b.open && line <= (b.close ?? lines.length - 1)) {
+        final end = b.close == null ? text.length : starts[b.close!] + lines[b.close!].length;
+        return (fenceStart: starts[b.open], end: end, language: b.language);
+      }
+    }
+    return null;
+  }
+
+  /// Names [language] after the opening fence of the code block the cursor
+  /// is in, or names none for "". Returns false when it is in none.
+  bool setCodeBlockLanguage(String language) {
+    final sel = _sel;
+    final block = codeBlockAt(sel.baseOffset);
+    if (block == null) return false;
+    final start = block.fenceStart, end = _lineEnd(start);
+    final line = text.substring(start, end);
+    final m = _fenceInfo.firstMatch(line)!;
+    final info = m.group(2)! + m.group(3)!;
+    final String now;
+    if (info.startsWith('{')) {
+      // Pandoc's attributes: the first class is the language.
+      final cls = RegExp(r'^\{[^}]*?(\.[^\s.}]+)').firstMatch(info);
+      final attrs = cls == null
+          ? (language.isEmpty ? info : '{.$language ${info.substring(1)}')
+          : info.replaceRange(cls.end - cls.group(1)!.length, cls.end, language.isEmpty ? '' : '.$language');
+      now = '${m.group(1)}${attrs.replaceFirst(RegExp(r'^\{\s+'), '{').replaceFirst(RegExp(r'\s+\}'), '}')}';
+    } else {
+      final rest = m.group(3)!;
+      final gap = language.isEmpty || rest.isEmpty || rest.startsWith(RegExp(r'\s')) ? '' : ' ';
+      now = '${m.group(1)}$language$gap$rest';
+    }
+    if (now == line) return true;
+    final delta = now.length - line.length;
+    int move(int o) => o <= start + m.group(1)!.length ? o : max(start + m.group(1)!.length, o + delta);
+    value = TextEditingValue(
+      text: text.replaceRange(start, end, now),
+      selection: TextSelection(baseOffset: move(sel.baseOffset), extentOffset: move(sel.extentOffset)),
+    );
+    return true;
   }
 
   static final _delimiterRow = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
@@ -956,18 +1124,28 @@ class MarkdownController extends TextEditingController {
   }
 
   /// Puts the selected lines into a fenced code block, or starts an empty
-  /// one.
-  void codeBlock() {
-    final sel = _sel;
+  /// one, in [language] when one is given.
+  void codeBlock([String language = '']) {
+    var sel = _sel;
+    final open = '```$language\n';
+    // In a code block, the new one goes after it rather than into it.
+    final block = sel.isCollapsed ? codeBlockAt(sel.baseOffset) : null;
+    if (block != null) {
+      sel = TextSelection.collapsed(offset: block.end);
+      value = value.copyWith(selection: sel);
+    }
     if (sel.isCollapsed) {
-      insertBlock('```\n\n```', select: const TextRange(start: 4, end: 4));
+      insertBlock(
+        '$open\n```',
+        select: TextRange(start: open.length, end: open.length),
+      );
       return;
     }
     final from = _lineStart(sel.start), to = _lineEnd(sel.end);
     final code = text.substring(from, to);
     value = TextEditingValue(
-      text: text.replaceRange(from, to, '```\n$code\n```'),
-      selection: TextSelection(baseOffset: from + 4, extentOffset: from + 4 + code.length),
+      text: text.replaceRange(from, to, '$open$code\n```'),
+      selection: TextSelection(baseOffset: from + open.length, extentOffset: from + open.length + code.length),
     );
   }
 
@@ -988,18 +1166,77 @@ class MarkdownController extends TextEditingController {
   }
 
   static final _listItem = RegExp(r'^(\s*)([-*+]|\d+[.)])( +)');
+  static final _box = RegExp(r'^\[([ xX])\]');
+  static final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
 
-  /// Indents the list items of the selection, or of the cursor's line with
-  /// the lines below it that belong to it, under the item above; or with
-  /// [out] back to the level of their parent. Returns false when the cursor
-  /// is on no list item.
-  bool indentList({bool out = false}) {
+  /// Which of [lines] are front matter or in fenced code blocks (the
+  /// fences included), where a list marker makes no list; up to line
+  /// [last], or all of them.
+  static List<bool> _verbatimLines(List<String> lines, [int? last]) {
+    final out = List.filled(lines.length, false);
+    var i = 0;
+    if (lines.first.trimRight() == '---') {
+      final close = lines.indexWhere((l) => l.trimRight() == '---' || l.trimRight() == '...', 1);
+      for (; i <= close; i++) {
+        out[i] = true;
+      }
+    }
+    String? fence;
+    for (; i <= min(last ?? lines.length, lines.length - 1); i++) {
+      final m = _fence.firstMatch(lines[i]);
+      if (fence == null) {
+        if (m != null) fence = m[1]!;
+        out[i] = m != null;
+      } else {
+        out[i] = true;
+        if (m != null && m[1]![0] == fence[0] && m[1]!.length >= fence.length && lines[i].trim() == m[1]) {
+          fence = null;
+        }
+      }
+    }
+    return out;
+  }
+
+  /// The list marker of the line at [lineStart], unless the line is front
+  /// matter or code.
+  RegExpMatch? _listItemAt(int lineStart) {
+    final m = _listItem.firstMatch(text.substring(lineStart, _lineEnd(lineStart)));
+    if (m == null) return null;
+    final line = _lineIndex(lineStart);
+    return _verbatimLines(text.split('\n'), line)[line] ? null : m;
+  }
+
+  /// Whether the cursor's line, or the selection's first, is a list item:
+  /// what the list buttons work on.
+  bool get inList => _listItemAt(_lineStart(_sel.start)) != null;
+
+  /// The list item the list buttons work on, as [inList] finds it.
+  ListItem? get listItem {
+    final start = _lineStart(_sel.start);
+    final m = _listItemAt(start);
+    if (m == null) return null;
+    final box = _box.firstMatch(text.substring(start + m.end, _lineEnd(start)));
+    return (
+      kind: box != null
+          ? ListKind.checkbox
+          : '-*+'.contains(m[2]!)
+          ? ListKind.bullet
+          : ListKind.numbered,
+      checked: box != null && _selectedBoxes().every((at) => text[at] != ' '),
+      canIndent: _indentPlan(out: false)?.by != 0,
+      canOutdent: _indentPlan(out: true)?.by != 0,
+    );
+  }
+
+  /// What [indentList] does: the lines from [first] to [last] move [by]
+  /// columns, 0 when the item cannot go that way; null when the cursor is
+  /// on no list item.
+  ({int first, int last, int by})? _indentPlan({required bool out}) {
     final sel = _sel;
     final first = _lineStart(sel.start);
     var last = _lineEnd(sel.end);
-    final firstLine = text.substring(first, _lineEnd(first));
-    final m = _listItem.firstMatch(firstLine);
-    if (m == null) return false;
+    final m = _listItemAt(first);
+    if (m == null) return null;
     final indent = m.group(1)!.length;
     if (sel.isCollapsed) {
       // Sub-items and continued lines move along.
@@ -1028,15 +1265,25 @@ class MarkdownController extends TextEditingController {
       }
       if (i < indent) break;
     }
-    final int delta;
+    final int by;
     if (out) {
-      if (indent == 0) return true;
-      delta = (other?.group(1)!.length ?? 0) - indent;
+      by = indent == 0 ? 0 : (other?.group(1)!.length ?? 0) - indent;
     } else {
-      if (other == null) return true;
-      delta = other.group(1)!.length + other.group(2)!.length + other.group(3)!.length - indent;
+      by = other == null ? 0 : other.group(1)!.length + other.group(2)!.length + other.group(3)!.length - indent;
     }
+    return (first: first, last: last, by: by);
+  }
+
+  /// Indents the list items of the selection, or of the cursor's line with
+  /// the lines below it that belong to it, under the item above; or with
+  /// [out] back to the level of their parent. Returns false when the cursor
+  /// is on no list item.
+  bool indentList({bool out = false}) {
+    final plan = _indentPlan(out: out);
+    if (plan == null) return false;
+    final (:first, :last, by: delta) = plan;
     if (delta == 0) return true;
+    final sel = _sel;
     final lines = text.substring(first, last).split('\n');
     final changed = [
       for (final l in lines)
@@ -1061,6 +1308,180 @@ class MarkdownController extends TextEditingController {
       origin: from,
     );
     return true;
+  }
+
+  /// The lines of the selection, or the cursor's line, as indexes.
+  (int, int) _selectedLines() {
+    final sel = _sel;
+    final first = _lineIndex(sel.start);
+    var last = _lineIndex(sel.end);
+    // A selection up to the start of a line leaves that line out.
+    if (last > first && sel.end == _lineStart(sel.end)) last--;
+    return (first, last);
+  }
+
+  /// Makes list items bullets ([bullet] for numbered ones), numbered or
+  /// checkboxes: those in the selection, or the cursor's with the others of
+  /// its list at its level. Their sub-items move along to stay under their
+  /// text; numbers count on from the item above.
+  void setListKind(ListKind kind, {String bullet = '-'}) {
+    final lines = text.split('\n');
+    final verbatim = _verbatimLines(lines);
+    RegExpMatch? itemOf(int i) => verbatim[i] ? null : _listItem.firstMatch(lines[i]);
+    int indentOf(String l) => l.length - l.trimLeft().length;
+    // A bullet list's "-", "*" or "+"; a numbered one's "." or ")".
+    String listOf(String marker) => marker[marker.length - 1];
+    final (first, last) = _selectedLines();
+    final m = itemOf(first);
+    if (m == null) return;
+    final items = <int>{};
+    if (_sel.isCollapsed) {
+      final indent = m[1]!.length, list = listOf(m[2]!);
+      // 1 for an item of the list at its level, 0 for a blank line or one
+      // further in, -1 where the list ends.
+      int part(int j) {
+        final l = lines[j];
+        if (l.trim().isEmpty) return 0;
+        final o = itemOf(j);
+        if (o != null && o[1]!.length == indent && listOf(o[2]!) == list) return 1;
+        return indentOf(l) > indent ? 0 : -1;
+      }
+
+      for (var j = first; j >= 0 && part(j) >= 0; j--) {
+        if (part(j) == 1) items.add(j);
+      }
+      for (var j = first + 1; j < lines.length && part(j) >= 0; j++) {
+        if (part(j) == 1) items.add(j);
+      }
+    } else {
+      for (var j = first; j <= last; j++) {
+        if (itemOf(j) != null) items.add(j);
+      }
+    }
+    final from = items.reduce(min), to = items.reduce(max);
+    final out = [...lines];
+    // How the start of each changed line changed: the old and new columns
+    // where its indent ends and where its text starts.
+    final heads = <int, ({int indent, int newIndent, int head, int newHead})>{};
+    // The changed items whose lines below move along, with their indent.
+    final open = <({int indent, int by})>[];
+    // The list at each indent: its kind (as [listOf] has it) and number.
+    final lists = <int, ({String list, int number})>{};
+    var end = to;
+    for (var i = from; i < lines.length; i++) {
+      final l = lines[i];
+      if (l.trim().isEmpty) continue;
+      final indent = indentOf(l);
+      while (open.isNotEmpty && indent <= open.last.indent) {
+        open.removeLast();
+      }
+      if (i > to && open.isEmpty) break;
+      end = i;
+      final by = open.fold(0, (s, o) => s + o.by);
+      final newIndent = max(0, indent + by);
+      final o = itemOf(i);
+      lists.removeWhere((k, _) => o == null ? k >= indent : k > indent);
+      if (o == null) {
+        if (by != 0) {
+          out[i] = '${' ' * newIndent}${l.substring(indent)}';
+          heads[i] = (indent: indent, newIndent: newIndent, head: indent, newHead: newIndent);
+        }
+        continue;
+      }
+      final old = o[2]!, spaces = o[3]!, rest = l.substring(o.end);
+      final box = _box.firstMatch(rest);
+      var marker = old, body = rest, head = o.end;
+      if (items.contains(i)) {
+        final bulleted = '-*+'.contains(old);
+        // Without its box and the space after it.
+        final unboxed = box == null ? rest : rest.substring(box.end).replaceFirst(RegExp('^ '), '');
+        if (box != null && kind != ListKind.checkbox) head += rest.length - unboxed.length;
+        switch (kind) {
+          case ListKind.bullet:
+            if (!bulleted) marker = bullet;
+            body = unboxed;
+          case ListKind.numbered:
+            if (bulleted) {
+              final above = lists[indent];
+              marker = '${above != null && above.list == '.' ? above.number + 1 : 1}.';
+            }
+            body = unboxed;
+          case ListKind.checkbox:
+            if (box == null) {
+              if (!bulleted) marker = bullet;
+              body = '[ ] $rest';
+            }
+        }
+      }
+      lists[indent] = (list: listOf(marker), number: int.tryParse(marker.substring(0, marker.length - 1)) ?? 0);
+      out[i] = '${' ' * newIndent}$marker$spaces$body';
+      // The old text after [head] ends the line now too.
+      heads[i] = (indent: indent, newIndent: newIndent, head: head, newHead: out[i].length - (l.length - head));
+      if (marker.length != old.length) open.add((indent: indent, by: marker.length - old.length));
+    }
+
+    // Where an offset of the text went.
+    final starts = [0], newStarts = [0];
+    for (var i = 0; i < lines.length; i++) {
+      starts.add(starts.last + lines[i].length + 1);
+      newStarts.add(newStarts.last + out[i].length + 1);
+    }
+    int place(int offset) {
+      final line = _lineIndex(offset), column = offset - starts[line];
+      final h = heads[line];
+      if (h == null) return newStarts[line] + column;
+      final int now;
+      if (column >= h.head) {
+        now = h.newHead + column - h.head;
+      } else if (column <= h.indent) {
+        now = min(max(0, column + h.newIndent - h.indent), h.newIndent);
+      } else {
+        now = h.newHead;
+      }
+      return newStarts[line] + now;
+    }
+
+    final sel = _sel;
+    value = _renumbered(
+      lines,
+      TextEditingValue(
+        text: out.join('\n'),
+        selection: sel.copyWith(baseOffset: place(sel.baseOffset), extentOffset: place(sel.extentOffset)),
+      ),
+      from - 1,
+      end + 1,
+      end + 1,
+    );
+  }
+
+  /// The checkboxes of the list items in the selection, or the cursor's:
+  /// the offsets of the characters between their brackets.
+  List<int> _selectedBoxes() {
+    final lines = text.split('\n');
+    final verbatim = _verbatimLines(lines);
+    final (first, last) = _selectedLines();
+    final starts = [0];
+    for (final l in lines) {
+      starts.add(starts.last + l.length + 1);
+    }
+    return [
+      for (var i = first; i <= last; i++)
+        if (verbatim[i] ? null : _listItem.firstMatch(lines[i]) case final m?)
+          if (_box.hasMatch(lines[i].substring(m.end))) starts[i] + m.end + 1,
+    ];
+  }
+
+  /// Ticks the checkboxes of the list items in the selection, or the
+  /// cursor's; unticks them when all are ticked.
+  void toggleListCheck() {
+    final boxes = _selectedBoxes();
+    if (boxes.isEmpty) return;
+    final tick = boxes.any((at) => text[at] == ' ');
+    var t = text;
+    for (final at in boxes) {
+      t = t.replaceRange(at, at + 1, tick ? 'x' : ' ');
+    }
+    value = value.copyWith(text: t);
   }
 
   /// The line [offset] is in, counted from 0.
@@ -1492,12 +1913,20 @@ class MarkdownController extends TextEditingController {
   }
 }
 
-/// A table wider than the text, from [start] to [end] in it, with rows
-/// [rowHeight] high, to show in [style].
+/// A table or the lines of a code block wider than the text, from [start]
+/// to [end] in it, with rows [rowHeight] high, to show in [style].
 class WideTable {
-  const WideTable({required this.start, required this.end, required this.rowHeight, required this.style});
+  const WideTable({required this.start, required this.end, required this.rowHeight, required this.style, this.lines});
 
   final int start, end;
   final double rowHeight;
   final TextStyle style;
+
+  /// The spans of a code block's lines; null for a table, whose rows are
+  /// coloured as in the text.
+  final List<List<TextSpan>>? lines;
 }
+
+/// A fenced code block: the lines of its fences, the closing one null when
+/// it goes on to the end of the text, and the language it names.
+typedef CodeBlockLines = ({int open, int? close, String language});

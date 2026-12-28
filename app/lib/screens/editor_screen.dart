@@ -23,6 +23,7 @@ import '../platform/platform.dart';
 import '../state.dart';
 import '../widgets/audio_player.dart' show formatAudioTime;
 import '../widgets/checklist_editor.dart';
+import '../widgets/code_languages.dart';
 import '../widgets/document_map.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/fold_gutter.dart';
@@ -949,6 +950,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// is in a table, which shows the table's toolbar.
   String? _cursorLink;
   bool _inTable = false;
+  bool _inList = false;
 
   /// What the preview next to the text shows, a moment behind the typing.
   final _previewText = ValueNotifier<String>('');
@@ -1651,22 +1653,25 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     setState(() => _completion = null);
   }
 
-  /// The link and the table around the cursor.
+  /// The link, the table and the list around the cursor.
   void _updateCursorInfo({bool always = false}) {
     final sel = _text.selection;
     final editing = sel.isValid && !_preview && _type != NoteType.NOTE_TYPE_CHECKLIST;
     final link = editing && sel.isCollapsed ? _text.linkAt(sel.baseOffset) : null;
     final inTable = editing && _text.table != null;
+    final inList = editing && _text.inList;
     final word = editing && link == null ? _text.misspellingAt(sel) : null;
     final problems = editing && sel.isCollapsed ? _text.problemsAt(sel.baseOffset) : const <MarkdownProblem>[];
     if (always ||
         link != _cursorLink ||
         inTable != _inTable ||
+        inList != _inList ||
         word != _cursorWord ||
         !listEquals(problems, _cursorProblems)) {
       setState(() {
         _cursorLink = link;
         _inTable = inTable;
+        _inList = inList;
         _cursorWord = word;
         _cursorProblems = problems;
       });
@@ -3713,6 +3718,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           ),
         if (_cursorProblems.isNotEmpty && !_zen) TextFieldTapRegion(child: _lintBar(theme, _cursorProblems)),
         if (_inTable && !_zen) TextFieldTapRegion(child: _TableBar(controller: _text)),
+        if (_inList && !_zen)
+          TextFieldTapRegion(
+            child: _ListBar(controller: _text, listMarker: _listMarker),
+          ),
         if (!_zen)
           TextFieldTapRegion(
             child: _Toolbar(
@@ -4094,12 +4103,6 @@ class _Toolbar extends StatelessWidget {
               button(Icons.check_box_outlined, 'Checkbox', () => controller.toggleLinePrefix('$listMarker [ ] ')),
               button(Icons.format_list_bulleted, 'List', () => controller.toggleLinePrefix('$listMarker ')),
               button(Icons.format_list_numbered, 'Numbered list', () => controller.toggleLinePrefix('1. ')),
-              button(Icons.format_indent_increase, 'Indent list item (Tab)', () => controller.indentList()),
-              button(
-                Icons.format_indent_decrease,
-                'Outdent list item (Shift+Tab)',
-                () => controller.indentList(out: true),
-              ),
               button(Icons.arrow_upward, 'Move line up (Alt+Up)', () => controller.moveLines(up: true)),
               button(Icons.arrow_downward, 'Move line down (Alt+Down)', () => controller.moveLines()),
               button(Icons.image_outlined, 'Image', onImage),
@@ -4108,11 +4111,10 @@ class _Toolbar extends StatelessWidget {
               button(Icons.link, 'Link', () => controller.wrap('[', '](https://)')),
               button(Icons.format_quote, 'Quote', () => controller.toggleLinePrefix('> ')),
               button(Icons.code, 'Code', () => controller.wrap('`')),
-              button(Icons.data_object, 'Code block', controller.codeBlock),
+              CodeBlockButton(controller: controller),
               button(Icons.table_chart_outlined, 'Table', controller.insertTable),
               button(Icons.horizontal_rule, 'Horizontal line', () => controller.insertBlock('---')),
               button(Icons.toc, 'Table of contents', () => controller.insertBlock('[TOC]')),
-              button(Icons.tag, 'Tag', () => controller.wrap('#', '')),
             ],
           ),
         ),
@@ -4213,6 +4215,74 @@ class _TableBar extends StatelessWidget {
             ),
             button(Icons.auto_fix_high, 'Line up', (_) {}),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What to do with the list item the cursor is on, or the selected ones.
+class _ListBar extends StatelessWidget {
+  const _ListBar({required this.controller, required this.listMarker});
+
+  final MarkdownController controller;
+
+  /// "-", "*" or "+", for numbered items made bullets.
+  final String listMarker;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: controller, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
+    final theme = Theme.of(context);
+    final item = controller.listItem;
+    Widget button(IconData icon, String tip, VoidCallback? onPressed, {bool? selected}) => IconButton(
+      icon: Icon(icon, size: 18),
+      tooltip: tip,
+      isSelected: selected,
+      visualDensity: VisualDensity.compact,
+      onPressed: onPressed,
+    );
+    Widget kind(IconData icon, String tip, ListKind kind) =>
+        button(icon, tip, () => controller.setListKind(kind, bullet: listMarker), selected: item?.kind == kind);
+    const gap = SizedBox(height: 24, child: VerticalDivider(width: 16));
+    // As wide as the toolbar below, though its buttons are fewer.
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              button(
+                Icons.format_indent_decrease,
+                'Outdent (Shift+Tab)',
+                item?.canOutdent ?? false ? () => controller.indentList(out: true) : null,
+              ),
+              button(
+                Icons.format_indent_increase,
+                'Indent (Tab)',
+                item?.canIndent ?? false ? () => controller.indentList() : null,
+              ),
+              button(Icons.arrow_upward, 'Move item up (Alt+Up)', () => controller.moveLines(up: true)),
+              button(Icons.arrow_downward, 'Move item down (Alt+Down)', () => controller.moveLines()),
+              gap,
+              kind(Icons.format_list_bulleted, 'Bullets', ListKind.bullet),
+              kind(Icons.format_list_numbered, 'Numbers', ListKind.numbered),
+              kind(Icons.checklist, 'Checkboxes', ListKind.checkbox),
+              if (item case (kind: ListKind.checkbox, :final checked, canIndent: _, canOutdent: _)) ...[
+                gap,
+                TextButton.icon(
+                  icon: Icon(checked ? Icons.check_box_outline_blank : Icons.check_box_outlined, size: 18),
+                  label: Text(checked ? 'Untick' : 'Tick'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: controller.toggleListCheck,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

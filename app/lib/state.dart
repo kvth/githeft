@@ -71,6 +71,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     lineNumbers = _prefs.getBool('lineNumbers') ?? false;
     wrapColumn = _prefs.getInt('wrapColumn') ?? 0;
     markdownChecks = _prefs.getBool('markdownChecks') ?? true;
+    codeLanguages = _prefs.getStringList('codeLanguages') ?? defaultCodeLanguages;
+    lastCodeLanguage = _prefs.getString('lastCodeLanguage') ?? '';
     notesSplit = _prefs.getDouble('notesSplit') ?? 0.5;
     showHidden = _prefs.getBool('showHidden') ?? false;
   }
@@ -131,6 +133,32 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// The editor marks Markdown mistakes, like skipped heading levels.
   late bool markdownChecks;
 
+  /// The languages the code block button offers when held, in this order,
+  /// as they go after the fence.
+  late List<String> codeLanguages;
+  static const defaultCodeLanguages = [
+    'bash',
+    'python',
+    'javascript',
+    'typescript',
+    'json',
+    'yaml',
+    'sql',
+    'go',
+    'rust',
+    'java',
+    'kotlin',
+    'c',
+    'cpp',
+    'html',
+    'css',
+    'diff',
+  ];
+
+  /// The language picked last for a code block, which a tap on the button
+  /// starts one in; "" for none.
+  late String lastCodeLanguage;
+
   /// The style of the note editor's text: [base] in the chosen font, size
   /// and line height.
   TextStyle editorStyle(TextStyle base) => base.copyWith(
@@ -187,6 +215,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setMarkdownChecks(bool v) async {
     markdownChecks = v;
     await _prefs.setBool('markdownChecks', v);
+    notifyListeners();
+  }
+
+  Future<void> setCodeLanguages(List<String> v) async {
+    codeLanguages = List.unmodifiable(v);
+    await _prefs.setStringList('codeLanguages', v);
+    notifyListeners();
+  }
+
+  Future<void> setLastCodeLanguage(String v) async {
+    lastCodeLanguage = v;
+    await _prefs.setString('lastCodeLanguage', v);
     notifyListeners();
   }
 

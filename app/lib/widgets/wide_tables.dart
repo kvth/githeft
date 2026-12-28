@@ -1,16 +1,18 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 
 import 'markdown_controller.dart';
 
-/// The tables too wide for the text, shown over it at their size in strips
-/// that scroll sideways, with a scrollbar below them. The text lays them
-/// out small and invisible ([MarkdownController.wideTables]), so the cursor
-/// and the typing stay in the text field; taps here put its cursor where
-/// they are, and the strip paints the cursor and the selection.
+/// The tables and code blocks too wide for the text, shown over it at their
+/// size in strips that scroll sideways, with a scrollbar below them. The
+/// text lays them out small and invisible ([MarkdownController.wideTables]),
+/// so the cursor and the typing stay in the text field; taps here put its
+/// cursor where they are, and the strip paints the cursor and the
+/// selection.
 class WideTables extends StatefulWidget {
   const WideTables({
     super.key,
@@ -169,7 +171,7 @@ class _WideTablesState extends State<WideTables> {
   }
 }
 
-/// One wide table, scrolling sideways.
+/// One wide table or code block, scrolling sideways.
 class _Strip extends StatefulWidget {
   const _Strip({
     super.key,
@@ -200,7 +202,8 @@ class _Strip extends StatefulWidget {
 class _StripState extends State<_Strip> {
   final _sideways = ScrollController();
   List<TextPainter> _painters = const [];
-  (List<String>, TextStyle, TextScaler, ColorScheme)? _laidOut;
+  List<List<InlineSpan>> _spans = const [];
+  (TextStyle, TextScaler, ColorScheme)? _laidOut;
   TextSelection? _shownSelection;
   Drag? _drag;
   ({Offset at, Duration time})? _lastTap;
@@ -255,35 +258,49 @@ class _StripState extends State<_Strip> {
     return null;
   }
 
+  /// Lays out the rows; those that are as they were keep their layout, as
+  /// a code block can have many.
   void _layout(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final colors = Theme.of(context).colorScheme;
-    final key = (widget.rows, widget.table.style, scaler, colors);
-    final old = _laidOut;
-    if (old != null &&
-        old.$2 == key.$2 &&
-        old.$3 == key.$3 &&
-        old.$4 == key.$4 &&
-        old.$1.length == key.$1.length &&
-        [for (var i = 0; i < key.$1.length; i++) old.$1[i] == key.$1[i]].every((e) => e)) {
-      return;
+    final style = widget.table.style;
+    final key = (style, scaler, colors);
+    final lines = widget.table.lines;
+    final spans = [
+      for (final (r, row) in widget.rows.indexed)
+        lines != null && r < lines.length ? lines[r] : widget.controller.rowSpans(row, style, colors),
+    ];
+    final same = _laidOut == key;
+    if (same && spans.length == _spans.length) {
+      var changed = false;
+      for (var r = 0; r < spans.length && !changed; r++) {
+        changed = !listEquals(spans[r], _spans[r]);
+      }
+      if (!changed) return;
     }
-    for (final p in _painters) {
-      p.dispose();
-    }
-    _laidOut = key;
-    _painters = [
-      for (final row in widget.rows)
+    final kept = <TextPainter>{};
+    final painters = <TextPainter>[];
+    for (var r = 0; r < spans.length; r++) {
+      if (same && r < _spans.length && listEquals(spans[r], _spans[r])) {
+        kept.add(_painters[r]);
+        painters.add(_painters[r]);
+        continue;
+      }
+      painters.add(
         TextPainter(
-          text: TextSpan(
-            style: widget.table.style,
-            children: widget.controller.rowSpans(row, widget.table.style, colors),
-          ),
+          text: TextSpan(style: style, children: spans[r]),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
           maxLines: 1,
         )..layout(),
-    ];
+      );
+    }
+    for (final p in _painters) {
+      if (!kept.contains(p)) p.dispose();
+    }
+    _laidOut = key;
+    _spans = spans;
+    _painters = painters;
   }
 
   /// The text offset at [at] in this table's content.
@@ -348,38 +365,47 @@ class _StripState extends State<_Strip> {
             position.pointerScroll((e as PointerScrollEvent).scrollDelta.dy);
           });
         },
-        child: Scrollbar(
-          controller: _sideways,
-          thumbVisibility: true,
-          interactive: true,
-          child: SingleChildScrollView(
+        // The scrollbar keeps clear of the screen's insets, which would put
+        // it over the last row on phones with a gesture bar.
+        child: MediaQuery.removePadding(
+          context: context,
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+          child: Scrollbar(
             controller: _sideways,
-            scrollDirection: Axis.horizontal,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.text,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: _tapUp,
-                onLongPressStart: (d) => _selectWord(_offsetAt(d.localPosition)),
-                // Up and down drags scroll the text.
-                onVerticalDragStart: (d) {
-                  if (widget.scroll.hasClients) _drag = widget.scroll.position.drag(d, () => _drag = null);
-                },
-                onVerticalDragUpdate: (d) => _drag?.update(d),
-                onVerticalDragEnd: (d) => _drag?.end(d),
-                onVerticalDragCancel: () => _drag?.cancel(),
-                child: CustomPaint(
-                  size: Size(max(width, viewport), height),
-                  painter: _StripPainter(
-                    painters: _painters,
-                    rows: widget.rows,
-                    start: widget.table.start,
-                    rowHeight: h,
-                    selection: widget.controller.selection,
-                    focused: widget.focused,
-                    background: widget.background,
-                    selectionColor: selection.selectionColor ?? theme.colorScheme.primary.withValues(alpha: 0.4),
-                    cursorColor: selection.cursorColor ?? theme.colorScheme.primary,
+            thumbVisibility: true,
+            interactive: true,
+            child: SingleChildScrollView(
+              controller: _sideways,
+              scrollDirection: Axis.horizontal,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.text,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: _tapUp,
+                  onLongPressStart: (d) => _selectWord(_offsetAt(d.localPosition)),
+                  // Up and down drags scroll the text.
+                  onVerticalDragStart: (d) {
+                    if (widget.scroll.hasClients) _drag = widget.scroll.position.drag(d, () => _drag = null);
+                  },
+                  onVerticalDragUpdate: (d) => _drag?.update(d),
+                  onVerticalDragEnd: (d) => _drag?.end(d),
+                  onVerticalDragCancel: () => _drag?.cancel(),
+                  child: CustomPaint(
+                    size: Size(max(width, viewport), height),
+                    painter: _StripPainter(
+                      painters: _painters,
+                      rows: widget.rows,
+                      start: widget.table.start,
+                      rowHeight: h,
+                      selection: widget.controller.selection,
+                      focused: widget.focused,
+                      background: widget.background,
+                      selectionColor: selection.selectionColor ?? theme.colorScheme.primary.withValues(alpha: 0.4),
+                      cursorColor: selection.cursorColor ?? theme.colorScheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -415,11 +441,17 @@ class _StripPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    // Only the rows in sight: a code block can be long.
+    final clip = canvas.getLocalClipBounds();
     var at = start;
     for (var r = 0; r < painters.length; r++) {
       final p = painters[r];
       final top = r * rowHeight + (rowHeight - p.height) / 2;
       final end = at + rows[r].length;
+      if (top > clip.bottom || top + rowHeight < clip.top) {
+        at = end + 1;
+        continue;
+      }
       if (selection.isValid && !selection.isCollapsed) {
         // The line break at the end counts, as a little room.
         final a = max(selection.start, at), b = min(selection.end, end + 1);

@@ -531,6 +531,80 @@ void main() {
       expect(first.text, '- first');
     });
 
+    test('list items are found outside front matter and code', () {
+      expect(at('- tw|o').inList, isTrue);
+      expect(at('plain| text').inList, isFalse);
+      expect(at('---\ntags:\n  - a|\n---\n- b').inList, isFalse);
+      expect(at('```\n- a|\n```').inList, isFalse);
+      expect(at('```\n- a\n```\n- b|').inList, isTrue);
+      // Tab in front matter indents as code does, not as a list.
+      expect(at('---\ntags:\n  - a\n  - b|\n---').indentList(), isFalse);
+      expect(at('- fir|st\n- second').listItem, (
+        kind: ListKind.bullet,
+        checked: false,
+        canIndent: false,
+        canOutdent: false,
+      ));
+      expect(at('- one\n  - tw|o').listItem?.canOutdent, isTrue);
+      expect(at('- one\n- tw|o').listItem?.canIndent, isTrue);
+      expect(at('1. [x] d|one').listItem?.kind, ListKind.checkbox);
+      expect(at('1. [x] d|one').listItem?.checked, isTrue);
+      expect(at('3) th|ree').listItem?.kind, ListKind.numbered);
+    });
+
+    test('lists switch between bullets, numbers and checkboxes', () {
+      // The cursor's list at its level; sub-items move along to stay
+      // under their item's text.
+      final c = at('- one\n  - sub\n\n  more\n- tw|o\n\ntext\n- other');
+      c.setListKind(ListKind.numbered);
+      expect(shown(c), '1. one\n   - sub\n\n   more\n2. tw|o\n\ntext\n- other');
+      c.setListKind(ListKind.checkbox);
+      expect(shown(c), '- [ ] one\n  - sub\n\n  more\n- [ ] tw|o\n\ntext\n- other');
+      c.setListKind(ListKind.bullet, bullet: '*');
+      expect(shown(c), '- one\n  - sub\n\n  more\n- tw|o\n\ntext\n- other');
+      // Numbered ones become [bullet]s; ten and more need wider indents.
+      final n = at(
+        '${[for (var i = 1; i <= 10; i++) '$i. item$i'].join('\n').replaceFirst('item1', 'it|em1')}\n    sub',
+      );
+      n.setListKind(ListKind.bullet, bullet: '*');
+      expect(n.text, '${[for (var i = 1; i <= 10; i++) '* item$i'].join('\n')}\n  sub');
+      n.setListKind(ListKind.numbered);
+      expect(n.text, '${[for (var i = 1; i <= 10; i++) '$i. item$i'].join('\n')}\n    sub');
+      // A selection: its items at every level.
+      final s = MarkdownController()
+        ..value = const TextEditingValue(
+          text: '- a\n  - b\n- c\n- d',
+          selection: TextSelection(baseOffset: 0, extentOffset: 13),
+        );
+      s.setListKind(ListKind.numbered);
+      expect(s.text, '1. a\n   1. b\n2. c\n- d');
+      // Out of a numbered list: the rest is numbered again.
+      final m = at('1. a\n2. |b\n3. c');
+      m.value = m.value.copyWith(selection: const TextSelection(baseOffset: 5, extentOffset: 9));
+      m.setListKind(ListKind.bullet);
+      expect(m.text, '1. a\n- b\n1. c');
+    });
+
+    test('list checkboxes tick and untick', () {
+      final c = at('- [ ] o|ne\n- [x] two');
+      expect(c.listItem?.checked, isFalse);
+      c.toggleListCheck();
+      expect(shown(c), '- [x] o|ne\n- [x] two');
+      expect(c.listItem?.checked, isTrue);
+      c.toggleListCheck();
+      expect(c.text, '- [ ] one\n- [x] two');
+      // All of a selection, ticked unless all are.
+      c.value = c.value.copyWith(selection: TextSelection(baseOffset: 0, extentOffset: c.text.length));
+      expect(c.listItem?.checked, isFalse);
+      c.toggleListCheck();
+      expect(c.text, '- [x] one\n- [x] two');
+      c.toggleListCheck();
+      expect(c.text, '- [ ] one\n- [ ] two');
+      final plain = at('- pl|ain');
+      plain.toggleListCheck();
+      expect(plain.text, '- plain');
+    });
+
     test('lines move up and down', () {
       final c = at('one\ntw|o\nthree');
       c.moveLines(up: true);
