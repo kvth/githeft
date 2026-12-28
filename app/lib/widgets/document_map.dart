@@ -44,14 +44,15 @@ class _DocumentMapState extends State<DocumentMap> {
   String _laidOut = '';
   double _laidOutWidth = 0;
 
-  /// The lines shown on screen, first and last.
-  int _firstShown = 0, _lastShown = 0;
+  /// Where the top and the bottom of the text on screen are in the map,
+  /// in rows.
+  double _topRow = 0, _bottomRow = 0;
   Timer? _later;
   bool _hover = false;
 
-  /// While the slider is dragged: where the drag started and the scroll
-  /// then.
-  double? _dragStart, _scrollStart;
+  /// While the slider is dragged: how far below its top the finger holds
+  /// it.
+  double? _grab;
 
   @override
   void initState() {
@@ -156,7 +157,8 @@ class _DocumentMapState extends State<DocumentMap> {
     _findShown();
   }
 
-  /// Finds the lines at the top and the bottom of the text on screen.
+  /// Finds where the top and the bottom of the text on screen are in the
+  /// map.
   void _findShown() {
     final render = _render;
     if (render == null || _lines.isEmpty) return;
@@ -164,71 +166,81 @@ class _DocumentMapState extends State<DocumentMap> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _layout());
     }
     final view = widget.scroll.hasClients ? widget.scroll.position.viewportDimension : render.size.height;
-    final origin = render.localToGlobal(Offset.zero);
-    final top = render.getPositionForPoint(origin + const Offset(1, 1)).offset;
-    final bottom = render.getPositionForPoint(origin + Offset(1, max(1, view - 1))).offset;
-    final first = widget.controller.lineOf(top), last = widget.controller.lineOf(bottom);
-    if (first != _firstShown || last != _lastShown) {
+    final top = _rowAt(render, 0), bottom = _rowAt(render, view);
+    if (top != _topRow || bottom != _bottomRow) {
       setState(() {
-        _firstShown = first;
-        _lastShown = last;
+        _topRow = top;
+        _bottomRow = bottom;
       });
     }
   }
 
+  /// Where the text [y] down from the top of the field is in the map, in
+  /// rows: in its line as far as [y] is down that line, so the slider
+  /// moves as smoothly as the text.
+  double _rowAt(RenderEditable render, double y) {
+    final c = widget.controller;
+    final starts = c.lineStarts;
+    final origin = render.localToGlobal(Offset.zero);
+    final line = c.lineOf(render.getPositionForPoint(origin + Offset(1, y)).offset);
+    if (line >= _lines.length) return _rows.toDouble();
+    final l = _lines[line];
+    if (l.rows == 0) return l.firstRow.toDouble();
+    final top = render.getLocalRectForCaret(TextPosition(offset: starts[line])).top;
+    final bottom = line + 1 < starts.length
+        ? render.getLocalRectForCaret(TextPosition(offset: starts[line + 1])).top
+        : render.getLocalRectForCaret(TextPosition(offset: c.text.length)).bottom;
+    final through = bottom > top ? ((y - top) / (bottom - top)).clamp(0.0, 1.0) : 0.0;
+    return l.firstRow + l.rows * through;
+  }
+
   /// How far the map is scrolled when it is taller than its room: as far
-  /// through it as the text is.
-  double _mapOffset(double height) {
+  /// through it as the text is, scrolled to [pixels] or where it is.
+  double _mapOffset(double height, [double? pixels]) {
     final total = _rows * _rowHeight;
     if (total <= height || !widget.scroll.hasClients) return 0;
     final p = widget.scroll.position;
     final fraction = p.maxScrollExtent <= p.minScrollExtent
         ? 0.0
-        : ((p.pixels - p.minScrollExtent) / (p.maxScrollExtent - p.minScrollExtent)).clamp(0.0, 1.0);
+        : (((pixels ?? p.pixels) - p.minScrollExtent) / (p.maxScrollExtent - p.minScrollExtent)).clamp(0.0, 1.0);
     return fraction * (total - height);
   }
 
   (double, double) _slider(double offset) {
     if (_lines.isEmpty) return (0, 0);
-    final first = _lines[_firstShown.clamp(0, _lines.length - 1)];
-    final last = _lines[_lastShown.clamp(0, _lines.length - 1)];
-    final top = first.firstRow * _rowHeight - offset;
-    final bottom = (last.firstRow + max(1, last.rows)) * _rowHeight - offset;
+    final top = _topRow * _rowHeight - offset;
+    final bottom = _bottomRow * _rowHeight - offset;
     return (top, max(bottom, top + 8));
   }
 
-  /// Scrolls the text so the line at [y] in the map is in the middle.
-  void _jumpTo(double y, double height) {
+  /// Scrolls the text so the slider's top is at [y] in the map, or as near
+  /// as the text goes. The map can scroll with the text, so this searches
+  /// for the scroll that puts it there.
+  void _moveTo(double y, double height) {
     final render = _render;
     if (render == null || _lines.isEmpty || !widget.scroll.hasClients) return;
-    final row = ((y + _mapOffset(height)) / _rowHeight).floor();
-    var line = _lines.length - 1;
-    for (var i = 0; i < _lines.length; i++) {
-      if (_lines[i].rows > 0 && _lines[i].firstRow + _lines[i].rows > row) {
-        line = i;
-        break;
+    final p = widget.scroll.position;
+    double at(double pixels) => _rowAt(render, pixels - p.pixels) * _rowHeight - _mapOffset(height, pixels);
+    var low = p.minScrollExtent, high = p.maxScrollExtent;
+    if (at(low) >= y) return widget.scroll.jumpTo(low);
+    if (at(high) <= y) return widget.scroll.jumpTo(high);
+    for (var i = 0; i < 30 && high - low > 0.5; i++) {
+      final mid = (low + high) / 2;
+      if (at(mid) < y) {
+        low = mid;
+      } else {
+        high = mid;
       }
     }
-    final starts = widget.controller.lineStarts;
-    final offset = starts[min(line, starts.length - 1)];
-    final rect = render.getLocalRectForCaret(TextPosition(offset: offset));
-    final p = widget.scroll.position;
-    final to = (p.pixels + rect.top - p.viewportDimension / 2).clamp(p.minScrollExtent, p.maxScrollExtent);
-    widget.scroll.jumpTo(to);
+    widget.scroll.jumpTo((low + high) / 2);
   }
 
-  void _drag(double y, double height) {
-    final start = _dragStart, scroll = _scrollStart;
-    if (start == null || scroll == null || !widget.scroll.hasClients) return;
-    final p = widget.scroll.position;
-    final total = _rows * _rowHeight;
+  /// Holds the slider at [y] in the map: in the middle, unless it is
+  /// already there.
+  void _hold(double y, double height) {
     final (top, bottom) = _slider(_mapOffset(height));
-    final slider = bottom - top;
-    // Moving the slider a whole free height scrolls the whole text.
-    final room = total <= height ? total - slider : height - slider;
-    if (room <= 0) return;
-    final range = p.maxScrollExtent - p.minScrollExtent;
-    widget.scroll.jumpTo((scroll + (y - start) / room * range).clamp(p.minScrollExtent, p.maxScrollExtent));
+    _grab = y >= top && y <= bottom ? y - top : (bottom - top) / 2;
+    _moveTo(y - _grab!, height);
   }
 
   @override
@@ -242,16 +254,16 @@ class _DocumentMapState extends State<DocumentMap> {
           onExit: (_) => setState(() => _hover = false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _jumpTo(d.localPosition.dy, height),
-            onVerticalDragStart: (d) {
+            onTapDown: (d) {
               final (top, bottom) = _slider(_mapOffset(height));
-              final y = d.localPosition.dy;
-              if (y < top || y > bottom) _jumpTo(y, height);
-              _dragStart = y;
-              _scrollStart = widget.scroll.hasClients ? widget.scroll.offset : 0;
+              _moveTo(d.localPosition.dy - (bottom - top) / 2, height);
             },
-            onVerticalDragUpdate: (d) => _drag(d.localPosition.dy, height),
-            onVerticalDragEnd: (_) => _dragStart = _scrollStart = null,
+            onVerticalDragStart: (d) => setState(() => _hold(d.localPosition.dy, height)),
+            onVerticalDragUpdate: (d) {
+              if (_grab case final grab?) _moveTo(d.localPosition.dy - grab, height);
+            },
+            onVerticalDragEnd: (_) => setState(() => _grab = null),
+            onVerticalDragCancel: () => setState(() => _grab = null),
             child: ListenableBuilder(
               listenable: widget.scroll,
               builder: (context, _) {
@@ -264,7 +276,7 @@ class _DocumentMapState extends State<DocumentMap> {
                     charsPerRow: _charsPerRow,
                     offset: offset,
                     slider: _slider(offset),
-                    hover: _hover || _dragStart != null,
+                    hover: _hover || _grab != null,
                     colors: colors,
                     marks: [
                       for (final l in widget.controller.markdownProblems)
