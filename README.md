@@ -400,7 +400,7 @@ package. The web version is the same Flutter app talking gRPC-Web to
 Everything builds in podman; nothing is installed on the host.
 
 ```bash
-scripts/build.sh apk                  # build/outputs/githeft-release.apk
+scripts/build.sh apk                  # build/outputs/githeft-release.apk (arm64 phones)
 scripts/build.sh linux                # build/outputs/githeft-linux/githeft
 scripts/build.sh web cli              # app/build/web and build/outputs/githeft
 build/outputs/githeft serve -web app/build/web   # http://127.0.0.1:8080
@@ -421,7 +421,12 @@ changing `proto/`, regenerate it with `scripts/build.sh gen`, which needs
 `buf`, `protoc-gen-go` and `protoc-gen-connect-go` on the host (`go install`
 them) and takes `protoc-gen-dart` from the toolchain container.
 
-`scripts/emulator.sh` runs the APK in an Android emulator in podman, and
+The release APK is for arm64, which phones are; `scripts/build.sh apk
+release x86_64` builds one for the emulator (`githeft-release-x86_64.apk`)
+and `scripts/build.sh apk release armeabi-v7a` one for old 32-bit phones.
+The debug APK has arm64 and x86_64.
+
+`scripts/emulator.sh` runs the x86_64 APK in an Android emulator in podman, and
 `scripts/emulator.sh remote` starts a throwaway git host next to it
 (`scripts/testremote`) to clone from over HTTP and SSH.
 

@@ -21,8 +21,10 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
+	"github.com/go-git/go-git/v5/plumbing/format/index"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport"
+	"github.com/go-git/go-git/v5/storage"
 	"github.com/go-git/go-git/v5/storage/memory"
 
 	"github.com/kvth/githeft/internal/notes"
@@ -251,8 +253,23 @@ func (r *Repo) Commit(msg string, author Signature, paths ...string) error {
 }
 
 // stage adds paths to the index, or removes them when they are gone.
-func (r *Repo) stage(wt *git.Worktree, paths []string) error {
-	idx, _ := r.repo.Storer.Index()
+func (r *Repo) stage(wt *git.Worktree, paths []string) (err error) {
+	// go-git reads and writes the whole index for each path; with many
+	// paths (an import) that took longer than anything else.
+	st := &stagingStorer{Storer: r.repo.Storer}
+	defer func() {
+		if ferr := st.flush(); err == nil {
+			err = ferr
+		}
+	}()
+	staging, err := git.Open(st, wt.Filesystem)
+	if err != nil {
+		return err
+	}
+	if wt, err = staging.Worktree(); err != nil {
+		return err
+	}
+	idx, _ := st.Index()
 	for _, p := range paths {
 		if _, err := os.Lstat(filepath.Join(r.Path, filepath.FromSlash(p))); errors.Is(err, os.ErrNotExist) {
 			if _, err := wt.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) && !strings.Contains(err.Error(), "entry not found") {
@@ -267,11 +284,44 @@ func (r *Repo) stage(wt *git.Worktree, paths []string) error {
 				continue
 			}
 		}
-		if _, err := wt.Add(p); err != nil {
+		// Without SkipStatus go-git works out the status of the whole
+		// worktree for every file added.
+		if err := wt.AddWithOptions(&git.AddOptions{Path: p, SkipStatus: true}); err != nil {
 			return fmt.Errorf("stage %s: %w", p, err)
 		}
 	}
 	return nil
+}
+
+// stagingStorer keeps the index in memory while paths are staged; flush
+// writes it.
+type stagingStorer struct {
+	storage.Storer
+	idx     *index.Index
+	changed bool
+}
+
+func (s *stagingStorer) Index() (*index.Index, error) {
+	if s.idx == nil {
+		idx, err := s.Storer.Index()
+		if err != nil {
+			return nil, err
+		}
+		s.idx = idx
+	}
+	return s.idx, nil
+}
+
+func (s *stagingStorer) SetIndex(idx *index.Index) error {
+	s.idx, s.changed = idx, true
+	return nil
+}
+
+func (s *stagingStorer) flush() error {
+	if !s.changed {
+		return nil
+	}
+	return s.Storer.SetIndex(s.idx)
 }
 
 func (r *Repo) commit(wt *git.Worktree, msg string, author Signature, parents []plumbing.Hash) error {

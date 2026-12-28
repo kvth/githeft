@@ -1,7 +1,6 @@
 package service
 
 import (
-	"io/fs"
 	"path"
 	"sort"
 	"strings"
@@ -38,14 +37,11 @@ func (s *Service) Reminders() []NoteReminder {
 		if err != nil {
 			continue
 		}
-		opts := noteOptions(nb)
-		walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-			if strings.Contains(path.Base(rel), notes.ConflictMarker) {
-				return
-			}
-			info, err := b.cache.get(rel, full, fi, opts(rel))
-			if err != nil || info.Reminder == nil {
-				return
+		files, _ := b.notes(nb)
+		for i, d := range b.cache.describe(files) {
+			rel, info := files[i].rel, d.info
+			if strings.Contains(path.Base(rel), notes.ConflictMarker) || d.err != nil || info.Reminder == nil {
+				continue
 			}
 			list = append(list, NoteReminder{
 				Reminder:     *info.Reminder,
@@ -56,7 +52,7 @@ func (s *Service) Reminders() []NoteReminder {
 				Title:        info.Title,
 				Excerpt:      info.Excerpt,
 			})
-		}, nil)
+		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	return list

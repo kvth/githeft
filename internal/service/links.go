@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"mime"
 	"net/url"
 	"os"
@@ -30,14 +29,17 @@ type indexed struct {
 
 // index describes every note of a notebook, from the cache where possible.
 func (b *book) index(nb config.Notebook) ([]indexed, error) {
+	files, err := b.notes(nb)
+	if err != nil {
+		return nil, err
+	}
 	var all []indexed
-	opts := noteOptions(nb)
-	err := walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-		if info, err := b.cache.get(rel, full, fi, opts(rel)); err == nil {
-			all = append(all, indexed{rel, info})
+	for i, d := range b.cache.describe(files) {
+		if d.err == nil {
+			all = append(all, indexed{files[i].rel, d.info})
 		}
-	}, nil)
-	return all, err
+	}
+	return all, nil
 }
 
 // resolve finds the note a link in the note from points to. target is a

@@ -132,13 +132,14 @@ func LocalLink(href string) bool {
 // missing dates.
 func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	doc := Parse(raw)
+	front := fields(doc.Values())
 	info := Info{Created: fileTime, Modified: fileTime}
-	if v, ok := doc.Get(o.created()); ok {
+	if v, ok := front.get(o.created()); ok {
 		if t, _, ok := ParseTime(v); ok {
 			info.Created = t
 		}
 	}
-	if v, ok := doc.Get(o.modified()); ok {
+	if v, ok := front.get(o.modified()); ok {
 		if t, _, ok := ParseTime(v); ok {
 			info.Modified = t
 		}
@@ -153,7 +154,7 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 			break
 		}
 	}
-	frontTitle, _ := doc.Get("title")
+	frontTitle, _ := front.get("title")
 	frontTitle = strings.TrimSpace(frontTitle)
 	switch o.TitleFrom {
 	case TitleFileName:
@@ -171,20 +172,20 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 			info.Title = frontTitle
 		}
 	}
-	if v, ok := doc.Get("pinned"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
+	if v, ok := front.get("pinned"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
 		info.Pinned = true
 	}
-	if v, ok := doc.Get("archived"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
+	if v, ok := front.get("archived"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
 		info.Archived = true
 	}
-	if v, ok := doc.Get("color"); ok {
+	if v, ok := front.get("color"); ok {
 		info.Color = strings.ToLower(strings.TrimSpace(v))
 	}
-	if r, ok := doc.Reminder(); ok {
+	if r, ok := front.reminder(); ok {
 		info.Reminder = &r
 	}
 	for _, key := range []string{"type", "editorType"} {
-		if v, ok := doc.Get(key); ok {
+		if v, ok := front.get(key); ok {
 			switch strings.ToLower(strings.TrimSpace(v)) {
 			case "checklist":
 				info.Type = TypeChecklist
@@ -219,7 +220,7 @@ func Describe(name, raw string, fileTime time.Time, o Options) Info {
 	info.Excerpt = truncate(excerpt.String(), 200)
 
 	seen := map[string]bool{}
-	for _, t := range doc.Tags(o.Tags()) {
+	for _, t := range front.tags(o.Tags()) {
 		if !seen[strings.ToLower(t)] {
 			seen[strings.ToLower(t)] = true
 			info.Tags = append(info.Tags, t)

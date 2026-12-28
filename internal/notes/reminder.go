@@ -160,8 +160,10 @@ func (r *Reminder) setRepeat(rule string) bool {
 }
 
 // Reminder returns the note's reminder, if it has one that can be read.
-func (d Doc) Reminder() (Reminder, bool) {
-	v, ok := d.Get(RemindKey)
+func (d Doc) Reminder() (Reminder, bool) { return fields(d.Values()).reminder() }
+
+func (f fields) reminder() (Reminder, bool) {
+	v, ok := f.get(RemindKey)
 	if !ok || strings.TrimSpace(v) == "" {
 		return Reminder{}, false
 	}

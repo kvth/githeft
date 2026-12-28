@@ -49,22 +49,18 @@ func (s *Service) ListTags(ctx context.Context, req *connect.Request[v1.ListTags
 	}
 	counts := map[string]int32{}
 	names := map[string]string{}
-	opts := noteOptions(nb)
-	err = walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
-		info, err := b.cache.get(rel, full, fi, opts(rel))
-		if err != nil {
-			return
-		}
-		for _, t := range info.Tags {
+	files, err := b.notes(nb)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range b.cache.describe(files) {
+		for _, t := range d.info.Tags {
 			k := strings.ToLower(t)
 			counts[k]++
 			if _, ok := names[k]; !ok {
 				names[k] = t
 			}
 		}
-	}, nil)
-	if err != nil {
-		return nil, err
 	}
 	colors := readTagSettings(nb.Path).Colors
 	res := &v1.ListTagsResponse{}

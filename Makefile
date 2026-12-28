@@ -14,7 +14,7 @@ DATA ?=
 SERVE_ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help toolchain gen go-android go-linux apk apk-debug linux web cli \
+.PHONY: help toolchain gen go-android go-linux apk apk-debug apk-emulator linux web cli \
 	analyze format test shell all serve run-linux emulator emulator-stop
 
 help: ## list the targets
@@ -28,10 +28,12 @@ go-android: ## build libgitheft.so for Android
 	$(BUILD) go-android
 go-linux: ## build libgitheft.so for Linux
 	$(BUILD) go-linux
-apk: ## build the release APK into build/outputs/
+apk: ## build the release APK for phones (arm64) into build/outputs/
 	$(BUILD) apk
 apk-debug: ## build the debug APK into build/outputs/
 	$(BUILD) apk debug
+apk-emulator: ## build the release APK for the emulator (x86_64) into build/outputs/
+	$(BUILD) apk release x86_64
 linux: ## build the Linux bundle into build/outputs/githeft-linux/
 	$(BUILD) linux
 web: ## build the web app into app/build/web
@@ -56,7 +58,7 @@ serve: web cli ## build and run the web app (LISTEN, PASSWORD, DATA, SERVE_ARGS)
 run-linux: linux ## build and run the Linux app
 	build/outputs/githeft-linux/githeft
 
-emulator: apk ## build the APK and run it in the Android emulator
+emulator: apk-emulator ## build the APK and run it in the Android emulator
 	$(EMULATOR) start
 	$(EMULATOR) app
 emulator-stop: ## shut the emulator down

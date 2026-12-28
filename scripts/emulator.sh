@@ -6,7 +6,7 @@
 #
 # Usage: scripts/emulator.sh <command>
 #   start                  boot the emulator and install the APK
-#   install                reinstall build/outputs/githeft-release.apk (or $APK), keeping app data
+#   install                reinstall build/outputs/githeft-release-x86_64.apk (or $APK), keeping app data
 #   app                    open Githeft
 #   view                   open a window showing the emulator to click and type in
 #   texts                  list the text on screen with the position to tap it
@@ -32,7 +32,7 @@ VIEWER=githeft-emulator-view
 REMOTE=githeft-testremote
 IMAGE=${EMULATOR_IMAGE:-localhost/githeft-emulator}
 PACKAGE=io.github.kvth.githeft
-APK=${APK:-build/outputs/githeft-release.apk}
+APK=${APK:-build/outputs/githeft-release-x86_64.apk}
 OUT=build/emulator
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -54,7 +54,7 @@ wait_for_boot() {
 
 cmd_install() {
   require_running
-  [ -f "$APK" ] || die "no APK at $APK; build it with scripts/build.sh apk"
+  [ -f "$APK" ] || die "no APK at $APK; build it with scripts/build.sh apk release x86_64"
   podman cp "$APK" "$CONTAINER:/tmp/githeft.apk"
   adb install -r /tmp/githeft.apk | tail -1
 }

@@ -105,18 +105,26 @@ func (d Doc) Values() map[string]*yaml.Node {
 }
 
 // Get returns the scalar value of a top-level key.
-func (d Doc) Get(key string) (string, bool) {
-	n, ok := d.Values()[key]
+func (d Doc) Get(key string) (string, bool) { return fields(d.Values()).get(key) }
+
+// Tags returns the tags under key in the front matter, accepting [a, b], a
+// block list and a comma or space separated string.
+func (d Doc) Tags(key string) []string { return fields(d.Values()).tags(key) }
+
+// fields is the front matter decoded once, for looking up several keys:
+// each Get and Tags decodes it again.
+type fields map[string]*yaml.Node
+
+func (f fields) get(key string) (string, bool) {
+	n, ok := f[key]
 	if !ok || n.Kind != yaml.ScalarNode {
 		return "", false
 	}
 	return n.Value, true
 }
 
-// Tags returns the tags under key in the front matter, accepting [a, b], a
-// block list and a comma or space separated string.
-func (d Doc) Tags(key string) []string {
-	n, ok := d.Values()[key]
+func (f fields) tags(key string) []string {
+	n, ok := f[key]
 	if !ok {
 		return nil
 	}

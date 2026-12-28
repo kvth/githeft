@@ -10,9 +10,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -62,6 +64,53 @@ func (c *noteCache) get(rel, full string, fi fs.FileInfo, o notes.Options) (note
 	c.entries[rel] = cacheEntry{fi.ModTime(), fi.Size(), o, info}
 	c.mu.Unlock()
 	return info, nil
+}
+
+// noteFile is a note found walking a notebook, with how it is read.
+type noteFile struct {
+	rel, full string
+	fi        fs.FileInfo
+	opts      notes.Options
+	ignored   bool
+}
+
+// described is a note's summary, or why it could not be read.
+type described struct {
+	info notes.Info
+	err  error
+}
+
+// describe summarises files, in their order: from the cache where it has
+// them, the others read on several goroutines, as opening a notebook reads
+// all of its notes.
+func (c *noteCache) describe(files []noteFile) []described {
+	out := make([]described, len(files))
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(files)) {
+		wg.Go(func() {
+			for {
+				i := int(next.Add(1) - 1)
+				if i >= len(files) {
+					return
+				}
+				f := files[i]
+				out[i].info, out[i].err = c.get(f.rel, f.full, f.fi, f.opts)
+			}
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// notes lists the notes of a notebook, without the hidden and ignored ones.
+func (b *book) notes(nb config.Notebook) ([]noteFile, error) {
+	var files []noteFile
+	opts := noteOptions(nb)
+	err := walk(nb.Path, extensions(nb), func(rel, full string, fi fs.FileInfo) {
+		files = append(files, noteFile{rel: rel, full: full, fi: fi, opts: opts(rel)})
+	}, nil)
+	return files, err
 }
 
 // noteOptions returns how the notes of a notebook are read and written, by
@@ -290,6 +339,7 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 		return dir == folder
 	}
 	exts, opts := extensions(nb), noteOptions(nb)
+	var files []noteFile
 	err = walkNotes(nb.Path, exts, m.Hidden, func(rel, full string, fi fs.FileInfo, ignored bool) {
 		// Count notes for every folder they are in, for the folder list.
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
@@ -297,37 +347,39 @@ func (s *Service) ListNotes(ctx context.Context, req *connect.Request[v1.ListNot
 				f.NoteCount++
 			}
 		}
-		if !inFolder(rel) {
-			return
+		if inFolder(rel) {
+			files = append(files, noteFile{rel, full, fi, opts(rel), ignored})
 		}
-		info, err := b.cache.get(rel, full, fi, opts(rel))
-		if err != nil {
-			return
-		}
-		if tag != "" && !hasTag(info.Tags, tag) {
-			return
-		}
-		switch m.Archived {
-		case v1.ArchiveFilter_ARCHIVE_FILTER_UNSPECIFIED:
-			if info.Archived {
-				return
-			}
-		case v1.ArchiveFilter_ARCHIVE_FILTER_ONLY:
-			if !info.Archived {
-				return
-			}
-		}
-		if find != nil && !find.match(&searchDoc{rel: rel, full: full, info: info}) {
-			return
-		}
-		s := summary(rel, info)
-		s.Ignored = ignored
-		res.Notes = append(res.Notes, s)
 	}, func(rel string, ignored bool) {
 		folders[rel] = &v1.Folder{Path: rel, Ignored: ignored}
 	})
 	if err != nil {
 		return nil, err
+	}
+	for i, d := range b.cache.describe(files) {
+		rel, full, info := files[i].rel, files[i].full, d.info
+		if d.err != nil {
+			continue
+		}
+		if tag != "" && !hasTag(info.Tags, tag) {
+			continue
+		}
+		switch m.Archived {
+		case v1.ArchiveFilter_ARCHIVE_FILTER_UNSPECIFIED:
+			if info.Archived {
+				continue
+			}
+		case v1.ArchiveFilter_ARCHIVE_FILTER_ONLY:
+			if !info.Archived {
+				continue
+			}
+		}
+		if find != nil && !find.match(&searchDoc{rel: rel, full: full, info: info}) {
+			continue
+		}
+		s := summary(rel, info)
+		s.Ignored = files[i].ignored
+		res.Notes = append(res.Notes, s)
 	}
 	for rel, f := range folders {
 		parent := path.Dir(rel)

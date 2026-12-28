@@ -36,6 +36,21 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // Only the ABIs built for (flutter build apk --target-platform, as
+    // scripts/build.sh passes it). Flutter's plugin keeps all three, so
+    // libgitheft.so and the plugins' libraries of the others came along.
+    (project.findProperty("target-platform") as String?)?.let { platforms ->
+        val abis = platforms.split(",").map {
+            mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64").getValue(it)
+        }
+        buildTypes.configureEach {
+            ndk {
+                abiFilters.clear()
+                abiFilters += abis
+            }
+        }
+    }
 }
 
 flutter {
