@@ -8,6 +8,7 @@ import '../markdown/pandoc.dart' show headingAttributes;
 import '../markdown/syntax.dart' show slugify, taskItems;
 import '../markdown/table_editing.dart';
 import '../markdown/code_highlight.dart' show highlightedLines, monoFont, monoFallback;
+import '../platform/platform.dart' show isAudioName;
 
 /// What a list item is: "- item", "1. item" or "- [ ] item".
 enum ListKind { bullet, numbered, checkbox }
@@ -124,9 +125,10 @@ class MarkdownController extends TextEditingController {
 
   /// Keeps the marks of broken links and misspelled words on their text
   /// while it changes from [old] to [now], until they are looked for again:
-  /// those after the change move, those it touches go.
+  /// those after the change move, those it touches go. The same for the
+  /// images folded or unfolded one by one.
   void _moveMarks(String old, String now) {
-    if (_broken.isEmpty && _misspelled.isEmpty && _lint.isEmpty) return;
+    if (_broken.isEmpty && _misspelled.isEmpty && _lint.isEmpty && _toggledImages.isEmpty) return;
     final n = min(old.length, now.length);
     var p = 0;
     while (p < n && old.codeUnitAt(p) == now.codeUnitAt(p)) {
@@ -152,6 +154,15 @@ class MarkdownController extends TextEditingController {
       for (final l in _lint)
         if (move(l.range) case final r?) (range: r, problem: l.problem),
     ];
+    if (_toggledImages.isNotEmpty) {
+      final moved = [
+        for (final i in _toggledImages)
+          if (i < p) i else if (i >= end) i + delta,
+      ];
+      _toggledImages
+        ..clear()
+        ..addAll(moved);
+    }
   }
 
   /// The search matches marked, for the document map.
@@ -480,6 +491,55 @@ class MarkdownController extends TextEditingController {
   /// Room below a wide table for its scrollbar.
   static const tableBarSpace = 14.0;
 
+  // Images below their links: the "[" of "![alt](target)" is laid out as
+  // a box of its size that goes on down below the line, and the editor
+  // shows the image in that room ([inlineImages]). The room has the same
+  // height whatever the image, so the text does not move when it loads.
+
+  /// Whether images show below their links, and whether folded unless
+  /// unfolded one by one.
+  bool images = false;
+  bool get imagesFolded => _imagesFolded;
+  bool _imagesFolded = false;
+  set imagesFolded(bool folded) {
+    if (folded != _imagesFolded) _toggledImages.clear();
+    _imagesFolded = folded;
+  }
+
+  /// The image links whose images are folded or unfolded one by one, by
+  /// where they start; edits before them move them.
+  final _toggledImages = <int>{};
+
+  /// Room below an image link's line: the image's height and a gap above
+  /// and below it.
+  static const imageHeight = 160.0;
+  static const imageGap = 6.0;
+  static const imageRoom = imageHeight + 2 * imageGap;
+
+  /// [box], the box of text on a line, less the room below the line for
+  /// images if it has some: the boxes of all the text on such a line go
+  /// down to its bottom. No line of text alone is as high as the room.
+  static Rect withoutImageRoom(Rect box) =>
+      box.height > imageRoom ? Rect.fromLTRB(box.left, box.top, box.right, box.bottom - imageRoom) : box;
+
+  /// The image links of the last layout outside code, tables and folded
+  /// lines.
+  List<InlineImage> inlineImages = const [];
+
+  /// The width and height of "[" in a style, unscaled.
+  final _brackets = <TextStyle, Size>{};
+
+  /// Whether the image of the link starting at [start] shows below it.
+  bool imageShown(int start) => images && _imagesFolded == _toggledImages.contains(start);
+
+  /// Shows or hides the images of the links starting at [starts].
+  void showImages(Iterable<int> starts, bool shown) {
+    for (final s in starts) {
+      shown == _imagesFolded ? _toggledImages.add(s) : _toggledImages.remove(s);
+    }
+    notifyListeners();
+  }
+
   /// The widths of table rows, measured for [_measured].
   final _widths = <String, double>{};
   (TextStyle, TextScaler)? _measured;
@@ -522,6 +582,7 @@ class MarkdownController extends TextEditingController {
     final hidden = hiddenLines();
     if (text.length > _limit) {
       wideTables = const [];
+      inlineImages = const [];
       if (hidden == null) return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
       // Unhighlighted, the folded lines hidden.
       final lines = text.split('\n');
@@ -559,7 +620,11 @@ class MarkdownController extends TextEditingController {
     final yaml = front == null || front.last < 1
         ? null
         : highlightedLines(lines.sublist(1, front.last + 1).join('\n'), 'yaml', muted, brightness);
-    final small = _wideTables(lines, tables, blocks, code, mono, MediaQuery.textScalerOf(context), hidden);
+    final scaler = MediaQuery.textScalerOf(context);
+    final small = _wideTables(lines, tables, blocks, code, mono, scaler, hidden);
+    final starts = lineStarts;
+    final found = <InlineImage>[];
+    final room = images ? (images: found, scaler: scaler) : null;
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       final nl = i < lines.length - 1 ? '\n' : '';
@@ -630,9 +695,10 @@ class MarkdownController extends TextEditingController {
           lineStyle = lineStyle.copyWith(color: colors.onSurfaceVariant, decoration: TextDecoration.lineThrough);
         }
       }
-      _inlineSpans(rest, lineStyle, mono, colors, spans);
+      _inlineSpans(rest, lineStyle, mono, colors, spans, at: starts[i] + line.length - rest.length, room: room);
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
+    inlineImages = found;
     var marked = _highlights.isEmpty ? spans : _marked(spans, base);
     if (_lint.isNotEmpty) {
       marked = _underline(marked, base, [for (final l in _lint) l.range], TextDecorationStyle.wavy, lintColor(colors));
@@ -658,7 +724,14 @@ class MarkdownController extends TextEditingController {
     final ranges = [...marks]..sort((a, b) => a.start - b.start);
     final out = <InlineSpan>[];
     var pos = 0, r = 0;
-    for (final span in spans.cast<TextSpan>()) {
+    for (final s in spans) {
+      // An image's room, which stands for one character.
+      if (s is! TextSpan) {
+        out.add(s);
+        pos++;
+        continue;
+      }
+      final span = s;
       final t = span.text ?? '';
       final start = pos, end = pos + t.length;
       pos = end;
@@ -929,7 +1002,13 @@ class MarkdownController extends TextEditingController {
   List<InlineSpan> _marked(List<InlineSpan> spans, TextStyle base) {
     final out = <InlineSpan>[];
     var pos = 0, h = 0;
-    for (final span in spans.cast<TextSpan>()) {
+    for (final s in spans) {
+      if (s is! TextSpan) {
+        out.add(s);
+        pos++;
+        continue;
+      }
+      final span = s;
       final t = span.text ?? '';
       final start = pos, end = pos + t.length;
       TextSpan part(int from, int to, [Color? background]) => TextSpan(
@@ -958,7 +1037,17 @@ class MarkdownController extends TextEditingController {
     return out;
   }
 
-  void _inlineSpans(String s, TextStyle style, TextStyle mono, ColorScheme colors, List<InlineSpan> out) {
+  /// With [room], the images of links found in [s], which starts at [at],
+  /// go in its list and get room below the line if shown.
+  void _inlineSpans(
+    String s,
+    TextStyle style,
+    TextStyle mono,
+    ColorScheme colors,
+    List<InlineSpan> out, {
+    int at = 0,
+    ({List<InlineImage> images, TextScaler scaler})? room,
+  }) {
     var pos = 0;
     for (final m in _inline.allMatches(s)) {
       if (m.start > pos) out.add(TextSpan(text: s.substring(pos, m.start), style: style));
@@ -981,6 +1070,17 @@ class MarkdownController extends TextEditingController {
             : t.startsWith('[[')
             ? null
             : _imageTarget(t);
+        // Audio links show a player in the preview, not an image.
+        if (image && target != null && room != null && !isAudioName(Uri.tryParse(target)?.path ?? target)) {
+          final shown = imageShown(at + m.start - 1);
+          room.images.add((start: at + m.start - 1, end: at + m.end, link: t, target: target, shown: shown));
+          if (shown) {
+            out.add(_imageRoom(st, room.scaler));
+            out.add(TextSpan(text: t.substring(1), style: st));
+            pos = m.end;
+            continue;
+          }
+        }
         if (image && target != null) {
           out.add(
             TextSpan(
@@ -1010,6 +1110,33 @@ class MarkdownController extends TextEditingController {
       pos = m.end;
     }
     if (pos < s.length) out.add(TextSpan(text: s.substring(pos), style: style));
+  }
+
+  /// The "[" of an image link in [style], as a box that goes on down below
+  /// the line by [imageRoom]. On the line's baseline, so the "[" in it
+  /// lines up with the text; the editor scales it with the text.
+  WidgetSpan _imageRoom(TextStyle style, TextScaler scaler) {
+    if (_brackets.length > 50) _brackets.clear();
+    final size = _brackets[style] ??= (TextPainter(
+      text: TextSpan(text: '[', style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout()).size;
+    final fontSize = style.fontSize ?? 14;
+    final scale = scaler.scale(fontSize) / fontSize;
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      style: style,
+      child: SizedBox(
+        width: size.width,
+        height: size.height + imageRoom / scale,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Text('[', style: style, textScaler: TextScaler.noScaling, softWrap: false, maxLines: 1),
+        ),
+      ),
+    );
   }
 
   /// The path or URL of the image link around [offset], if there is one.
@@ -1994,3 +2121,7 @@ class WideTable {
 /// A fenced code block: the lines of its fences, the closing one null when
 /// it goes on to the end of the text, and the language it names.
 typedef CodeBlockLines = ({int open, int? close, String language});
+
+/// An image link in the text, from its "!" to after its ")"; [shown] when
+/// the image shows below it.
+typedef InlineImage = ({int start, int end, String link, String target, bool shown});

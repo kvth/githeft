@@ -308,6 +308,20 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            title: const Text('Images while writing'),
+            subtitle: const Text('Below their links in the text; the arrow beside one shows or hides it'),
+            trailing: DropdownButton<EditorImages>(
+              value: state.editorImages,
+              onChanged: (v) => v == null ? null : state.setEditorImages(v),
+              items: const [
+                DropdownMenuItem(value: EditorImages.shown, child: Text('Shown')),
+                DropdownMenuItem(value: EditorImages.folded, child: Text('Hidden')),
+                DropdownMenuItem(value: EditorImages.off, child: Text('Off')),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Code block languages'),
             subtitle: Text(
               state.codeLanguages.isEmpty

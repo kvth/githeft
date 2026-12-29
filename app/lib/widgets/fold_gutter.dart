@@ -113,7 +113,7 @@ class _FoldGutterState extends State<FoldGutter> {
       final end = folded
           ? render.getLocalRectForCaret(TextPosition(offset: lineEnd, affinity: TextAffinity.upstream)).left
           : 0.0;
-      final b = boxes.first;
+      final b = MarkdownController.withoutImageRoom(boxes.first.toRect());
       placed.add((region: r, top: b.top + scrolled, height: b.bottom - b.top, end: end, folded: folded));
     }
     // Down to the bottom of the editor: the text's box is only as high as

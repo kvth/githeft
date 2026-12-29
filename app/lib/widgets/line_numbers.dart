@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'markdown_controller.dart';
+
 /// The numbers of the lines beside a text field's text, as code editors
 /// show them: right aligned in the room left of the text, one per line
 /// (not per wrapped row), the cursor's line stronger. Lines [hidden] says
@@ -233,7 +235,7 @@ class RenderLineNumbers extends RenderBox {
       if (end > start) {
         final boxes = render.getBoxesForSelection(TextSelection(baseOffset: start, extentOffset: start + 1));
         if (boxes.isEmpty) continue;
-        line = boxes.first.toRect();
+        line = MarkdownController.withoutImageRoom(boxes.first.toRect());
       } else {
         line = render.getLocalRectForCaret(TextPosition(offset: start));
       }

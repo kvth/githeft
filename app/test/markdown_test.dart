@@ -873,6 +873,52 @@ void main() {
     expect(styles.last!.fontSize! * styles.last!.height!, moreOrLessEquals(row + MarkdownController.tableBarSpace));
   });
 
+  testWidgets('images get room below their links, and fold one by one', (tester) async {
+    const text = 'Intro\n\n![A](a.png) and ![B](b.png)\n`![code](c.png)`\n![song](s.mp3)\nend';
+    final c = MarkdownController(text: text)..images = true;
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) {
+            context = ctx;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    TextSpan spans() => c.buildTextSpan(context: context, style: const TextStyle(fontSize: 16), withComposing: false);
+    int rooms(TextSpan span) => span.children!.whereType<WidgetSpan>().length;
+
+    // The "[" of each image link stands in for itself: the text keeps its
+    // offsets. Not in code, not for audio.
+    var span = spans();
+    expect(rooms(span), 2);
+    expect(span.toPlainText(includePlaceholders: false).length, text.length - 2);
+    expect(span.toPlainText(includePlaceholders: true).length, text.length);
+    final a = text.indexOf('![A]'), b = text.indexOf('![B]');
+    expect([for (final i in c.inlineImages) (i.start, i.target, i.shown)], [(a, 'a.png', true), (b, 'b.png', true)]);
+    expect(c.inlineImages.first.end, a + '![A](a.png)'.length);
+
+    c.showImages([a], false);
+    span = spans();
+    expect(rooms(span), 1);
+    expect(c.inlineImages.map((i) => i.shown), [false, true]);
+
+    // Typing before it moves the folded one along; folded by default, the
+    // one shown by hand shows.
+    c.value = TextEditingValue(text: 'More. $text');
+    spans();
+    expect(c.inlineImages.map((i) => i.shown), [false, true]);
+    c.imagesFolded = true;
+    c.showImages([c.inlineImages.last.start], true);
+    spans();
+    expect(c.inlineImages.map((i) => i.shown), [false, true]);
+    c.images = false;
+    expect(rooms(spans()), 0);
+    expect(c.inlineImages, isEmpty);
+  });
+
   testWidgets('the preview renders everything and follows heading links', (tester) async {
     final key = GlobalKey<NoteMarkdownState>();
     final tapped = <String>[];

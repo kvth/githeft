@@ -29,6 +29,7 @@ import '../widgets/file_drop.dart';
 import '../widgets/fold_gutter.dart';
 import '../widgets/line_numbers.dart';
 import '../widgets/link_completion.dart';
+import '../widgets/inline_images.dart';
 import '../widgets/link_preview.dart';
 import '../widgets/menu_entry.dart';
 import '../widgets/wide_tables.dart';
@@ -2703,6 +2704,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!mounted || _preview || editable == null || (sel.isValid && !sel.isCollapsed)) return;
     final offset = editable.renderEditable.getPositionForPoint(at).offset;
     if (_text.imageLinkAt(offset) case final image?) {
+      // Unless it shows below the link already.
+      if (_text.inlineImages.any((i) => i.shown && i.start <= offset && offset <= i.end)) return;
       _showImagePreview(image, at);
       _tappedLink = image;
     } else if (_text.linkAt(offset) case final link? when isWebLink(link)) {
@@ -3568,6 +3571,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         final right = rightOf(constraints.maxWidth);
         // Within the padding, less the room for the cursor at the end.
         _text.wrapWidth = constraints.maxWidth - _gutter - right - 3;
+        _text.images = app.editorImages != EditorImages.off;
+        _text.imagesFolded = app.editorImages == EditorImages.folded;
         var textField = fieldWith(right);
         if (app.documentMap) {
           // The map is the scroll bar.
@@ -3592,6 +3597,18 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                   focus: _focus,
                   scroll: _textScroll,
                   background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
+                ),
+              ),
+              Positioned.fill(
+                child: InlineImages(
+                  controller: _text,
+                  focus: _focus,
+                  scroll: _textScroll,
+                  hovering: _hovering,
+                  gutter: _foldGutter,
+                  background: noteColor(context, _note?.summary.color ?? '') ?? theme.scaffoldBackgroundColor,
+                  notebookId: widget.notebook.id,
+                  folder: _folder,
                 ),
               ),
               if (app.lineNumbers)

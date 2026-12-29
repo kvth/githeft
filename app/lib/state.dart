@@ -37,6 +37,10 @@ enum ImageCaptions { none, alt, title, both }
 /// brightness (keeping their colours), which suits drawings and scans.
 enum ImageTheming { off, invert }
 
+/// Whether images show in the editor below their links, unfolded or
+/// folded until unfolded one by one.
+enum EditorImages { shown, folded, off }
+
 /// A note opened lately, with its title as it was then.
 typedef RecentNote = ({String path, String title});
 
@@ -57,6 +61,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     backgroundSync = _prefs.getInt('backgroundSync') ?? 0;
     imageCaptions = ImageCaptions.values.asNameMap()[_prefs.getString('imageCaptions')] ?? ImageCaptions.both;
     imageTheming = ImageTheming.values.asNameMap()[_prefs.getString('imageTheming')] ?? ImageTheming.off;
+    editorImages = EditorImages.values.asNameMap()[_prefs.getString('editorImages')] ?? EditorImages.shown;
     linkPreviews = _prefs.getBool('linkPreviews') ?? true;
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
@@ -91,6 +96,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   late ImageCaptions imageCaptions;
   late ImageTheming imageTheming;
+  late EditorImages editorImages;
 
   /// Show title and image of web pages linked in notes.
   late bool linkPreviews;
@@ -571,6 +577,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setEditorImages(EditorImages v) async {
+    editorImages = v;
+    await _prefs.setString('editorImages', v.name);
+    notifyListeners();
+  }
+
   Future<void> setLinkPreviews(bool v) async {
     linkPreviews = v;
     await _prefs.setBool('linkPreviews', v);
@@ -768,6 +780,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'backgroundSync': '$backgroundSync',
     'imageCaptions': imageCaptions.name,
     'imageTheming': imageTheming.name,
+    'editorImages': editorImages.name,
     'linkPreviews': '$linkPreviews',
     'checkedToBottom': '$checkedToBottom',
     'autoPair': '$autoPair',
@@ -794,6 +807,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (mode != null) await setThemeMode(mode);
     if (ImageCaptions.values.asNameMap()[app['imageCaptions']] case final v?) await setImageCaptions(v);
     if (ImageTheming.values.asNameMap()[app['imageTheming']] case final v?) await setImageTheming(v);
+    if (EditorImages.values.asNameMap()[app['editorImages']] case final v?) await setEditorImages(v);
     if (bool.tryParse(app['linkPreviews'] ?? '') case final v?) await setLinkPreviews(v);
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);

@@ -359,6 +359,18 @@ const _noCaption = {'nocaption', '!nc'}, _doCaption = {'docaption', '!dc'};
 /// An image in the preview: with a caption from its alt text or title, in
 /// the dark theme inverted if so set, and full screen when tapped.
 class PreviewImage extends StatelessWidget {
+  static List<String> _words(String? title) => (title ?? '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+  /// Whether an image with this title shows inverted: in the dark theme,
+  /// if so set or its title asks for it.
+  static bool inverted(BuildContext context, String? title) {
+    final words = _words(title);
+    bool has(Set<String> tags) => words.any((w) => tags.contains(w.toLowerCase()));
+    return Theme.of(context).brightness == Brightness.dark &&
+        !has(_noTheme) &&
+        (AppScope.of(context).imageTheming == ImageTheming.invert || has(_doTheme));
+  }
+
   const PreviewImage({
     super.key,
     required this.notebookId,
@@ -379,7 +391,7 @@ class PreviewImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final words = (title ?? '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final words = _words(title);
     bool has(Set<String> tags) => words.any((w) => tags.contains(w.toLowerCase()));
     final cleanTitle = words
         .where((w) => !{..._noTheme, ..._doTheme, ..._noCaption, ..._doCaption}.contains(w.toLowerCase()))
@@ -396,10 +408,7 @@ class PreviewImage extends StatelessWidget {
       ImageCaptions.title => cleanTitle,
       ImageCaptions.both => {cleanAlt, cleanTitle}.where((t) => t.isNotEmpty).join(' – '),
     };
-    final invert =
-        theme.brightness == Brightness.dark &&
-        !has(_noTheme) &&
-        (state.imageTheming == ImageTheming.invert || has(_doTheme));
+    final invert = inverted(context, title);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,6 +469,7 @@ class NoteImage extends StatelessWidget {
     this.fit,
     this.invert = false,
     this.commit = '',
+    this.loading,
   });
 
   final String notebookId;
@@ -467,6 +477,9 @@ class NoteImage extends StatelessWidget {
   final Uri uri;
   final String? alt;
   final BoxFit? fit;
+
+  /// Shown while the image is fetched, instead of a spinner.
+  final Widget? loading;
 
   /// The image as it was at this commit; empty for now.
   final String commit;
@@ -505,7 +518,14 @@ class NoteImage extends StatelessWidget {
     );
     Widget filtered(Widget image) => invert ? ColorFiltered(colorFilter: invertBrightness, child: image) : image;
     if (uri.scheme == 'http' || uri.scheme == 'https') {
-      return filtered(Image.network(uri.toString(), fit: fit, errorBuilder: (_, e, _) => broken(e)));
+      return filtered(
+        Image.network(
+          uri.toString(),
+          fit: fit,
+          errorBuilder: (_, e, _) => broken(e),
+          frameBuilder: loading == null ? null : (_, image, frame, sync) => frame == null && !sync ? loading! : image,
+        ),
+      );
     }
     final rel = p.posix.normalize(p.posix.join(folder, Uri.decodeComponent(uri.path)));
     if (rel.startsWith('..')) return broken(null);
@@ -516,7 +536,8 @@ class NoteImage extends StatelessWidget {
           forget(notebookId, rel, commit: commit);
           return broken(snap.error);
         }
-        if (!snap.hasData) return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+        if (!snap.hasData)
+          return loading ?? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: filtered(
