@@ -66,7 +66,7 @@ var settingSpecs = []settingSpec{
 		help: "YAML lines every new note gets in its front matter, like author: me."},
 	{key: "editor", kind: kindSection, help: "How the editor writes notes. A note can change these for itself under githeft: in its front matter; .editorconfig files count too, but less."},
 	{key: "editor.alignTables", kind: kindBool, def: "true", example: "false",
-		help: "Keep the pipes of Markdown tables lined up while typing."},
+		help: "Keep the pipes of Markdown tables lined up while typing; a table is lined up anew when the cursor leaves a row that was changed."},
 	{key: "editor.formatOnSave", kind: kindBool, def: "false", example: "true",
 		help: "On saving, line up every table (with alignTables) and write all bullets with listMarker. Front matter and fenced code stay as they are."},
 	{key: "editor.listMarker", kind: kindChoice, values: []string{"-", "*", "+"}, example: "'-'",

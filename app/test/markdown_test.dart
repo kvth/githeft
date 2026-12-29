@@ -417,6 +417,43 @@ void main() {
       expect(type('no | ta^ble |', 'x'), 'no | tax^ble |');
     });
 
+    test('lined up when the cursor leaves a row', () {
+      // [text] lined up around the first ^, with the cursor at the second
+      // one (or the first).
+      String? lineUp(String text) {
+        final at = text.indexOf('^');
+        text = text.replaceFirst('^', '');
+        final cursor = text.contains('^') ? text.indexOf('^') : at;
+        text = text.replaceFirst('^', '');
+        final v = lineUpTableAt(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: cursor),
+          ),
+          at,
+        );
+        return v?.text.replaceRange(v.selection.baseOffset, v.selection.baseOffset, '^');
+      }
+
+      // A row written anew, left by a line break: the cursor moves along
+      // after the table.
+      expect(
+        lineUp('| a   | b   |\n| --- | --- |\n|^ long | x |\n^\nafter'),
+        '| a    | b   |\n| ---- | --- |\n| long | x   |\n^\nafter',
+      );
+      // A delimiter row typed by hand, the cursor gone to the next row.
+      expect(lineUp('| x | y |\n|-^|-:|\n| 1 ^| 22 |'), '| x   |   y |\n| --- | --: |\n| 1^   |  22 |');
+      // At the start and the end of a row the cursor stays there.
+      expect(lineUp('|a|b|\n|-|-|\n^|c|d|^'), '| a   | b   |\n| --- | --- |\n| c   | d   |^');
+      expect(lineUp('|a|b|\n|-|-|\n^|c|d|\n^x'), '| a   | b   |\n| --- | --- |\n| c   | d   |\n^x');
+      expect(lineUp('|a|b|\n^|-|-|\n|c|d|'), '| a   | b   |\n^| --- | --- |\n| c   | d   |');
+      // Rows with fewer cells get the missing ones.
+      expect(lineUp('| a | b |\n|---|---|\n| c^'), '| a   | b   |\n| --- | --- |\n| c^   |     |');
+      // Nothing to do: lined up already, or no table.
+      expect(lineUp('| a   |\n| --- |\n| b^   |'), isNull);
+      expect(lineUp('no | ta^ble |'), isNull);
+    });
+
     test('new table', () {
       final c = at('text|');
       c.insertTable();

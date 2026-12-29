@@ -169,7 +169,7 @@ editable with any other tool.
   Shift+Tab move between cells (a new row after the last one), and a bar
   adds, removes and moves rows and columns (also Alt and the arrow keys),
   aligns them and sorts the rows by a column; the pipes are lined up as you
-  go. Sorting goes by what the cells read: numbers by their value (with
+  go, and a row written anew lines up its table once the cursor leaves it. Sorting goes by what the cells read: numbers by their value (with
   currency or unit), `item 9` before `item 10`, letters regardless of case,
   empty cells last. Brackets and backticks close themselves, typing `*` `_` `~`
   `=` or a bracket over selected text wraps it, and pasting a web address

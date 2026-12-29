@@ -437,6 +437,52 @@ TextEditingValue keepTableAligned(TextEditingValue old, TextEditingValue value) 
   );
 }
 
+/// [value] with the table around [offset] lined up, or null when there is
+/// no table there or it is lined up already. A cursor in the table stays
+/// at its place in its cell's text, at the start or end of its row, one
+/// after the table moves along.
+TextEditingValue? lineUpTableAt(TextEditingValue value, int offset) {
+  final text = value.text;
+  final t = MarkdownTable.at(text, offset);
+  if (t == null) return null;
+  final (table, starts) = t._format();
+  if (text.substring(t.start, t.end) == table) return null;
+  final newLines = table.split('\n');
+
+  int move(int i) {
+    if (i <= t.start) return i;
+    if (i > t.end) return i + table.length - (t.end - t.start);
+    final lineStart = text.lastIndexOf('\n', i - 1) + 1;
+    final lineEnd = text.indexOf('\n', lineStart);
+    final line = text.substring(lineStart, lineEnd < 0 || lineEnd > t.end ? t.end : lineEnd);
+    final index = '\n'.allMatches(text.substring(t.start, lineStart)).length;
+    var newStart = t.start;
+    for (var l = 0; l < index; l++) {
+      newStart += newLines[l].length + 1;
+    }
+    final at = i - lineStart;
+    final trimmed = line.trimRight();
+    if (index == 1) return newStart + at.clamp(0, newLines[1].length);
+    if (at == 0) return newStart;
+    if (at >= trimmed.length && trimmed.endsWith('|') && !trimmed.endsWith(r'\|')) {
+      return newStart + newLines[index].length;
+    }
+    final pipes = [for (final m in RegExp(r'(?<!\\)\|').allMatches(line)) m.start];
+    final open = pipes.lastWhere((p) => p < at, orElse: () => -1);
+    final close = pipes.where((p) => p >= at).firstOrNull ?? line.length;
+    final cell = line.substring(open + 1, close);
+    final inText = (at - (open + 1) - (cell.length - cell.trimLeft().length)).clamp(0, cell.trim().length);
+    final column = MarkdownTable.at(text, i)!.column;
+    return t.start + starts[index == 0 ? 0 : index - 1][column] + inText;
+  }
+
+  final sel = value.selection;
+  return TextEditingValue(
+    text: text.replaceRange(t.start, t.end, table),
+    selection: sel.isValid ? sel.copyWith(baseOffset: move(sel.baseOffset), extentOffset: move(sel.extentOffset)) : sel,
+  );
+}
+
 /// A new table to insert, with [columns] columns and [rows] empty rows.
 String newTable({int columns = 3, int rows = 2}) {
   final header = '| ${[for (var c = 1; c <= columns; c++) 'Column $c'].join(' | ')} |';

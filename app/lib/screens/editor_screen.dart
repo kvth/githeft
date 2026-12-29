@@ -17,7 +17,7 @@ import '../markdown/folding.dart' show FoldKind;
 import '../markdown/formatting.dart';
 import '../markdown/note_markdown.dart';
 import '../markdown/syntax.dart' show FrontMatterEntry, splitFrontMatter;
-import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned;
+import '../markdown/table_editing.dart' show ColumnAlign, MarkdownTable, keepTableAligned, lineUpTableAt;
 import '../markdown/word_count.dart';
 import '../platform/platform.dart';
 import '../state.dart';
@@ -867,6 +867,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   final _undo = UndoHistoryController();
   TextEditingValue _last = TextEditingValue.empty;
 
+  /// Where the table row the typing changed starts, to line up its table
+  /// when the cursor leaves the row.
+  int? _editedRow;
+
   /// Find in note: the search, its matches and the current one.
   bool _finding = false;
   final _find = TextEditingController();
@@ -1299,9 +1303,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _last = _text.value;
       return;
     }
+    final old = _last;
     if (changed) {
       _besideLeads = false;
-      final old = _last;
       _last = _text.value;
       _adjusting = true;
       try {
@@ -1318,6 +1322,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     } else {
       _last = _text.value;
     }
+    if (_settings.alignTables) _lineUpLeftTable(changed ? old : null);
     if (changed && _finding) _updateMatches(keep: true);
     if (changed) {
       _checkLinksSoon();
@@ -1326,6 +1331,47 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
     _updateCursorInfo();
     _updateCompletion();
+  }
+
+  /// Lines up the table of the row the typing changed once the cursor has
+  /// left that row, by a line break, the arrows or a tap: so that rows
+  /// written anew, typed pipes and the delimiter row get lined up too,
+  /// which [keepTableAligned] leaves alone. [old] is the text before a
+  /// change, null when only the cursor moved.
+  void _lineUpLeftTable(TextEditingValue? old) {
+    int lineStart(String text, int at) => at <= 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
+    var v = _text.value;
+    if (!v.selection.isValid) {
+      _editedRow = null;
+      return;
+    }
+    var row = _editedRow;
+    if (row != null && old != null) {
+      // A change before the row moves it: then it is no more known.
+      var p = 0;
+      final a = old.text, b = v.text;
+      while (p < row && p < a.length && p < b.length && a.codeUnitAt(p) == b.codeUnitAt(p)) {
+        p++;
+      }
+      if (p < row || row > b.length) row = null;
+    }
+    if (row != null && row != lineStart(v.text, v.selection.baseOffset)) {
+      final left = row;
+      row = null;
+      if (lineUpTableAt(v, left) case final lined?) {
+        _adjusting = true;
+        try {
+          _text.value = lined;
+        } finally {
+          _adjusting = false;
+        }
+        _last = v = _text.value;
+      }
+    }
+    if (old != null && v.selection.isCollapsed && MarkdownTable.at(v.text, v.selection.baseOffset) != null) {
+      row = lineStart(v.text, v.selection.baseOffset);
+    }
+    _editedRow = row;
   }
 
   /// Looks for broken links a moment after the typing stopped.

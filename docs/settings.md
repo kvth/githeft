@@ -81,7 +81,7 @@ local version stays, without a conflict copy.
 | Key | Values | Default | |
 | --- | --- | --- | --- |
 | `editor` | section | | How the editor writes notes. |
-| `editor.alignTables` | `true`, `false` | `true` | Keep table pipes lined up while typing. |
+| `editor.alignTables` | `true`, `false` | `true` | Keep table pipes lined up while typing; a table is lined up anew when the cursor leaves a row that was changed. |
 | `editor.formatOnSave` | `true`, `false` | `false` | On saving, line up every table (with `alignTables`) and write every bullet with `listMarker`. Front matter and fenced code stay. |
 | `editor.listMarker` | `'-'`, `'*'`, `'+'` | | The bullet of new lists and, with `formatOnSave`, of all lists. Quote it. Unset: new lists get `-`, others stay. |
 | `editor.trimTrailingWhitespace` | `true`, `false` | `false` | On saving, remove spaces at line ends; two spaces that break a line stay. |
