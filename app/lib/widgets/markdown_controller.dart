@@ -1471,6 +1471,70 @@ class MarkdownController extends TextEditingController {
     ];
   }
 
+  /// What the toolbar's list buttons do: on a list item of another
+  /// [kind], switches the list to it ([setListKind]); on one of this kind,
+  /// makes the items of the selection, or the cursor's, plain text again;
+  /// elsewhere starts a list item ([toggleLinePrefix]).
+  void toggleList(ListKind kind, {String bullet = '-'}) {
+    final item = listItem;
+    if (item == null) {
+      toggleLinePrefix(switch (kind) {
+        ListKind.bullet => '$bullet ',
+        ListKind.numbered => '1. ',
+        ListKind.checkbox => '$bullet [ ] ',
+      });
+      return;
+    }
+    if (item.kind != kind) {
+      setListKind(kind, bullet: bullet);
+      return;
+    }
+    final lines = text.split('\n');
+    final verbatim = _verbatimLines(lines);
+    final (first, last) = _selectedLines();
+    final out = [...lines];
+    // The lines' markers, removed: where each starts and its length.
+    final removed = <int, (int, int)>{};
+    for (var i = first; i <= last; i++) {
+      final m = verbatim[i] ? null : _listItem.firstMatch(lines[i]);
+      if (m == null) continue;
+      final box = _box.firstMatch(lines[i].substring(m.end));
+      var end = m.end + (box?.end ?? 0);
+      if (box != null && lines[i].startsWith(' ', end)) end++;
+      out[i] = lines[i].replaceRange(m[1]!.length, end, '');
+      removed[i] = (m[1]!.length, end - m[1]!.length);
+    }
+    final starts = [0], newStarts = [0];
+    for (var i = 0; i < lines.length; i++) {
+      starts.add(starts.last + lines[i].length + 1);
+      newStarts.add(newStarts.last + out[i].length + 1);
+    }
+    int place(int offset) {
+      final line = _lineIndex(offset), column = offset - starts[line];
+      final (at, length) = removed[line] ?? (0, 0);
+      return newStarts[line] + (column <= at ? column : max(at, column - length));
+    }
+
+    // The list goes on after the lines below the last item that belong to
+    // it.
+    var to = last + 1;
+    final indent = lines[last].length - lines[last].trimLeft().length;
+    while (to < lines.length && (lines[to].trim().isEmpty || lines[to].length - lines[to].trimLeft().length > indent)) {
+      to++;
+    }
+    final sel = _sel;
+    value = _renumbered(
+      lines,
+      TextEditingValue(
+        text: out.join('\n'),
+        selection: sel.copyWith(baseOffset: place(sel.baseOffset), extentOffset: place(sel.extentOffset)),
+      ),
+      first - 1,
+      to,
+      to,
+    );
+  }
+
   /// Ticks the checkboxes of the list items in the selection, or the
   /// cursor's; unticks them when all are ticked.
   void toggleListCheck() {

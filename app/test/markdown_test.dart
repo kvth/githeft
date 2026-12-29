@@ -585,6 +585,25 @@ void main() {
       expect(m.text, '1. a\n- b\n1. c');
     });
 
+    test('the toolbar list buttons start, switch and end lists', () {
+      final c = at('ap|ples\n- pears');
+      c.toggleList(ListKind.bullet, bullet: '*');
+      expect(shown(c), '* ap|ples\n- pears');
+      // On a list item of another kind: the list switches.
+      final l = at('- ap|ples\n  - green\n- pears');
+      l.toggleList(ListKind.numbered);
+      expect(shown(l), '1. ap|ples\n   - green\n2. pears');
+      // Of this kind: plain text again, the rest numbered again.
+      l.toggleList(ListKind.numbered);
+      expect(shown(l), 'ap|ples\n   - green\n1. pears');
+      final b = at('  - [x] do|ne');
+      b.toggleList(ListKind.checkbox);
+      expect(shown(b), '  do|ne');
+      final p = at('plain|');
+      p.toggleList(ListKind.checkbox);
+      expect(p.text, '- [ ] plain');
+    });
+
     test('list checkboxes tick and untick', () {
       final c = at('- [ ] o|ne\n- [x] two');
       expect(c.listItem?.checked, isFalse);
