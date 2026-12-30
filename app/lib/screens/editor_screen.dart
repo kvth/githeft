@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
@@ -953,6 +953,22 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   bool _inTable = false;
   bool _inList = false;
 
+  /// Phones and tablets, where the keyboard takes up the screen.
+  static bool get _screenKeyboard =>
+      defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Whether the keyboard shows, and whether the keyboard button opened it
+  /// while [AppState.keyboardOnTap] is off: then it stays until it closes.
+  bool _keyboardShows = false;
+  bool _keyboardOpened = false;
+
+  /// Whether the text wants no keyboard, as of the last build. Android
+  /// takes a new keyboard type only when the text connects to the keyboard
+  /// anew, so for a frame after it changed the text is read only, which
+  /// disconnects it.
+  bool? _noKeyboard;
+  bool _reconnecting = false;
+
   /// What the preview next to the text shows, a moment behind the typing.
   final _previewText = ValueNotifier<String>('');
   Timer? _previewTimer;
@@ -1086,6 +1102,7 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _text.onLinkEnter = (url, at) => _showLinkPreview(url, at, hover: true);
     _text.onLinkExit = _hidePopup;
     _stopPaste = Device.onPasteFiles(_pastedFiles);
+    WidgetsBinding.instance.addPostFrameCallback((_) => didChangeMetrics());
     _load();
   }
 
@@ -1117,6 +1134,64 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void deactivate() {
     _rememberPosition();
     super.deactivate();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!_screenKeyboard || !mounted) return;
+    final shows = View.of(context).viewInsets.bottom > 0;
+    if (shows == _keyboardShows) return;
+    setState(() {
+      _keyboardShows = shows;
+      // Once closed, tapping the text leaves it closed again.
+      if (!shows) _keyboardOpened = false;
+    });
+  }
+
+  /// The keyboard button: closes the keyboard or opens it, also where
+  /// tapping the text does not.
+  void _toggleKeyboard() {
+    if (_keyboardShows) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      return;
+    }
+    if (!AppScope.read(context).keyboardOnTap) setState(() => _keyboardOpened = true);
+    _showKeyboard();
+  }
+
+  void _showKeyboard() {
+    if (_focus.context?.findAncestorStateOfType<EditableTextState>() case final editable?) {
+      editable.requestKeyboard();
+    } else {
+      _focus.requestFocus();
+    }
+  }
+
+  /// Holding the keyboard button: whether tapping the text opens the
+  /// keyboard. Off closes it, on opens it.
+  Future<void> _switchKeyboardOnTap() async {
+    final app = AppScope.read(context);
+    final on = !app.keyboardOnTap;
+    HapticFeedback.mediumImpact();
+    setState(() => _keyboardOpened = false);
+    await app.setKeyboardOnTap(on);
+    if (!mounted) return;
+    if (on) {
+      _showKeyboard();
+    } else {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? 'Tapping the text opens the keyboard'
+                : 'Tapping the text leaves the keyboard closed: the keyboard button opens it',
+          ),
+        ),
+      );
   }
 
   @override
@@ -3489,6 +3564,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final app = AppScope.of(context);
     final style = app.editorStyle(theme.textTheme.bodyLarge!);
     final scaler = MediaQuery.textScalerOf(context);
+    final noKeyboard = _screenKeyboard && !app.keyboardOnTap && !_keyboardOpened;
+    if (_noKeyboard != null && _noKeyboard != noKeyboard && !_reconnecting) {
+      _reconnecting = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _reconnecting = false);
+      });
+    }
+    _noKeyboard = noKeyboard;
     final numberStyle = style.copyWith(
       fontSize: style.fontSize! * 0.8,
       height: 1,
@@ -3533,7 +3616,10 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             expands: true,
             maxLines: null,
             minLines: null,
-            keyboardType: TextInputType.multiline,
+            // Without a keyboard the cursor and the selection's menu stay.
+            keyboardType: noKeyboard ? TextInputType.none : TextInputType.multiline,
+            readOnly: _reconnecting,
+            showCursor: true,
             textCapitalization: TextCapitalization.sentences,
             textAlignVertical: TextAlignVertical.top,
             style: style,
@@ -3746,6 +3832,14 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         if (!_zen)
           TextFieldTapRegion(
             child: _Toolbar(
+              keyboard: _screenKeyboard
+                  ? (
+                      shows: _keyboardShows,
+                      onTap: AppScope.of(context).keyboardOnTap,
+                      toggle: _toggleKeyboard,
+                      switchOnTap: _switchKeyboardOnTap,
+                    )
+                  : null,
               controller: _text,
               undo: _undo,
               listMarker: _listMarker,
@@ -4067,6 +4161,7 @@ class _RenderMeasured extends RenderProxyBox {
 
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
+    this.keyboard,
     required this.controller,
     required this.undo,
     required this.listMarker,
@@ -4085,6 +4180,11 @@ class _Toolbar extends StatelessWidget {
   /// Records a voice note, where the microphone can be used.
   final VoidCallback? onVoice;
 
+  /// On phones, the keyboard button: whether the keyboard shows and
+  /// whether tapping the text opens it; tapping the button opens or closes
+  /// it, holding it switches whether tapping the text does.
+  final ({bool shows, bool onTap, VoidCallback toggle, VoidCallback switchOnTap})? keyboard;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -4098,6 +4198,36 @@ class _Toolbar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              if (keyboard case final k?)
+                // No tooltip: holding the button switches tapping the text.
+                MergeSemantics(
+                  child: Semantics(
+                    label: k.shows ? 'Close the keyboard' : 'Open the keyboard',
+                    hint: k.onTap
+                        ? 'Hold to keep it closed on tapping the text'
+                        : 'Hold to open it on tapping the text',
+                    onLongPress: k.switchOnTap,
+                    child: GestureDetector(
+                      onLongPress: k.switchOnTap,
+                      child: IconButton(
+                        icon: Badge(
+                          // A dot while tapping the text leaves it closed.
+                          isLabelVisible: !k.onTap && !k.shows,
+                          smallSize: 7,
+                          child: Icon(
+                            k.shows
+                                ? Icons.keyboard_hide_outlined
+                                : k.onTap
+                                ? Icons.keyboard_outlined
+                                : Icons.keyboard_alt_outlined,
+                          ),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: k.toggle,
+                      ),
+                    ),
+                  ),
+                ),
               ValueListenableBuilder<UndoHistoryValue>(
                 valueListenable: undo,
                 builder: (context, value, _) => Row(

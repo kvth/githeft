@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -338,6 +339,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             state.autoPair,
             state.setAutoPair,
           ),
+          if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)
+            toggle(
+              'Keyboard on tapping the text',
+              'Off: tapping the text only moves the cursor, the keyboard button at the start of the toolbar '
+                  'opens the keyboard. Holding that button switches this too.',
+              state.keyboardOnTap,
+              state.setKeyboardOnTap,
+            ),
           toggle(
             'Preview beside the editor',
             'On wide screens, the editor and the preview side by side',

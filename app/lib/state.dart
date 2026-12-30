@@ -65,6 +65,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     linkPreviews = _prefs.getBool('linkPreviews') ?? true;
     checkedToBottom = _prefs.getBool('checkedToBottom') ?? true;
     autoPair = _prefs.getBool('autoPair') ?? true;
+    keyboardOnTap = _prefs.getBool('keyboardOnTap') ?? true;
     splitView = _prefs.getBool('splitView') ?? true;
     documentMap = _prefs.getBool('documentMap') ?? false;
     wordCount = _prefs.getBool('wordCount') ?? false;
@@ -106,6 +107,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The editor closes brackets and backticks as they are typed.
   late bool autoPair;
+
+  /// On phones, tapping the text opens the keyboard; without it only the
+  /// editor's keyboard button does.
+  late bool keyboardOnTap;
 
   /// Wide screens show the editor and the preview side by side.
   late bool splitView;
@@ -601,6 +606,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setKeyboardOnTap(bool v) async {
+    keyboardOnTap = v;
+    await _prefs.setBool('keyboardOnTap', v);
+    notifyListeners();
+  }
+
   Future<void> setSplitView(bool v) async {
     splitView = v;
     await _prefs.setBool('splitView', v);
@@ -784,6 +795,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'linkPreviews': '$linkPreviews',
     'checkedToBottom': '$checkedToBottom',
     'autoPair': '$autoPair',
+    'keyboardOnTap': '$keyboardOnTap',
     'splitView': '$splitView',
     'documentMap': '$documentMap',
     'wordCount': '$wordCount',
@@ -811,6 +823,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (bool.tryParse(app['linkPreviews'] ?? '') case final v?) await setLinkPreviews(v);
     if (bool.tryParse(app['checkedToBottom'] ?? '') case final v?) await setCheckedToBottom(v);
     if (bool.tryParse(app['autoPair'] ?? '') case final v?) await setAutoPair(v);
+    if (bool.tryParse(app['keyboardOnTap'] ?? '') case final v?) await setKeyboardOnTap(v);
     if (bool.tryParse(app['splitView'] ?? '') case final v?) await setSplitView(v);
     if (bool.tryParse(app['documentMap'] ?? '') case final v?) await setDocumentMap(v);
     if (bool.tryParse(app['wordCount'] ?? '') case final v?) await setWordCount(v);
