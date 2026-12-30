@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show BoxHeightStyle;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
@@ -3629,6 +3630,11 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             clipBehavior: Clip.none,
             // Each line as high as its text, so folded lines take no room.
             strutStyle: const _NoStrut(),
+            // Boxes as high as their lines, which the wide tables, the line
+            // numbers and the fold arrows go by: with the space between
+            // lines, phones and computers put them lower in small text, and
+            // a wide code block's strip over its closing fence.
+            selectionHeightStyle: BoxHeightStyle.max,
             inputFormatters: [if (_settings.alignTables) TextInputFormatter.withFunction(keepTableAligned)],
             // Images the keyboard inserts, like screenshots from its
             // clipboard.

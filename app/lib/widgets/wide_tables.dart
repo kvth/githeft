@@ -98,11 +98,10 @@ class _WideTablesState extends State<WideTables> {
     final found = <(WideTable, double)>[];
     for (final t in tables) {
       if (t.end > length) continue;
-      // The first row's glyphs are in the middle of its line.
+      // The text field's boxes are as high as their lines.
       final boxes = render.getBoxesForSelection(TextSelection(baseOffset: t.start, extentOffset: t.start + 1));
       if (boxes.isEmpty) continue;
-      final middle = (boxes.first.top + boxes.first.bottom) / 2;
-      found.add((t, middle - t.rowHeight / 2 + scrolled));
+      found.add((t, boxes.first.top + scrolled));
     }
     // Also when only the text in a table changed.
     setState(() {

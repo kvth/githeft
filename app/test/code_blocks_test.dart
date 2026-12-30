@@ -1,7 +1,10 @@
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:githeft/markdown/code_highlight.dart';
 import 'package:githeft/widgets/markdown_controller.dart';
+import 'package:githeft/widgets/wide_tables.dart';
 
 void main() {
   test('code fences name their language in all the usual ways', () {
@@ -143,4 +146,86 @@ void main() {
     spans();
     expect(c.wideTables, isEmpty);
   });
+
+  // The editor's: each line as high as its text.
+  const noStrut = _NoStrut();
+  const longLine = 'x = "a long line of code that does not fit into the width of the text at all"';
+  for (final (lines, code) in [
+    ('two lines', 'def f():\n    $longLine'),
+    ('one line', longLine),
+    ('an empty first line', '\n$longLine'),
+  ]) {
+    testWidgets('a wide code block of $lines leaves its fences in sight', (tester) async {
+      final note = 'Before\n\n```python\n$code\n```\nAfter';
+      final c = MarkdownController(text: note);
+      final focus = FocusNode();
+      final scroll = ScrollController();
+      addTearDown(focus.dispose);
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  TextField(
+                    controller: c..wrapWidth = 260,
+                    focusNode: focus,
+                    scrollController: scroll,
+                    expands: true,
+                    maxLines: null,
+                    style: const TextStyle(fontSize: 16),
+                    strutStyle: noStrut,
+                    selectionHeightStyle: BoxHeightStyle.max,
+                    decoration: const InputDecoration(border: InputBorder.none),
+                  ),
+                  WideTables(controller: c, focus: focus, scroll: scroll, background: Colors.white),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(c.wideTables, hasLength(1));
+      // Where the lines are, laid out as in the text field.
+      final field = tester.element(find.byType(EditableText));
+      final editable = tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
+      final painter = TextPainter(
+        text: c.buildTextSpan(
+          context: field,
+          style: DefaultTextStyle.of(
+            field,
+          ).style.merge(Theme.of(field).textTheme.bodyLarge).merge(const TextStyle(fontSize: 16)),
+          withComposing: false,
+        ),
+        textDirection: TextDirection.ltr,
+        strutStyle: noStrut,
+      )..layout(maxWidth: editable.size.width);
+      final lines = painter.computeLineMetrics();
+      addTearDown(painter.dispose);
+      double top(int i) => editable.localToGlobal(Offset(0, lines[i].baseline - lines[i].ascent)).dy;
+      final rows = note.split('\n');
+      expect(lines, hasLength(rows.length));
+      final strip = tester.getRect(find.byType(CustomPaint).last);
+      // Between the fences, not over them.
+      expect(strip.top, closeTo(top(rows.indexOf('```python') + 1), 0.5));
+      expect(strip.bottom, closeTo(top(rows.lastIndexOf('```')), 0.5));
+    });
+  }
+}
+
+class _NoStrut extends StrutStyle {
+  const _NoStrut() : super(height: 1, leading: 0);
+
+  @override
+  double? get fontSize => 0;
+
+  @override
+  StrutStyle inheritFromTextStyle(TextStyle? other) => this;
+
+  @override
+  StrutStyle merge(StrutStyle? other) => this;
 }
