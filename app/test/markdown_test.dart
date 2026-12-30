@@ -818,6 +818,32 @@ void main() {
       expect(shown(c), 'see [docs](https://x.org/a)| here');
     });
 
+    test('list items pasted on an empty item take its place', () {
+      MarkdownController paste(String text, String pasted) {
+        final c = MarkdownController()
+          ..value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        final old = c.value;
+        c.value = TextEditingValue(
+          text: text + pasted,
+          selection: TextSelection.collapsed(offset: text.length + pasted.length),
+        );
+        c.pasteListItems(old);
+        return c;
+      }
+
+      expect(shown(paste('- [ ] a\n- [ ] ', '- [ ] b\n- [x] c')), '- [ ] a\n- [ ] b\n- [x] c|');
+      expect(shown(paste('- [ ] a\n- [ ] ', '  - [ ] b')), '- [ ] a\n- [ ] b|');
+      expect(shown(paste('  - a\n  - ', '- [ ] b')), '  - a\n  - [ ] b|');
+      expect(shown(paste('1. a\n2. ', '* b')), '1. a\n* b|');
+      // Anything else is pasted as it is.
+      expect(shown(paste('- [ ] a\n- [ ] ', 'b')), '- [ ] a\n- [ ] b|');
+      expect(shown(paste('- [ ] a\n- [ ] x ', '- [ ] b')), '- [ ] a\n- [ ] x - [ ] b|');
+      expect(shown(paste('text ', '- [ ] b')), 'text - [ ] b|');
+    });
+
     test('links at the cursor', () {
       final c = MarkdownController(
         text: 'a [[Other note|label]] b [t](sub/n.md "T") c https://x.org/p. ![i](i.png) [[#Top]]',

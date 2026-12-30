@@ -1383,7 +1383,8 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       try {
         if (_text.continueList(old) ||
             (AppScope.read(context).autoPair && _text.autoPair(old)) ||
-            _text.linkPastedUrl(old)) {
+            _text.linkPastedUrl(old) ||
+            _text.pasteListItems(old)) {
           _last = _text.value;
         }
       } finally {

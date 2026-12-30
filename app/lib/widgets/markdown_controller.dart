@@ -1984,6 +1984,36 @@ class MarkdownController extends TextEditingController {
     return true;
   }
 
+  /// A list item and nothing after its marker, like the one Enter starts.
+  static final _emptyItem = RegExp(r'^(\s*)([-*+]|\d+[.)])( \[[ xX]\])? $');
+
+  /// After a change from [old]: list items pasted on an empty list item,
+  /// like the "- [ ] " Enter starts in a checklist, take its place with
+  /// their own markers rather than end up as "- [ ] - [ ] item". Returns
+  /// whether it did.
+  bool pasteListItems(TextEditingValue old) {
+    final sel = old.selection;
+    if (!sel.isValid || !selection.isValid || !selection.isCollapsed) return false;
+    final inserted = text.length - (old.text.length - (sel.end - sel.start));
+    if (inserted < 3 || selection.baseOffset != sel.start + inserted) return false;
+    if (!text.startsWith(old.text.substring(0, sel.start)) ||
+        !text.startsWith(old.text.substring(sel.end), sel.start + inserted)) {
+      return false;
+    }
+    final pasted = text.substring(sel.start, sel.start + inserted);
+    final lineStart = sel.start == 0 ? 0 : text.lastIndexOf('\n', sel.start - 1) + 1;
+    final item = _emptyItem.firstMatch(text.substring(lineStart, sel.start));
+    if (item == null || _listMarker.firstMatch(pasted) == null) return false;
+    // The line's indentation stays, the pasted item's own goes.
+    final from = lineStart + item.group(1)!.length;
+    final to = sel.start + pasted.length - pasted.trimLeft().length;
+    value = TextEditingValue(
+      text: text.replaceRange(from, to, ''),
+      selection: TextSelection.collapsed(offset: selection.baseOffset - (to - from)),
+    );
+    return true;
+  }
+
   static final _links = RegExp(
     r'\[\[([^\]|\n]+)(?:\|[^\]\n]+)?\]\]'
     r'|(!?)\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\s*\)'
