@@ -94,7 +94,7 @@ var settingSpecs = []settingSpec{
 }
 
 func checkLanguage(s string) error {
-	if spell.Resolve(s) == "" && !spell.IsUnchecked(s) {
+	if spell.Resolve(s) == "" {
 		return fmt.Errorf("no language with a dictionary, like en, en-GB or de-AT")
 	}
 	return nil

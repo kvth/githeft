@@ -932,10 +932,6 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   final _ignored = <String>{};
   bool? _spellWasOn;
 
-  /// The languages with no dictionary that the user was told about, once
-  /// a session.
-  static final _toldMissing = <String>{};
-
   /// The notes and files links can point to, to complete links with, and
   /// when they were loaded; the headings of notes, by path.
   List<LinkTarget>? _targets;
@@ -1493,47 +1489,9 @@ class NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           if (!_ignored.contains(w.word)) TextRange(start: w.start, end: w.end),
       ]);
       _updateCursorInfo(always: true);
-      unawaited(_offerDictionaries(res.missing));
     } catch (_) {
       // Then nothing is marked.
     }
-  }
-
-  /// Offers to download the dictionaries the note's languages miss, once.
-  Future<void> _offerDictionaries(List<String> missing) async {
-    final fresh = missing.where(_toldMissing.add).toList();
-    if (fresh.isEmpty || !mounted) return;
-    final state = AppScope.read(context);
-    final code = fresh.first;
-    Dictionary? dict;
-    try {
-      final list = await state.api.listDictionaries(ListDictionariesRequest());
-      dict = list.dictionaries.where((d) => d.code == code).firstOrNull;
-    } catch (_) {}
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 8),
-        content: Text(
-          dict == null
-              ? 'There is no dictionary for "$code", so its spelling is not checked.'
-              : 'No dictionary for ${dict.name} on this device, so its spelling is not checked.',
-        ),
-        action: dict == null
-            ? null
-            : SnackBarAction(
-                label: 'Download',
-                onPressed: () async {
-                  try {
-                    await state.api.installDictionary(InstallDictionaryRequest(code: code), options: state.long);
-                    await _checkSpelling();
-                  } catch (e) {
-                    if (mounted) showError(context, e);
-                  }
-                },
-              ),
-      ),
-    );
   }
 
   /// The suggestions for a misspelled word, loaded once.

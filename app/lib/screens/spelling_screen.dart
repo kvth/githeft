@@ -82,6 +82,40 @@ class _SpellingScreenState extends State<SpellingScreen> {
     ];
   }
 
+  /// A language the notes are checked in, marked when it cannot be: when
+  /// there is no dictionary for it, or one that is not downloaded, which a
+  /// tap downloads.
+  Widget _languageChip(String tag, {VoidCallback? onDeleted}) {
+    final theme = Theme.of(context);
+    final d = _dictionaryFor(tag);
+    // Unmarked until the dictionaries are known.
+    if (_dictionaries.isEmpty || (d != null && d.installed)) {
+      return Chip(label: Text(_name(tag)), onDeleted: onDeleted);
+    }
+    if (d == null) {
+      return Tooltip(
+        message: 'There is no dictionary for $tag, so its spelling is not checked.',
+        child: Chip(
+          avatar: Icon(Icons.block, size: 18, color: theme.colorScheme.error),
+          label: Text('$tag · no dictionary'),
+          onDeleted: onDeleted,
+        ),
+      );
+    }
+    final busy = _busy.contains(d.code);
+    return Tooltip(
+      message: 'Not checked until its dictionary is downloaded.',
+      child: InputChip(
+        avatar: busy
+            ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(Icons.download, size: 18, color: theme.colorScheme.error),
+        label: Text('${d.name} · not downloaded'),
+        onPressed: busy ? null : () => _install(d),
+        onDeleted: onDeleted,
+      ),
+    );
+  }
+
   Future<void> _install(Dictionary d) async {
     setState(() => _busy.add(d.code));
     try {
@@ -182,15 +216,15 @@ class _SpellingScreenState extends State<SpellingScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (final l in _shownLanguages(state.spellLanguages))
-                  state.spellLanguagesFromDevice
-                      ? Chip(label: Text(_name(l)))
-                      : InputChip(
-                          label: Text(_name(l)),
-                          onDeleted: () => state.setSpellLanguages([
+                  _languageChip(
+                    l,
+                    onDeleted: state.spellLanguagesFromDevice
+                        ? null
+                        : () => state.setSpellLanguages([
                             for (final o in state.spellLanguages)
                               if (o != l) o,
                           ]),
-                        ),
+                  ),
                 ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Add'), onPressed: _addLanguage),
                 if (!state.spellLanguagesFromDevice)
                   TextButton(

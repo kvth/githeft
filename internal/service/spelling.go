@@ -82,9 +82,6 @@ func (s *Service) spellingFor(nb config.Notebook, rel, text string, defaults []s
 	}
 	lib := s.dictionaries()
 	for _, l := range langs {
-		if spell.IsUnchecked(l) {
-			continue
-		}
 		code := spell.Resolve(l)
 		if code == "" {
 			sp.missing = append(sp.missing, l)
