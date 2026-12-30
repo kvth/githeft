@@ -97,7 +97,7 @@ Saving only tidies a note that changed, so opening one never rewrites it.
 | --- | --- | --- | --- |
 | `spelling` | section | | How notes are spell checked. |
 | `spelling.check` | `true`, `false` | `true` | `false`: the notes here are not checked, like notes of code. |
-| `spelling.languages` | list | | The languages of the notes, like `[en, de]` or `[en-GB]`; a word is right when one of them knows it. Unset: the app's languages (Settings → Spelling). |
+| `spelling.languages` | list | | The languages of the notes, like `[en, de]` or `[en-GB]`; a word is right when one of them knows it. Japanese (`ja`) is taken but not checked. Unset: the app's languages (Settings → Spelling). |
 
 A note names its own language with `lang:` in its front matter, as Pandoc
 does (`lang: de-AT`); that wins over the folders. Words the notebook takes

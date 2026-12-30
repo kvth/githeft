@@ -75,3 +75,11 @@ tags:
 		t.Errorf("comments: %v %v", p, err)
 	}
 }
+
+// Japanese is a language, though it has no dictionary.
+func TestCheckSettingsLanguages(t *testing.T) {
+	problems, err := checkSettingsText("spelling:\n  languages: [de-AT, ja, xx]\n", false)
+	if err != nil || len(problems) != 1 || !strings.Contains(problems[0].Message, `"xx"`) {
+		t.Errorf("%v %v", problems, err)
+	}
+}

@@ -150,6 +150,11 @@ func TestResolve(t *testing.T) {
 			t.Errorf("Resolve(%q) = %q, want %q", in, got, want)
 		}
 	}
+	for in, want := range map[string]bool{"ja": true, "ja-DE": true, "ja_JP": true, "de": false, "jav": false, "": false} {
+		if got := IsUnchecked(in); got != want {
+			t.Errorf("IsUnchecked(%q) = %v", in, got)
+		}
+	}
 }
 
 func TestLibrary(t *testing.T) {

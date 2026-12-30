@@ -108,7 +108,9 @@ editable with any other tool.
   in its front matter); a word is right when one of them knows it.
   English comes with the app; Settings → Spelling downloads dictionaries
   for about ninety more languages (from github.com/wooorm/dictionaries),
-  and a note in a language without one offers to. The core checks with
+  and a note in a language without one offers to. Japanese is not
+  checked, without a warning: it has no spaces between words, which
+  these dictionaries need. The core checks with
   the Hunspell rules of these dictionaries, compounds included, so German
   words like *Haustürschlüssel* count.
 - **Broken links** — links to notes and files that are not there, and to

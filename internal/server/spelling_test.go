@@ -60,6 +60,14 @@ func TestSpelling(t *testing.T) {
 	if !slices.Equal(r.Missing, []string{"de"}) || len(r.Languages) != 0 || len(r.Words) != 0 {
 		t.Errorf("German note: %+v", r)
 	}
+	// Japanese is not checked: no warning, whether the device or the note names it.
+	if r = check("note.md", "Das Haus.\n", "de-DE", "ja-DE"); !slices.Equal(r.Missing, []string{"de"}) {
+		t.Errorf("device's Japanese: %+v", r)
+	}
+	r = check("note.md", "---\nlang: ja\n---\nteh 日本語\n", "en-US")
+	if len(r.Missing) != 0 || len(r.Languages) != 0 || len(r.Words) != 0 {
+		t.Errorf("Japanese note: %+v", r)
+	}
 	// Front matter in the file, when the editor has the text without it.
 	write("de.md", "---\nlang: xx\n---\nWort\n")
 	if r = check("de.md", "Wort teh\n"); !slices.Equal(r.Missing, []string{"xx"}) {

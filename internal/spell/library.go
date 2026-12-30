@@ -57,21 +57,32 @@ var Catalog = map[string]string{
 	"tlh": "Klingon", "tlh-Latn": "Klingon (Latin)", "tr": "Turkish", "uk": "Ukrainian", "vi": "Vietnamese",
 }
 
+// Unchecked names the languages there is no dictionary for because
+// spelling is not checked in them: Japanese puts no spaces between its
+// words, which Hunspell needs. Notes in them are left alone, with no
+// warning about a missing dictionary.
+var Unchecked = map[string]string{"ja": "Japanese"}
+
 // Resolve finds the dictionary for a language tag like de-DE, en_US or
 // pt-br: the one of that name, else that of the language alone; "" if
 // there is none.
-func Resolve(lang string) string {
+func Resolve(lang string) string { return resolve(Catalog, lang) }
+
+// IsUnchecked tells whether lang, like ja-JP, is one of Unchecked.
+func IsUnchecked(lang string) bool { return resolve(Unchecked, lang) != "" }
+
+func resolve(codes map[string]string, lang string) string {
 	lang = strings.TrimSpace(strings.ReplaceAll(lang, "_", "-"))
 	if lang == "" {
 		return ""
 	}
-	for code := range Catalog {
+	for code := range codes {
 		if strings.EqualFold(code, lang) {
 			return code
 		}
 	}
 	short, _, _ := strings.Cut(lang, "-")
-	for code := range Catalog {
+	for code := range codes {
 		if strings.EqualFold(code, short) {
 			return code
 		}
