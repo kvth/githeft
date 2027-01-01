@@ -160,7 +160,7 @@ editable with any other tool.
   starts a block in the language picked last, after the block the cursor
   is in rather than inside it, and held in a block it changes that block's
   language. Code is coloured in its language while you write, the front
-  matter as YAML, and code blocks and tables too wide for the text scroll
+  matter as YAML, HTML tags and comments muted, and code blocks and tables too wide for the text scroll
   sideways with a scrollbar instead of wrapping. Its arrows move lines up and
   down (also Alt and up or down; Alt+Shift copies them): a list item with its
   sub-items past the whole item next to it, and in a table the row; the
@@ -184,8 +184,9 @@ editable with any other tool.
   (`$…$` and `$$…$$`, KaTeX syntax), footnotes, links to headings
   (`[text](#heading)`, `[[#Heading]]`), a table of contents (`[TOC]`,
   `[[_TOC_]]`), `==highlights==`, `~sub~` and `^super^`scripts, `:emoji:`,
-  folded `<details>` and HTML like `<kbd>`, `<u>` and `<br>`. The front
-  matter shows as a small table above the note.
+  folded `<details>` and HTML like `<kbd>`, `<u>` and `<br>`; of other HTML
+  (`<p>`, `<ul>`, `<table>`) the text and images. The front matter shows
+  as a small table above the note.
 - **Pandoc's Markdown** — the preview and the export also understand
   definition lists (`Term` then `:   Definition`), fenced divs (`::: warning`
   … `:::`, shown as callouts for note, tip, important, warning, caution and

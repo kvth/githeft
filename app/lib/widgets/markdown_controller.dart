@@ -27,9 +27,21 @@ class MarkdownController extends TextEditingController {
     r'(`[^`\n]+`)' // code
     r'|(\*\*[^*\n]+\*\*|__[^_\n]+__)' // bold
     r'|((?<![\w*])\*[^*\s][^*\n]*\*(?!\w)|(?<!\w)_[^_\s][^_\n]*_(?!\w))' // italic
-    r'|(\[\[[^\]\n]+\]\]|\[[^\]\n]*\]\([^)\n]*\)|https?://\S+)', // links
+    r'|(\[\[[^\]\n]+\]\]|\[[^\]\n]*\]\([^)\n]*\)|https?://[^\s<]+)' // links
+    '|(${_html.pattern})',
     unicode: true,
   );
+
+  /// HTML comments on one line, and tags.
+  static final _html = RegExp(
+    r'(?<!\\)(?:<!--.*?-->'
+    r'''|</?[A-Za-z][\w\-]*(?:\s(?:"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*)?/?>)''',
+    unicode: true,
+  );
+
+  /// Where a comment that goes on over lines may start: not in code, nor in
+  /// one that ends on the line.
+  static final _commentStart = RegExp(r'`[^`\n]+`|(?<!\\)<!--.*?-->|(?<!\\)(<!--)');
   static final _heading = RegExp(r'^#{1,6} ');
   static final _imageLink = RegExp(r'!\[[^\]\n]*\]\([^)\n]*\)');
   static final _listMarker = RegExp(r'^(\s*)([-*+]|\d+[.)])( \[[ xX]\])?(?= )');
@@ -615,6 +627,8 @@ class MarkdownController extends TextEditingController {
     }
     final tables = _tableLines(lines)
       ..removeWhere((i) => i <= (front?.end ?? -1) || fences.contains(i) || codeOf.containsKey(i));
+    final comments = _longComments(lines, (front?.end ?? -1) + 1, (i) => fences.contains(i) || codeOf.containsKey(i));
+    tables.removeWhere(comments.ends.containsKey);
     final code = [for (final b in blocks) _codeSpans(lines, b, mono, brightness)];
     // The front matter is YAML, coloured as such between its dashes.
     final yaml = front == null || front.last < 1
@@ -663,12 +677,16 @@ class MarkdownController extends TextEditingController {
         }
         continue;
       }
+      // What a comment over several lines has of this one: up to [done], and
+      // from [stop] on.
+      final done = comments.ends[i] ?? 0, stop = comments.starts[i] ?? line.length;
+      if (done > 0) spans.add(TextSpan(text: line.substring(0, done), style: muted));
       if (tables.contains(i)) {
         _inlineSpans(line, mono, mono, colors, spans);
         if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
         continue;
       }
-      if (_heading.hasMatch(line)) {
+      if (done == 0 && _heading.hasMatch(line)) {
         spans.add(
           TextSpan(
             text: line + nl,
@@ -678,11 +696,11 @@ class MarkdownController extends TextEditingController {
         continue;
       }
       var lineStyle = base;
-      var rest = line;
+      var rest = line.substring(done, stop);
       if (line.startsWith('>')) {
         lineStyle = base.copyWith(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic);
       }
-      final marker = _listMarker.firstMatch(line);
+      final marker = comments.ends.containsKey(i) ? null : _listMarker.firstMatch(line);
       if (marker != null) {
         spans.add(
           TextSpan(
@@ -690,12 +708,13 @@ class MarkdownController extends TextEditingController {
             style: base.copyWith(color: colors.primary, fontWeight: FontWeight.bold),
           ),
         );
-        rest = line.substring(marker.end);
+        rest = line.substring(marker.end, stop);
         if ((marker.group(3) ?? '').toLowerCase().contains('x')) {
           lineStyle = lineStyle.copyWith(color: colors.onSurfaceVariant, decoration: TextDecoration.lineThrough);
         }
       }
-      _inlineSpans(rest, lineStyle, mono, colors, spans, at: starts[i] + line.length - rest.length, room: room);
+      _inlineSpans(rest, lineStyle, mono, colors, spans, at: starts[i] + stop - rest.length, room: room);
+      if (stop < line.length) spans.add(TextSpan(text: line.substring(stop), style: muted));
       if (nl.isNotEmpty) spans.add(TextSpan(text: nl, style: base));
     }
     inlineImages = found;
@@ -980,6 +999,48 @@ class MarkdownController extends TextEditingController {
     return true;
   }
 
+  /// The HTML comments that go on over several of [lines], from line [from]
+  /// on: how far into a line they reach from its start, and where in a line
+  /// they start. One at the start of a line may have empty lines in it, one
+  /// in a paragraph ends with that, as in CommonMark. Those that do not
+  /// close are none; lines of [code] neither start nor close one.
+  static ({Map<int, int> ends, Map<int, int> starts}) _longComments(
+    List<String> lines,
+    int from,
+    bool Function(int line) code,
+  ) {
+    final ends = <int, int>{}, starts = <int, int>{};
+    var i = from, col = 0;
+    while (i < lines.length) {
+      final line = lines[i];
+      final m = code(i) || (col == 0 && _heading.hasMatch(line))
+          ? null
+          : _commentStart.allMatches(line, col).where((m) => m[1] != null).firstOrNull;
+      int? last;
+      if (m != null) {
+        final block = line.substring(0, m.start).trim().isEmpty;
+        for (var j = i + 1; j < lines.length && (block || lines[j].trim().isNotEmpty); j++) {
+          if (!code(j) && lines[j].contains('-->')) {
+            last = j;
+            break;
+          }
+        }
+      }
+      if (last == null) {
+        i++;
+        col = 0;
+        continue;
+      }
+      starts[i] = m!.start;
+      for (var j = i + 1; j < last; j++) {
+        ends[j] = lines[j].length;
+      }
+      i = last;
+      col = ends[last] = lines[last].indexOf('-->') + 3;
+    }
+    return (ends: ends, starts: starts);
+  }
+
   static final _delimiterRow = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
 
   /// The indexes of the lines that are rows of tables: the delimiter row,
@@ -1048,6 +1109,7 @@ class MarkdownController extends TextEditingController {
     int at = 0,
     ({List<InlineImage> images, TextScaler scaler})? room,
   }) {
+    final tag = style.copyWith(color: colors.onSurfaceVariant);
     var pos = 0;
     for (final m in _inline.allMatches(s)) {
       if (m.start > pos) out.add(TextSpan(text: s.substring(pos, m.start), style: style));
@@ -1057,9 +1119,15 @@ class MarkdownController extends TextEditingController {
         // As high as before the lines kept their own heights.
         st = mono.copyWith(height: style.height ?? mono.height, backgroundColor: colors.surfaceContainerHighest);
       } else if (m.group(2) != null) {
-        st = style.copyWith(fontWeight: FontWeight.bold);
+        _tagSpans(t, style.copyWith(fontWeight: FontWeight.bold), tag, out);
+        pos = m.end;
+        continue;
       } else if (m.group(3) != null) {
-        st = style.copyWith(fontStyle: FontStyle.italic);
+        _tagSpans(t, style.copyWith(fontStyle: FontStyle.italic), tag, out);
+        pos = m.end;
+        continue;
+      } else if (m.group(5) != null) {
+        st = tag;
       } else {
         st = style.copyWith(color: colors.primary, decoration: TextDecoration.underline);
         final image = m.start > 0 && s[m.start - 1] == '!';
@@ -1107,6 +1175,17 @@ class MarkdownController extends TextEditingController {
         }
       }
       out.add(TextSpan(text: t, style: st));
+      pos = m.end;
+    }
+    if (pos < s.length) out.add(TextSpan(text: s.substring(pos), style: style));
+  }
+
+  /// [s] in [style], the HTML tags in it in [tag].
+  static void _tagSpans(String s, TextStyle style, TextStyle tag, List<InlineSpan> out) {
+    var pos = 0;
+    for (final m in _html.allMatches(s)) {
+      if (m.start > pos) out.add(TextSpan(text: s.substring(pos, m.start), style: style));
+      out.add(TextSpan(text: m[0], style: tag));
       pos = m.end;
     }
     if (pos < s.length) out.add(TextSpan(text: s.substring(pos), style: style));

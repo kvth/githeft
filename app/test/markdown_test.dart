@@ -116,6 +116,28 @@ void main() {
       expect(out, contains('<kbd>Ctrl</kbd>+<kbd>S</kbd>, <u>under</u><br />\nnext kept</p>'));
     });
 
+    test('the text of HTML blocks stays in the preview', () {
+      String preview(String text) => md.renderToHtml(parseMarkdown(text).nodes);
+      expect(preview('<p align="center">mid <b>bold</b></p>\n\nend'), '<p>mid <strong>bold</strong></p>\n<p>end</p>');
+      expect(preview('<img src="a.png" alt="A" width="50">'), '<p><img src="a.png" alt="A" /></p>');
+      expect(
+        preview('<p>\n  <a href="https://x.org">\n    <img src="a.png">\n  </a>\n</p>'),
+        allOf(contains('<a href="https://x.org">'), contains('<img src="a.png"')),
+      );
+      expect(preview('<ul>\n  <li>one</li>\n  <li>two</li>\n</ul>'), '<p>• one<br />\n• two</p>');
+      expect(preview('<table>\n<tr><td>A</td><td>B</td></tr>\n<tr><td>C</td></tr>\n</table>'), '<p>A B<br />\nC</p>');
+      expect(preview('<h2>Head</h2>\n<hr>\ntext'), '<p>Head<br />\ntext</p>');
+      expect(preview('<hr>'), '<hr />');
+      expect(preview('<pre>\na  &lt;b&gt;\n c\n</pre>'), '<pre><code>a  <b>\n c\n</code></pre>');
+      expect(preview('<div>\n\n**in**\n\n</div>'), '<p><strong>in</strong></p>');
+      // What is not for reading stays out.
+      expect(preview('<!-- a\n\n# b <p>c</p>\n-->\nafter'), '<p>after</p>');
+      expect(preview('<script>\nalert(1)\n\n</script>\n\n<style>p {}</style>'), '');
+      // In lists and quotes too; HTML output has it as it is.
+      expect(preview('> <p>q</p>'), contains('<p>q</p>'));
+      expect(html('<p align="center">mid</p>'), '<p align="center">mid</p>');
+    });
+
     test('task items skip code blocks', () {
       const text = '- [ ] one\n```\n- [ ] code\n```\n1. [x] two\n> - [ ] quoted';
       final items = taskItems(text);
@@ -980,6 +1002,75 @@ void main() {
     c.images = false;
     expect(rooms(spans()), 0);
     expect(c.inlineImages, isEmpty);
+  });
+
+  testWidgets('HTML tags and comments are muted in the editor', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) {
+            context = ctx;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final colors = Theme.of(context).colorScheme;
+    List<TextSpan> spans(String text) {
+      final c = MarkdownController(text: text);
+      final out = c
+          .buildTextSpan(context: context, style: const TextStyle(fontSize: 16), withComposing: false)
+          .children!
+          .cast<TextSpan>();
+      expect(out.map((s) => s.text).join(), text); // the text stays as it is
+      return out;
+    }
+
+    // The muted parts, those next to each other or over lines as one.
+    List<String> muted(String text) {
+      final out = <String>[];
+      var was = false;
+      for (final s in spans(text)) {
+        final now = s.style?.color == colors.onSurfaceVariant || (was && s.text == '\n');
+        if (now) was ? out.last += s.text! : out.add(s.text!);
+        was = now;
+      }
+      return out;
+    }
+
+    expect(muted('Press <kbd class="a > b">Ctrl</kbd><br/> now <!-- or **later** --> ok'), [
+      '<kbd class="a > b">',
+      '</kbd><br/>',
+      '<!-- or **later** -->',
+    ]);
+    expect(muted('- <u>a</u>'), ['<u>', '</u>']);
+    expect(muted(r'a < b, <3, a<-b, \<div> and `<div>`, <https://x.org> <me@x.org>'), isEmpty);
+
+    // Markdown between tags and around them keeps its looks.
+    final bold = spans('<u>**in**</u> **<u>out</u>**');
+    expect(bold.firstWhere((s) => s.text == '**in**').style!.fontWeight, FontWeight.bold);
+    expect(bold.firstWhere((s) => s.text == 'out').style!.fontWeight, FontWeight.bold);
+    expect(muted('<u>**in**</u> **<u>out</u>**'), ['<u>', '</u>', '<u>', '</u>']);
+    // Links end at tags, and are none in them.
+    final link = spans('<a href="https://x.org">text</a> <b>https://y.org</b>');
+    expect(
+      [
+        for (final s in link)
+          if (s.style?.color == colors.primary) s.text,
+      ],
+      ['https://y.org'],
+    );
+
+    // Comments over several lines: whatever is in them, up to their end.
+    const long = '<!-- one\n\n# two\n- three\n\n| a | b |\n| - | - |\nend -->';
+    expect(muted('$long after'), [long]);
+    expect(muted('- a <!-- b\n  c --> d <!-- e\nf --> g'), ['<!-- b\n  c -->', '<!-- e\nf -->']);
+    // Not without an end, past a paragraph, or from or to code.
+    expect(muted('<!-- one\ntwo'), isEmpty);
+    expect(muted('a <!-- one\n\ntwo -->'), isEmpty);
+    expect(muted('`<!--` one\ntwo -->'), isEmpty);
+    expect(muted('<!-- one\n\n```\n-->\n```'), ['```\n', '```']);
   });
 
   testWidgets('the preview renders everything and follows heading links', (tester) async {

@@ -71,6 +71,8 @@ ParsedNote parseMarkdown(String text, {bool encodeHtml = false, bool blankLines 
       if (blankLines) const _OrderedListSyntax() else const md.OrderedListWithCheckboxSyntax(),
       const md.FootnoteDefSyntax(),
       const DefinitionListSyntax(),
+      // HTML output has HTML blocks as they are.
+      if (!encodeHtml) const HtmlTextSyntax(),
     ],
     inlineSyntaxes: [
       WikiLinkSyntax(),
@@ -382,6 +384,58 @@ class DetailsSyntax extends md.BlockSyntax {
     ];
     final cut = indents.isEmpty ? 0 : indents.reduce((a, b) => a < b ? a : b);
     return [for (final l in lines) l.length >= cut ? l.substring(cut) : l.trimLeft()].join('\n').trim();
+  }
+}
+
+/// Blocks of HTML (`<p>`, `<ul>`, `<table>`, an `<img>` on a line of its own)
+/// as a paragraph of the text and images in them, which would not show at
+/// all otherwise: a line for each block in them, list items with a bullet.
+/// `<pre>` is a code block and `<hr>` a line.
+class HtmlTextSyntax extends md.BlockSyntax {
+  const HtmlTextSyntax();
+
+  static const _html = md.HtmlBlockSyntax();
+
+  @override
+  RegExp get pattern => _html.pattern;
+
+  @override
+  bool canEndBlock(md.BlockParser parser) => _html.canEndBlock(parser);
+
+  /// Comments, scripts and the like, whose text is not for reading.
+  static final _unread = RegExp(
+    r'<!--[\s\S]*?(?:-->|$)|<(script|style)\b[\s\S]*?(?:</\1\s*>|$)|<\?[\s\S]*?\?>|<![\s\S]*?>',
+    caseSensitive: false,
+  );
+  static final _pre = RegExp(r'^<pre\b[^>]*>\n?([\s\S]*?)</pre\s*>$', caseSensitive: false);
+  static final _rule = RegExp(r'^<hr\b[^>]*>$', caseSensitive: false);
+  static final _cellEnd = RegExp(r'</t[dh]\s*>', caseSensitive: false);
+  static final _item = RegExp(r'<li\b[^>]*>\s*', caseSensitive: false);
+  static final _block = RegExp(
+    r'</?(?:address|article|aside|blockquote|body|caption|center|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|'
+    r'h[1-6]|header|hr|html|legend|li|main|nav|ol|p|section|table|tbody|tfoot|thead|tr|ul)\b[^>]*>',
+    caseSensitive: false,
+  );
+  static final _tag = RegExp(r'<(?!img\b)/?[A-Za-z][^>]*>', caseSensitive: false);
+
+  @override
+  md.Node? parse(md.BlockParser parser) {
+    final text = _html.parseChildLines(parser).map((l) => l.content).join('\n').replaceAll(_unread, '').trim();
+    if (_rule.hasMatch(text)) return md.Element.empty('hr');
+    if (_pre.firstMatch(text) case final pre?) {
+      final code = pre[1]!
+          .replaceAll(_tag, '')
+          .replaceAll('&lt;', '<')
+          .replaceAll('&gt;', '>')
+          .replaceAll('&quot;', '"')
+          .replaceAll('&amp;', '&');
+      return md.Element('pre', [md.Element.text('code', '${code.trimRight()}\n')]);
+    }
+    final lines = [
+      for (final part in text.replaceAll(_cellEnd, ' ').replaceAll(_item, '<li>• ').split(_block))
+        if (part.replaceAll(_tag, '').trim().isNotEmpty) part.split('\n').map((l) => l.trim()).join('\n').trim(),
+    ];
+    return lines.isEmpty ? null : md.Element('p', [md.UnparsedContent(lines.join('<br>'))]);
   }
 }
 
